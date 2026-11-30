@@ -1,0 +1,60 @@
+%% C2 LdM — граф декомпозиции (боковик)
+%% Сплошной = шаблон 000; пунктир серый = агентский (Стройки/ПИР)
+%% Пунктир оранжевый (тоньше сплошного ID) = идентифицировано, но не требование бланка (logical)
+flowchart TB
+  classDef identified stroke:#FF8C00,stroke-width:3px,fill:#FFF3E0,color:#000
+  classDef identifiedLogical stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4,fill:#FFF3E0,color:#000
+  classDef agentExtra stroke:#666,stroke-width:2px,stroke-dasharray: 6 4,fill:#FAFAFA,color:#000
+
+  A_ctr_sch_st["всего агент по подрядчику по стройке по схеме"]
+  A_ctr_sch["всего агент по подрядчику по схеме"]
+  A_ctr_sch_st --> A_ctr_sch
+
+  A_ctr_st["всего агент по подрядчику по стройке"]
+  A_ctr["всего агент по подрядчику"]
+  A_ctr_st --> A_ctr
+
+  A["всего агент"]:::identified
+  A_st["всего агент по стройке"]:::identifiedLogical
+  A_st_c1["всего агент по стройке по направлению затрат, уровень 1"]
+
+  Sch_st["стройка по схеме"]:::identified
+  Sch_st_br["стройка по схеме по филиалу агента"]:::identifiedLogical
+  Sch["схема"]:::identified
+  Sch -->|"схема → стройки"| Sch_st
+  Sch_st -.->|"по филиалам"| Sch_st_br
+
+  Sch_st_c1["стройка по схеме по направлению затрат, уровень 1"]:::identified
+  Sch_c1["схема по направлению затрат, уровень 1"]
+  Sch_st_c1 --> Sch_c1
+
+  Sch_st_c2["стройка по схеме по направлению затрат, уровень 2"]
+  Sch_c2["схема по направлению затрат, уровень 2"]
+  Sch_st_c2 --> Sch_c2
+
+  A_ctr_sch --> A_ctr --> A
+  A -->|"Σ схем → агент"| Sch
+  Sch --> Sch_c1 --> Sch_c2
+
+  %% logical: агент → по стройке → стройка по схеме (пунктир оранжевый)
+  A -.->|"по стройкам"| A_st
+  A_st -.->|"по схемам"| Sch_st
+  A_st --> A_st_c1
+
+  Sch_st -->|"по направлениям"| Sch_st_c1
+  Sch_st --> Sch_st_c2
+
+  Sec["Стройки/ПИР"]:::agentExtra
+  SecSch["Стройки/ПИР по схеме"]:::agentExtra
+  A -.->|"раздел"| Sec
+  Sec -.-> SecSch
+  Sch -.-> SecSch
+  SecSch -.->|"стройка в разделе×схеме"| Sch_st
+
+  %% Sch→Sch_st=2; Sch_st→Sch_st_br=3; A→Sch=8; A→A_st=11; A_st→Sch_st=12; Sch_st→Sch_st_c1=14
+  linkStyle 2 stroke:#FF8C00,stroke-width:3px
+  linkStyle 3 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
+  linkStyle 8 stroke:#FF8C00,stroke-width:3px
+  linkStyle 11 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
+  linkStyle 12 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
+  linkStyle 14 stroke:#FF8C00,stroke-width:3px

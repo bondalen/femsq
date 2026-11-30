@@ -5,7 +5,7 @@
 **Образцы загрузки ИП:** `/mnt/nb-win-share/femsq/excel/2026-1120/ipg-sql-load/` (README там же)  
 **Проект:** FEMSQ  
 **Версия плана:** 0.16.4  
-**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.6 ✅**; next **§6.7** compare  
+**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.6 ✅**; алгоритм LdM (граф) → [ldm-decomp-graph](./notes/26-1130-c2-ldm-decomp-graph.md); next **§6.7** после контракта  
 **§6 LdM note:** [notes/26-1127-c2-o6-ldm-monf.md](./notes/26-1127-c2-o6-ldm-monf.md) · SQL `26-1127-imp-ipg-load-monf/`  
 **Блокер O2:** снят — [C4b cost-net](./chat-plan-26-1127-c4-2606-costnet-correctness.md) (**0096** completed)  
 **Хвост филиал multi:** вне O2 — [Решение 013](../../../../project/decisions/013-utpl-branch-multi-defer.md) · `P-2026-11-27-001`  

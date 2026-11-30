@@ -5,7 +5,8 @@
 **Контракт O1 (имена):** [excel-load §1–2 / §6](./26-1124-c2-o1-excel-load-contract.md)  
 **Access map:** [template-study §Access LdM](./26-1127-c2-o2-utpl-template-study.md#access-ldm-какие-поля-excel-реально-читаются-2026-11-27)  
 **O2 UI (ручной):** [utpl-lmmn-42](./26-1127-c2-o2-utpl-lmmn-42.md)  
-**Образцы Excel:** `/mnt/nb-win-share/femsq/excel/2026-1127/ipg-utpl-26-III/`
+**Образцы Excel:** `/mnt/nb-win-share/femsq/excel/2026-1127/ipg-utpl-26-III/`  
+**Граф декомпозиции (доработка):** [26-1130-c2-ldm-decomp-graph.md](./26-1130-c2-ldm-decomp-graph.md) · ключ матча Excel↔ipgPn → [§6 стройка по схеме](./26-1130-c2-ldm-decomp-graph.md#6-паспорт-стройка-по-схеме-)
 
 ---
 
@@ -102,7 +103,8 @@ codeCol=6 · limCol=11 · **hits=301 · loaded=32 · skipped=269**.
 
 **Код:** `ImpIpgLoadMonfApplyService` · `IpgUtPlService.applyTotalMonths212` · mutation `applyImpIpgLoadMonf` · UI «Проверить»/«Применить».
 
-Матч: Access `код+SmTtl`; fallback **уникальный код на ИП** (Excel limYear ≠ `ipgpSmTtl` типично). Пишет только **212** (PART C не из LdM); wide M/Q/Lim; AggAxis STRUCT.
+Матч → узел графа **`стройка по схеме`**: Access `(ipg, cstAgPn, ipgpSmTtl = lim года Excel)` при `Count=1`; схема окна — не в ключе ([паспорт](./26-1130-c2-ldm-decomp-graph.md#6-паспорт-стройка-по-схеме-)).  
+FEMSQ: тот же ключ + fallback **уникальный код на ИП** (Excel limYear ≠ `ipgpSmTtl` типично). Пишет только **212** (PART C не из LdM); wide M/Q/Lim; AggAxis STRUCT.
 
 **Smoke:** utPl=205 @ipg=30 · dryRun 32/32 · apply 32/32 · UtPlP=16 · LmMn@212=106. Повтор кода в Excel → last-write-wins на один `ipgPn` (без `fSh`).
 
