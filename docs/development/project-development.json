@@ -3,12 +3,12 @@
     "metadata": {
       "version": "2.0.0",
       "created": "2025-10-08",
-      "lastUpdated": "2026-11-27",
+      "lastUpdated": "2026-12-01",
       "description": "Реальные задачи разработки FEMSQ с DAG-структурой"
     },
     "tasks": {
       "description": "Словарь всех задач проекта (единственный источник истины)",
-      "nextTaskId": "0097",
+      "nextTaskId": "0098",
       "items": {
         "0077": {
           "task": {
@@ -3464,6 +3464,43 @@
               "completed": "2026-11-27"
             }
           }
+        },
+        "0097": {
+          "task": {
+            "displayName": "✅ СУДЗ: комментарии QIII и Д644 (completed, high). № 0097",
+            "task-attributes": {
+              "status": "completed",
+              "priority": "high",
+              "owner": "Александр",
+              "completionCriteria": [
+                "Новая группа QIII на yr 901; 1909 не изменена",
+                "Импорт comm_26-1201_qiii (12-16 + ПИР) в yr_CmmGr_New",
+                "Gate обязательного портфеля: 0 блокирующих (Personal — исключение)",
+                "yr_CmmGr → группа QIII; D644 · Выгрузить asOf 916 на DEV"
+              ],
+              "links": {
+                "projectDocsRefs": [
+                  "module:backend.web",
+                  "module:frontend",
+                  "module:backend.database"
+                ],
+                "journalRefs": [
+                  "chat-2026-12-01-001"
+                ],
+                "aiRuleRefs": [],
+                "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md",
+                "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md",
+                "relatedTasks": [
+                  "0089",
+                  "0091"
+                ],
+                "parentPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-0918-sudz-rslt-prod-mailing.md"
+              },
+              "created": "2026-12-01",
+              "lastUpdated": "2026-12-01",
+              "description": "Раунд QIII на DEV: возврат специалистов (продОбмен 26-1201) → группа 1910 → D644@916 (175 строк). Прод вне scope. Perf import → backlog roadmap."
+            }
+          }
         }
       }
     },
@@ -4389,6 +4426,18 @@
                           "structureId": "02.03.16",
                           "taskId": "0092",
                           "positionInParent": 16
+                        },
+                        "task-items": []
+                      }
+                    },
+                    {
+                      "task-item": {
+                        "displayName": "✅ СУДЗ: комментарии QIII и Д644 (completed, high). № 02.03.17 → 0097",
+                        "item-attributes": {
+                          "structureId": "02.03.17",
+                          "taskId": "0097",
+                          "positionInParent": 17,
+                          "comment": "QIII DEV ✅: группа 1910, D644@916 175; chat-plan-26-1201-qiii-cmm-d644 closed"
                         },
                         "task-items": []
                       }

@@ -1,10 +1,10 @@
 # Дорожная карта R1: освоение лимитов на `_2606` в FEMSQ
 
 **Дата создания:** 2026-11-16  
-**Последнее обновление:** 2026-11-27  
+**Последнее обновление:** 2026-12-01  
 **Проект:** FEMSQ  
-**Версия:** 0.2.22
-**Статус:** целевое состояние зафиксировано; трек A ✅; трек R: DEV-гейт R1.0 ✅, выкладка на прод ⏸ до переключения R1; активный — **C2** (§6.7 compare Monf; §6.1–6.6 ✅); **0094**/**0095**/**0096** ✅
+**Версия:** 0.2.25
+**Статус:** целевое состояние зафиксировано; трек A ✅; трек R: DEV-гейт R1.0 ✅, выкладка на прод ⏸ до переключения R1; активный — **C2** (§6.7 compare Monf; §6.1–6.6 ✅); **0094**/**0095**/**0096**/**0097** ✅
 **Предшественник:** [chat-plan-26-1113-deploy-tracks-overview.md](./chat-plan-26-1113-deploy-tracks-overview.md) — решения R1–R6 от 2026-11-13 пересмотрены здесь  
 **Автор:** Александр  
 
@@ -130,6 +130,7 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 | [0323 ревизии по типам](./chat-plan-26-0323-reconcile-specific.md) | C3 (тип 2) | Закрыть; тип 2 → план C3 |
 | [0508 `_2605`](./chat-plan-26-0508-spMstrg-2605.md) | Откат в C7 | Закрыть как выполненный |
 | [1012 комментарии QII](./chat-plan-26-1012-qii-cmm-d644.md), [0922 UI D](./chat-plan-26-0922-pmt-upl-ui-complete.md), [0921](./chat-plan-26-0921-dbt-upl-cst-ag-exp.md), [0819](./chat-plan-26-0819-cn-inv-pmt-upl.md) | — | Закрыть |
+| [1201 комментарии QIII и D644](./chat-plan-26-1201-qiii-cmm-d644.md) | DEV-раунд QIII (0097); родитель 0918 | ✅ completed (группа **1910**, D644@916); прод вне scope |
 | [0918-qiii-ui-defects](./chat-plan-26-0918-qiii-ui-defects.md) | — | Закрыть |
 | [0911 asus-kubuntu](./chat-plan-26-0911-asus-kubuntu-setup.md) | — | Закрыт (окружение) |
 | [1113 обзор треков](./chat-plan-26-1113-deploy-tracks-overview.md) | — | Предшественник этой карты |
@@ -148,7 +149,7 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 
 - **После трека A (в R1):** PercentBrn COUNT prod≠DEV (−17/−16) → **C4**; полный объём записи АВ type 6 (Δ≠0) при след. дневном цикле; **17.5** → **C7**.
 - **R2 — СУДЗ на проде:** 0918 1.1.2 (M6), 1.2, 1.3; пакеты 14g и 1019 12–14; прод-пакеты 0921 (1.1.1.2.5.p) и 1012 (4.3); 0802 S78.5, S83; опц. платёжное подтверждение (0918 .7.B7).
-- **СУДЗ на DEV, улучшения:** 0918-qiii N1 (таймаут `rebuildSudzDbtUplCstAg` ~5 мин), N2 (S79 suspect); 0922 1.8.7 (опц. shell + adapters).
+- **СУДЗ на DEV, улучшения:** 0918-qiii N1 (таймаут `rebuildSudzDbtUplCstAg` ~5 мин), N2 (S79 suspect); 0922 1.8.7 (опц. shell + adapters); **1201 import N+1** — `importRsltReturn` ~9 мин / 706 долгов (CTE×N + upsert×поля; UX без прогресса) → [notes/26-1201-qiii-import-perf.md](./notes/26-1201-qiii-import-perf.md) (вне закрытия 0097).
 - **Договоры и СФ** после закрытия 0826: этапы 3–6 (CRUD `cnInv` через `RecordModal`, UAT), P5–P7 (page-паттерн на `cn_inv_pm`).
 - Формы строек D.3 (`ra_change`), D.4 (`fnRRcListUtil`); визуал FemsqTable §8 (feQuLib 0011).
 - Ревизии: 0720 П1 (`AuditExecutionContext.year` из ревизии), П2 (`af_execute` type 3/5 на `dir=15`) — по необходимости.
@@ -163,6 +164,9 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-01 | 0.2.25 | §5: **0097** ✅ закрыт (QIII cmm/D644 DEV); реестр 1201 completed |
+| 2026-12-01 | 0.2.24 | §6: хвост **1201 import N+1** → [import-perf](./notes/26-1201-qiii-import-perf.md); 0097 без perf-фикса |
+| 2026-12-01 | 0.2.23 | §5: план [1201 QIII cmm/D644](./chat-plan-26-1201-qiii-cmm-d644.md) (**0097**); DEV-раунд, прод вне scope |
 | 2026-11-27 | 0.2.22 | C2 §6.6 apply Monf→UtPlP/LmMn ✅; активный §6.7 compare |
 | 2026-11-27 | 0.2.21 | C2 §6.5 parse Monf 014 ✅; активный §6.6 apply |
 | 2026-11-27 | 0.2.20 | C2 §6.1–6.4 Monf каркас ✅; активный §6.5 parse |

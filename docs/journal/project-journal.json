@@ -3,9 +3,506 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-12-01"
     },
     "sessions": [
+      {
+        "chat": {
+          "displayName": "✅ СУДЗ: комментарии QIII и Д644 (completed, high). № chat-2026-12-01-001",
+          "chat-attributes": {
+            "id": "chat-2026-12-01-001",
+            "created": "2026-12-01",
+            "lastUpdated": "2026-12-01",
+            "owner": "Александр",
+            "status": "completed",
+            "priority": "high",
+            "tags": [
+              "СУДЗ",
+              "QIII",
+              "0097",
+              "D644",
+              "Rslt",
+              "cmm"
+            ],
+            "links": {
+              "projectDocsRefs": [
+                "docs/development/notes/domain/sudz/03-processes.md"
+              ],
+              "developmentTasks": [
+                "0097"
+              ],
+              "aiRuleRefs": [],
+              "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md",
+              "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md",
+              "relatedTasks": [
+                "0089",
+                "0091"
+              ]
+            }
+          },
+          "entries": [
+            {
+              "log": {
+                "displayName": "Аудит полноты плана 1201 (completed). № log-2026-12-01-013",
+                "log-attributes": {
+                  "id": "log-2026-12-01-013",
+                  "timestamp": "2026-12-01T15:12:00+03:00",
+                  "level": "info",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "audit",
+                    "close",
+                    "resume"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Проверка: план чата выполнен полностью",
+                    "details": "WBS §1–5 все ✅; критерии §0 1–5 закрыты; live DEV: yr 901 CmmGr/New=1910, 909=1909; артефакты шары и AES-zip на месте; реестр 0097/чат/roadmap/0918 согласованы. Исправлено устаревшее «176»→канон **175** в дереве 3.3; добавлен §6 резюме. План v0.2.5.",
+                    "outcome": "Подтверждено полное закрытие 0097 на DEV; хвосты только backlog perf и орг. письмо."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "5 docs-sync закрытие 0097 (completed). № log-2026-12-01-012",
+                "log-attributes": {
+                  "id": "log-2026-12-01-012",
+                  "timestamp": "2026-12-01T14:26:00+03:00",
+                  "level": "info",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "5.1",
+                    "5.2",
+                    "docs-sync"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-0918-sudz-rslt-prod-mailing.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                    ],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Закрытие плана 1201 / задачи 0097",
+                    "details": "План 0.2.4 completed; задача 0097 и чат completed; дерево 02.03.17 ✅; roadmap 0.2.25; 0918 v0.3.73 — факт QIII DEV (1910, D644@916 175) в 1.1.1.3.3–.4 и исключение заморозки .0.2. Хвост perf import остаётся в backlog §6.",
+                    "outcome": "§5 ✅; план 0097 закрыт на DEV (прод вне scope)."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "4.2 AES-zip D644 в_Прод (completed). № log-2026-12-01-011",
+                "log-attributes": {
+                  "id": "log-2026-12-01-011",
+                  "timestamp": "2026-12-01T14:10:00+03:00",
+                  "level": "info",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "4.2",
+                    "AES",
+                    "продОбмен",
+                    "D644"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1201-qiii-d644-letter-package.md"
+                    ],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "AES-zip D644 QIII → продОбмен/в_Прод",
+                    "details": "Архив 26-1201_14-10_в_Прод_D644_QIII.zip (AES-256, пароль канала): xlsx D644 + README. sha256 0c45ee74…a984dc. Каталог ~/Downloads/продОбмен/26-12/26-1201_09-27/в_Прод/. План v0.2.3; §4 ✅.",
+                    "outcome": "Узел 4.2 ✅; далее §5 docs-sync закрытия 0097."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "4.1 сверка D644 + пакет письма (completed). № log-2026-12-01-010",
+                "log-attributes": {
+                  "id": "log-2026-12-01-010",
+                  "timestamp": "2026-12-01T13:26:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "4.1",
+                    "D644",
+                    "verify",
+                    "QIII"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1201-qiii-d644-verify.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1201-qiii-d644-letter-package.md"
+                    ],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Сверка итогового D644 и пакет §4.1",
+                    "details": "comm_26-1201_qiii ↔ sudzD644@916 ↔ Excel: 175 долгов, intersection=175; mery↔comment644 OK (162+13 Personal); QIV-25 (901/2026-01-15) и QIII-26 (916/2026-10-27) суммы Overd/Ttl diff=0; Excel 3 «лишние» строки = разделители счетов. Вердикт PASS. План v0.2.2.",
+                    "outcome": "Узел 4.1 ✅ (сверка+пакет); орг. отправка письма у оператора; далее 4.2 по необходимости или §5 docs-sync."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "import-perf backlog note (completed). № log-2026-12-01-009",
+                "log-attributes": {
+                  "id": "log-2026-12-01-009",
+                  "timestamp": "2026-12-01T13:19:00+03:00",
+                  "level": "info",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "perf",
+                    "backlog",
+                    "importRsltReturn"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1201-qiii-import-perf.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                    ],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Зафиксированы недостатки perf импорта Rslt return → backlog",
+                    "details": "Без повторного запуска: ~526 с / 706 долгов; ERROR=0; N+1 CTE+upsert на 10.7.0.3. Note notes/26-1201-qiii-import-perf.md; план 1201 §4a v0.2.1; roadmap 0.2.24 §6. Оптимизация вне закрытия D644/0097.",
+                    "outcome": "Хвост в бэклоге; next операторский §4 или docs-sync §5 плана 1201."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "2.2–3.5 import QIII + D644@916 (completed). № log-2026-12-01-008",
+                "log-attributes": {
+                  "id": "log-2026-12-01-008",
+                  "timestamp": "2026-12-01T13:14:00+03:00",
+                  "level": "info",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "2.2",
+                    "2.3",
+                    "2.4",
+                    "3.1",
+                    "3.2",
+                    "3.3",
+                    "3.4",
+                    "3.5",
+                    "D644",
+                    "1910"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1201-qiii-cmm-gate.md"
+                    ],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Импорт QIII →1910, переключение yr_CmmGr, D644@916",
+                    "details": "UI: comm_26-1201_qiii.xlsx → import 705/706 (extreme 655 / walk-back 50). Gate post-import PASS (175/162/13/0). yr 901: yr_CmmGr 1909→1910 (New=1910; 1909 на yr 909). Rslt повтор preview@916 2377; Excel P4 …_povtor_2026-12-01_130915.xlsx. D644 UI preview 176 (74/63/39); comment644 пустых 13=Personal; 12016/ПИР OK. Excel P4 …D644_901_916_2026-12-01_131333.xlsx. План v0.2.0.",
+                    "outcome": "§2–3 ✅ на DEV; далее §4 передача наверх (оператор) и §5 docs-sync."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "2.1 создать группу QIII 1910 (completed). № log-2026-12-01-007",
+                "log-attributes": {
+                  "id": "log-2026-12-01-007",
+                  "timestamp": "2026-12-01T12:45:00+03:00",
+                  "level": "info",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "2.1",
+                    "UI",
+                    "cmmGr",
+                    "1910"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Progress UI: создать группу комментариев QIII",
+                    "details": "Год 901; операция «Rslt повтор · Загрузить». Диалог: имя «[sudz] Ответы специалистов QIII 2026 (comm_26-1201)», дата 2026-12-01 → Создать. Результат: yr_CmmGr_New=1910; yr_CmmGr остаётся 1909. Лог JdbcSudzDao Creating cnInvCmmGr @12:44:47. План v0.1.6.",
+                    "outcome": "Узел 2.1 ✅; далее 2.2 — оператор выбирает comm_26-1201_qiii.xlsx с шары (P3)."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "2.0 preflight UI FishEye/sudz (completed). № log-2026-12-01-006",
+                "log-attributes": {
+                  "id": "log-2026-12-01-006",
+                  "timestamp": "2026-12-01T12:43:00+03:00",
+                  "level": "info",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "2.0",
+                    "UI",
+                    "FishEye",
+                    "sudz"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Preflight: JAR + UI подключение FishEye/sudz",
+                    "details": "Запущен femsq-web-0.1.0.413-SNAPSHOT :8080. Cursor browser ConnectionModal: 10.7.0.3/FishEye/sudz (не noM6). Статус «Подключено к sudz»; СУДЗ→Портфель года открыт (в списке есть «Основной вариант 2026»). Организации: INTERNAL_ERROR при schema=sudz — побочный эффект, не блокер §2.",
+                    "outcome": "Узел 2.0 ✅; далее 2.1 создать группу QIII на году 901."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "План 0.1.4: UI Cursor browser (completed). № log-2026-12-01-005",
+                "log-attributes": {
+                  "id": "log-2026-12-01-005",
+                  "timestamp": "2026-12-01T12:38:00+03:00",
+                  "level": "info",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "plan",
+                    "UI",
+                    "Cursor-browser"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/UI/02-9_sudz-mvp-screens.md"
+                    ],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Уточнён план под полное UI-тестирование в браузере Cursor",
+                    "details": "Добавлен §0a (P0–P5); §2–3 с маркером 🖥; 2.0 ConnectionModal FishEye; 2.2 диалог файла — оператор; P4 fallback Excel; решение: обход UI только при блокере.",
+                    "outcome": "План v0.1.4; далее §2.0 preflight."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "1.3 gate report PASS (completed). № log-2026-12-01-004",
+                "log-attributes": {
+                  "id": "log-2026-12-01-004",
+                  "timestamp": "2026-12-01T12:34:00+03:00",
+                  "level": "info",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "1.3",
+                    "gate",
+                    "QIII"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1201-qiii-cmm-gate.md"
+                    ],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Gate обязательного портфеля по comm_26-1201_qiii",
+                    "details": "portfolio=175; with mery=162; Personal excl=13; blocking=0; УПИР=0. Отчёт notes/26-1201-qiii-cmm-gate.md. Вердикт PASS.",
+                    "outcome": "Узел 1.3 ✅; блок 1 ✅; далее §2 импорт на FishEye."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "1.2 copy to share (completed). № log-2026-12-01-003",
+                "log-attributes": {
+                  "id": "log-2026-12-01-003",
+                  "timestamp": "2026-12-01T12:33:00+03:00",
+                  "level": "info",
+                  "effort": "0.1h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "1.2",
+                    "share",
+                    "QIII"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Скопирован comm_26-1201_qiii.xlsx на шару",
+                    "details": "/mnt/nb-win-share/femsq/excel/2026-09/debit/comm_26-1201_qiii.xlsx; sha256 c211c7c182aa883077e92d43c5381e968e597a62f13f5917210f613bab0c60bf совпал с локальной копией.",
+                    "outcome": "Узел 1.2 ✅; далее 1.3 gate-отчёт."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "1.1 merge comm_26-1201_qiii (completed). № log-2026-12-01-002",
+                "log-attributes": {
+                  "id": "log-2026-12-01-002",
+                  "timestamp": "2026-12-01T12:32:00+03:00",
+                  "level": "info",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "1.1",
+                    "merge",
+                    "QIII"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Слит рабочий возврат 12-16 + overlay _ПИР",
+                    "details": "Файл /home/alex/Downloads/продОбмен/26-12/26-1201_09-27/отПрод/open/comm_26-1201_qiii.xlsx. Overlay: 2312/2313/2481/2482/2486/3672. УПИР remaining=0; gate blocking=0; 12016 сохранён.",
+                    "outcome": "Узел 1.1 ✅; далее 1.2 шара."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "Создан план 1201 / задача 0097 (completed). № log-2026-12-01-001",
+                "log-attributes": {
+                  "id": "log-2026-12-01-001",
+                  "timestamp": "2026-12-01T12:30:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "0097",
+                    "plan",
+                    "QIII",
+                    "D644"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                    ],
+                    "developmentTasks": [
+                      "0097"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1201-qiii-cmm-d644.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Создан план chat-plan-26-1201-qiii-cmm-d644 и задача 0097",
+                    "details": "Входящие продОбмен 09-15 (основной+_ПИР) и 12-16 (добор 12016). WBS: merge→импорт New→gate→D644@916 на FishEye. Прод вне scope. Решения: Personal исключение; заморозка 1909 снята для указателей QIII.",
+                    "outcome": "План 0.1.0 in-progress; реестр дорожной карты и дерево 02.03.17 обновлены."
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
       {
         "chat": {
           "displayName": "C4b: _2606 cost-net correctness (completed, critical). № chat-2026-11-27-001",
