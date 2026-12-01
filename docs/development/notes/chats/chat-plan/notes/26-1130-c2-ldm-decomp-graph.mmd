@@ -1,60 +1,51 @@
-%% C2 LdM — граф декомпозиции (боковик)
-%% Сплошной = шаблон 000; пунктир серый = агентский (Стройки/ПИР)
-%% Пунктир оранжевый (тоньше сплошного ID) = идентифицировано, но не требование бланка (logical)
+%% C2 LdM — граф декомпозиции БОКОВИКА (scope)
+%% 〔C:…〕 cost · 〔F:…〕 подрядчик · 〔O:…〕 объект в составе стройки
+%% Сплошной оранжевый = stub ID шаблона; пунктир оранжевый = logical; серый = агентский
+%% Два блока подрядчика по шаблону 000: под стройкой (C20–23) и под объектом (C58–60)
+%%   + logical: подрядчик стройки -.-> по объектам -.-> подрядчик объекта
+%% Объект: Sch_st → obj solid; Sch_st_br → obj пунктир
 flowchart TB
   classDef identified stroke:#FF8C00,stroke-width:3px,fill:#FFF3E0,color:#000
   classDef identifiedLogical stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4,fill:#FFF3E0,color:#000
   classDef agentExtra stroke:#666,stroke-width:2px,stroke-dasharray: 6 4,fill:#FAFAFA,color:#000
 
-  A_ctr_sch_st["всего агент по подрядчику по стройке по схеме"]
-  A_ctr_sch["всего агент по подрядчику по схеме"]
-  A_ctr_sch_st --> A_ctr_sch
+  A["всего агент<br/>〔C:T+A〕"]:::identified
+  A_st["всего агент по стройке<br/>〔C:L〕"]:::identifiedLogical
 
-  A_ctr_st["всего агент по подрядчику по стройке"]
-  A_ctr["всего агент по подрядчику"]
-  A_ctr_st --> A_ctr
+  Sch["схема<br/>〔C:T+A〕"]:::identified
+  Sch_st["стройка по схеме<br/>〔C:T+A〕"]:::identified
+  Sch_st_obj["объект в составе стройки<br/>〔O:T+A〕"]:::identified
+  Sch_st_ctr["подрядчик по стройке по схеме<br/>〔F:T〕"]:::identified
+  Sch_st_obj_ctr["подрядчик по объекту по стройке по схеме<br/>〔F:T〕"]:::identified
+  Sch_st_br["стройка по схеме по филиалу агента<br/>〔C:L〕"]:::identifiedLogical
 
-  A["всего агент"]:::identified
-  A_st["всего агент по стройке"]:::identifiedLogical
-  A_st_c1["всего агент по стройке по направлению затрат, уровень 1"]
-
-  Sch_st["стройка по схеме"]:::identified
-  Sch_st_br["стройка по схеме по филиалу агента"]:::identifiedLogical
-  Sch["схема"]:::identified
   Sch -->|"схема → стройки"| Sch_st
+  Sch_st -->|"по объектам"| Sch_st_obj
+  Sch_st_br -.->|"по объектам филиала"| Sch_st_obj
+  Sch_st -->|"facet под Подрядными"| Sch_st_ctr
+  Sch_st_obj -->|"facet под Подрядными"| Sch_st_obj_ctr
+  Sch_st_ctr -.->|"по объектам"| Sch_st_obj_ctr
   Sch_st -.->|"по филиалам"| Sch_st_br
 
-  Sch_st_c1["стройка по схеме по направлению затрат, уровень 1"]:::identified
-  Sch_c1["схема по направлению затрат, уровень 1"]
-  Sch_st_c1 --> Sch_c1
-
-  Sch_st_c2["стройка по схеме по направлению затрат, уровень 2"]
-  Sch_c2["схема по направлению затрат, уровень 2"]
-  Sch_st_c2 --> Sch_c2
-
-  A_ctr_sch --> A_ctr --> A
   A -->|"Σ схем → агент"| Sch
-  Sch --> Sch_c1 --> Sch_c2
-
-  %% logical: агент → по стройке → стройка по схеме (пунктир оранжевый)
   A -.->|"по стройкам"| A_st
   A_st -.->|"по схемам"| Sch_st
-  A_st --> A_st_c1
 
-  Sch_st -->|"по направлениям"| Sch_st_c1
-  Sch_st --> Sch_st_c2
-
-  Sec["Стройки/ПИР"]:::agentExtra
-  SecSch["Стройки/ПИР по схеме"]:::agentExtra
+  Sec["Стройки/ПИР<br/>〔C:A+L〕"]:::agentExtra
+  SecSch["Стройки/ПИР по схеме<br/>〔C:A+L〕"]:::agentExtra
   A -.->|"раздел"| Sec
   Sec -.-> SecSch
   Sch -.-> SecSch
   SecSch -.->|"стройка в разделе×схеме"| Sch_st
 
-  %% Sch→Sch_st=2; Sch_st→Sch_st_br=3; A→Sch=8; A→A_st=11; A_st→Sch_st=12; Sch_st→Sch_st_c1=14
-  linkStyle 2 stroke:#FF8C00,stroke-width:3px
-  linkStyle 3 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
-  linkStyle 8 stroke:#FF8C00,stroke-width:3px
-  linkStyle 11 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
-  linkStyle 12 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
-  linkStyle 14 stroke:#FF8C00,stroke-width:3px
+  %% 0 Sch→Sch_st; 1→obj; 2 br→obj; 3→ctr; 4 obj→obj_ctr; 5 ctr→obj_ctr; 6→br; 7 A→Sch; 8 A→A_st; 9 A_st→Sch_st
+  linkStyle 0 stroke:#FF8C00,stroke-width:3px
+  linkStyle 1 stroke:#FF8C00,stroke-width:3px
+  linkStyle 2 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
+  linkStyle 3 stroke:#FF8C00,stroke-width:3px
+  linkStyle 4 stroke:#FF8C00,stroke-width:3px
+  linkStyle 5 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
+  linkStyle 6 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
+  linkStyle 7 stroke:#FF8C00,stroke-width:3px
+  linkStyle 8 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
+  linkStyle 9 stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4
