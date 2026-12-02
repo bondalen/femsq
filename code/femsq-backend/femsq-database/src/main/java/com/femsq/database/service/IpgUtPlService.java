@@ -50,9 +50,10 @@ public interface IpgUtPlService {
             BigDecimal lim187);
 
     /**
-     * LdM apply (§6.6): записать 12× LmMn@212 (без PART), sync wide M/Q/Lim.
+     * LdM apply (§6.6 / §6.9.1): записать 12× LmMn@212, sync wide M/Q/Lim.
      *
-     * <p>{@code limYear} / {@code quarters} из Excel — авторитет для wide; иначе Σ месяцев.
+     * <p>Не обнуляет PART (195/172/187) — иначе полная загрузка stCost невозможна.
+     * {@code limYear} / {@code quarters} из Excel — авторитет для wide; иначе Σ месяцев.
      *
      * @param months12 ровно 12 элементов (nullable)
      * @param quarters4 Q1..Q4 или null
@@ -63,4 +64,27 @@ public interface IpgUtPlService {
             java.util.List<BigDecimal> months12,
             BigDecimal limYear,
             java.util.List<BigDecimal> quarters4);
+
+    /**
+     * LdM PART (§6.9.1): записать 12× LmMn@{@code stcKey}. Для {@code stcKey=212} также sync wide.
+     *
+     * @param months12 ровно 12 элементов (nullable)
+     */
+    void applyMonthsAtStc(
+            int plKey,
+            int ipgpKey,
+            int stcKey,
+            java.util.List<BigDecimal> months12,
+            BigDecimal limYear,
+            java.util.List<BigDecimal> quarters4);
+
+    /**
+     * Σ LmMn@212 для заголовка UtPlP (G-ip / ось T), без создания заголовка.
+     */
+    BigDecimal sumLmMn212(int plPnKey);
+
+    /**
+     * Σ LmMn@{@code stcKey} для заголовка UtPlP (§6.9.1.8 PART compare).
+     */
+    BigDecimal sumLmMnAtStc(int plPnKey, int stcKey);
 }

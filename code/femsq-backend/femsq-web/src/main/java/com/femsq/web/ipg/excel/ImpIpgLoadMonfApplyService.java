@@ -1,33 +1,44 @@
 package com.femsq.web.ipg.excel;
 
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MERGE_END;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MERGE_ROW_ERR;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MERGE_START;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MERGE_STATS;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_END;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_START;
+import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.ERROR;
+import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.INFO;
+import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.SUCCESS;
+import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.WARNING;
+import static com.femsq.database.ipglog.ImpIpgLoadLogScope.LOAD;
+import static com.femsq.database.ipglog.ImpIpgLoadLogScope.MERGE;
+
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.ipglog.ImpIpgLoadLogContext;
+import com.femsq.database.ipglog.ImpIpgLoadLogLevel;
+import com.femsq.database.ipglog.ImpIpgLoadLogSupport;
 import com.femsq.database.model.ImpIpgLoad;
 import com.femsq.database.model.ImpIpgLoadMonf;
+import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgMonfApplyResult;
-import com.femsq.database.model.ImpIpgMonfParseResult;
-import com.femsq.database.model.ImpIpgMonfParseRow;
-import com.femsq.database.model.IpgPn;
 import com.femsq.database.service.ImpIpgLoadMonfService;
+import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.ImpIpgLoadService;
-import com.femsq.database.service.IpgLeavesService;
 import com.femsq.database.service.IpgUtPlService;
-import com.femsq.database.util.FemsqMoney;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.springframework.stereotype.Service;
 
 /**
- * Apply Monf staging → {@code ipgUtPlP} / LmMn@212 (C2 §6.6).
+ * Set-based MERGE Monf staging → {@code ipgUtPlP} / LmMn@212 (C2 §6.6.7 · §6.8 HTML-лог).
  *
- * <p>Сопоставление как Access: {@code cstapIpgPnN} + {@code ipgpSmTtl} ≈ limYear на текущей ИП;
- * уникальный пункт → запись месяцев TOTAL@212 (без PART C).
+ * <p>Читает строки после ProgPrep G+H (не re-parse Excel). Кандидаты — через
+ * {@link MonfStagingWriteSelector}; запись — {@link IpgUtPlService#applyTotalMonths212}.
+ * Dry-run: {@code logHtml} возвращается накопительно, в {@code iilmResults} не пишется.
  */
 @Service
 public class ImpIpgLoadMonfApplyService {
@@ -37,28 +48,25 @@ public class ImpIpgLoadMonfApplyService {
 
     private final ImpIpgLoadMonfService monfService;
     private final ImpIpgLoadService loadService;
-    private final ImpIpgLoadMonfParseService parseService;
-    private final IpgLeavesService leavesService;
+    private final ImpIpgLoadMonfStagingService stagingService;
     private final IpgUtPlService utPlService;
 
     public ImpIpgLoadMonfApplyService(
             ImpIpgLoadMonfService monfService,
             ImpIpgLoadService loadService,
-            ImpIpgLoadMonfParseService parseService,
-            IpgLeavesService leavesService,
+            ImpIpgLoadMonfStagingService stagingService,
             IpgUtPlService utPlService) {
         this.monfService = Objects.requireNonNull(monfService, "monfService");
         this.loadService = Objects.requireNonNull(loadService, "loadService");
-        this.parseService = Objects.requireNonNull(parseService, "parseService");
-        this.leavesService = Objects.requireNonNull(leavesService, "leavesService");
+        this.stagingService = Objects.requireNonNull(stagingService, "stagingService");
         this.utPlService = Objects.requireNonNull(utPlService, "utPlService");
     }
 
     /**
-     * Parse + apply (или dryRun).
+     * MERGE из staging (или dryRun).
      *
-     * @param monfKey ключ Monf ({@code iilmUtPl} обязателен)
-     * @param dryRun  true — только сверка матчей, без записи
+     * @param monfKey ключ Monf ({@code iilmUtPl} обязателен; staging после ProgPrep)
+     * @param dryRun  true — только отбор, без записи и без persist лога
      */
     public ImpIpgMonfApplyResult apply(int monfKey, boolean dryRun) {
         ImpIpgLoadMonf monf = monfService.get(monfKey)
@@ -71,161 +79,179 @@ public class ImpIpgLoadMonfApplyService {
                 .orElseThrow(() -> new DaoException("impIpgLoad не найден: " + monf.iilmLoad()));
         int ipgKey = load.iilIpg();
 
-        StringBuilder html = new StringBuilder();
-        html.append("<div class=\"monf-apply\">");
-        html.append("<p><b>LdM / Monf apply</b> · monf=").append(monfKey)
-                .append(" · utPl=").append(utPlKey)
-                .append(" · ipg=").append(ipgKey)
-                .append(dryRun ? " · <i>dryRun</i>" : "")
-                .append("</p>");
+        List<ImpIpgLoadMonfRow> staging = stagingService.listRowsByMonf(monfKey);
+        if (staging.isEmpty()) {
+            throw new DaoException(
+                    "Staging Monf=" + monfKey + " пуст — сначала progPrepImpIpgLoadMonf");
+        }
 
-        log.info(() -> "applyMonf monf=" + monfKey + " utPl=" + utPlKey
-                + " ipg=" + ipgKey + " dryRun=" + dryRun);
+        String previousHtml = monf.iilmResults();
+        ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
+        String root = logCtx.beginSpan(INFO, LOAD, MONF_START,
+                "LdM / Monf <b>MERGE §6.6.7</b> · monf=" + monfKey
+                        + " · utPl=" + utPlKey
+                        + " · ipg=" + ipgKey
+                        + " · stagingRows=" + staging.size()
+                        + (dryRun ? " · <i>dryRun</i>" : ""));
 
-        ImpIpgMonfParseResult parsed = parseService.parse(monfKey, null);
-        html.append("<p>Parse: loaded=").append(parsed.loadedCount())
-                .append(" skipped=").append(parsed.skippedCount())
-                .append("</p>");
+        log.info(() -> "mergeMonf monf=" + monfKey + " utPl=" + utPlKey
+                + " ipg=" + ipgKey + " staging=" + staging.size() + " dryRun=" + dryRun);
 
-        Map<String, List<IpgPn>> byCode = indexPnsByCode(leavesService.listPns(ipgKey));
+        String mergeSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, "Отбор writers");
+        MonfStagingWriteSelector.Result selected = MonfStagingWriteSelector.select(staging);
+        logCtx.append(INFO, MERGE, MERGE_STATS,
+                "select: candidates=" + selected.candidateCount()
+                        + " · writers=" + selected.writers().size()
+                        + " · blocked=" + selected.blockedCount()
+                        + " · mergedSkip=" + selected.mergedSkipCount()
+                        + " · dualSkip=" + selected.duplicateSkipCount());
+
         int applied = 0;
-        int unmatched = 0;
-        int ambiguous = 0;
         int errors = 0;
         List<String> problems = new ArrayList<>();
+        for (String line : selected.logLines()) {
+            addProblem(problems, line);
+            logCtx.append(INFO, MERGE, MERGE_STATS, ImpIpgLoadLogContext.esc(line));
+        }
 
-        for (ImpIpgMonfParseRow row : parsed.rows()) {
-            BigDecimal lim = FemsqMoney.roundMln(row.limYear());
-            List<IpgPn> candidates = byCode.getOrDefault(row.cstCode(), List.of());
-            // Access: код+SmTtl. Fallback: единственный пункт с этим кодом на ИП
-            // (Excel limYear часто ≠ ipgpSmTtl — это лимит UtPl, не смета пункта).
-            List<IpgPn> byLim = new ArrayList<>();
-            for (IpgPn pn : candidates) {
-                if (moneyEquals(lim, pn.ipgpSmTtl())) {
-                    byLim.add(pn);
-                }
-            }
-            List<IpgPn> matched;
-            String matchMode;
-            if (byLim.size() == 1) {
-                matched = byLim;
-                matchMode = "код+SmTtl";
-            } else if (byLim.isEmpty() && candidates.size() == 1) {
-                matched = candidates;
-                matchMode = "код(unique)";
-            } else if (byLim.size() > 1) {
-                ambiguous++;
-                addProblem(problems, "row " + row.rowNo() + " " + row.cstCode()
-                        + " lim=" + plain(lim) + ": " + byLim.size() + " пунктов по SmTtl");
-                continue;
-            } else if (candidates.isEmpty()) {
-                unmatched++;
-                addProblem(problems, "row " + row.rowNo() + " " + row.cstCode()
-                        + " lim=" + plain(lim) + ": нет ipgPn с кодом");
-                continue;
-            } else {
-                ambiguous++;
-                addProblem(problems, "row " + row.rowNo() + " " + row.cstCode()
-                        + " lim=" + plain(lim) + ": " + candidates.size()
-                        + " пунктов по коду, SmTtl не совпал");
-                continue;
-            }
-            IpgPn pn = matched.get(0);
+        for (ImpIpgLoadMonfRow row : selected.writers()) {
+            String label = "row " + row.iilmrExcelRow() + " " + row.iilmrCode()
+                    + " pn=" + row.iilmrIpgPn();
             if (dryRun) {
                 applied++;
                 if (problems.size() < 8) {
-                    addProblem(problems, "ok " + row.cstCode() + " → pn=" + pn.ipgpKey()
-                            + " (" + matchMode + ")");
+                    addProblem(problems, "ok " + label);
                 }
                 continue;
             }
             try {
                 utPlService.applyTotalMonths212(
                         utPlKey,
-                        pn.ipgpKey(),
-                        row.months(),
-                        lim,
-                        row.quarters().isEmpty() ? null : row.quarters());
+                        row.iilmrIpgPn(),
+                        monthsOf(row),
+                        row.iilmrLimYear(),
+                        quartersOf(row));
                 applied++;
-                log.fine(() -> "applyMonf " + row.cstCode() + " → pn=" + pn.ipgpKey()
-                        + " (" + matchMode + ")");
+                log.fine(() -> "mergeMonf " + label);
             } catch (RuntimeException ex) {
                 errors++;
-                addProblem(problems, "row " + row.rowNo() + " " + row.cstCode()
-                        + " pn=" + pn.ipgpKey() + ": " + ex.getMessage());
-                log.log(Level.WARNING, "applyMonf row failed monf=" + monfKey
-                        + " code=" + row.cstCode(), ex);
+                addProblem(problems, label + ": " + ex.getMessage());
+                logCtx.append(ERROR, MERGE, MERGE_ROW_ERR,
+                        ImpIpgLoadLogContext.esc(label + ": " + ex.getMessage()));
+                log.log(Level.WARNING, "mergeMonf row failed monf=" + monfKey
+                        + " code=" + row.iilmrCode(), ex);
             }
         }
 
-        html.append("<p class=\"ok\">applied=").append(applied)
-                .append(" · unmatched=").append(unmatched)
-                .append(" · ambiguous=").append(ambiguous)
-                .append(" · errors=").append(errors)
-                .append("</p>");
-        if (!problems.isEmpty()) {
-            html.append("<ul>");
-            for (String problem : problems) {
-                html.append("<li>").append(ImpIpgLoadLogContext.esc(problem)).append("</li>");
-            }
-            if (unmatched + ambiguous + errors > problems.size()) {
-                html.append("<li>… ещё проблемы не показаны</li>");
-            }
-            html.append("</ul>");
+        MonfStagingPartWriteSelector.Result parts = MonfStagingPartWriteSelector.select(staging);
+        logCtx.append(INFO, MERGE, MERGE_STATS,
+                "PART select: candidates=" + parts.candidateCount()
+                        + " · writers=" + parts.writers().size()
+                        + " · blocked=" + parts.blockedCount()
+                        + " · dupSkip=" + parts.duplicateSkipCount());
+        for (String line : parts.logLines()) {
+            addProblem(problems, line);
+            logCtx.append(INFO, MERGE, MERGE_STATS, ImpIpgLoadLogContext.esc(line));
         }
-        html.append("</div>");
-        String logHtml = (parsed.logHtml() == null ? "" : parsed.logHtml()) + html;
-        try {
-            monfService.updateResults(monfKey, logHtml);
-        } catch (RuntimeException persistEx) {
-            log.log(Level.WARNING, "Не удалось сохранить iilmResults monf=" + monfKey, persistEx);
+        int partApplied = 0;
+        for (ImpIpgLoadMonfRow row : parts.writers()) {
+            String label = "PART row " + row.iilmrExcelRow()
+                    + " stc=" + row.iilmrStcKey() + " pn=" + row.iilmrIpgPn();
+            if (dryRun) {
+                partApplied++;
+                continue;
+            }
+            try {
+                utPlService.applyMonthsAtStc(
+                        utPlKey,
+                        row.iilmrIpgPn(),
+                        row.iilmrStcKey(),
+                        monthsOf(row),
+                        row.iilmrLimYear(),
+                        quartersOf(row));
+                partApplied++;
+            } catch (RuntimeException ex) {
+                errors++;
+                addProblem(problems, label + ": " + ex.getMessage());
+                logCtx.append(ERROR, MERGE, MERGE_ROW_ERR,
+                        ImpIpgLoadLogContext.esc(label + ": " + ex.getMessage()));
+            }
         }
+        logCtx.append(INFO, MERGE, MERGE_STATS, "PART applied=" + partApplied);
+
+        ImpIpgLoadLogLevel endLevel = errors > 0 ? WARNING : SUCCESS;
+        logCtx.append(endLevel, MERGE, MERGE_STATS,
+                "applied=" + applied
+                        + " · blocked=" + selected.blockedCount()
+                        + " · dualSkip=" + selected.duplicateSkipCount()
+                        + " · mergedSkip=" + selected.mergedSkipCount()
+                        + " · errors=" + errors);
+        int shown = Math.min(problems.size(), MAX_PROBLEMS);
+        for (int i = 0; i < shown; i++) {
+            logCtx.append(INFO, MERGE, MERGE_STATS,
+                    ImpIpgLoadLogContext.esc(problems.get(i)));
+        }
+        if (problems.size() > shown) {
+            logCtx.append(INFO, MERGE, MERGE_STATS,
+                    "… ещё " + (problems.size() - shown) + " строк");
+        }
+        logCtx.endSpan(mergeSpan, endLevel, MERGE, MERGE_END,
+                dryRun ? "Проверка завершена" : "MERGE завершён");
+        logCtx.endSpan(root, endLevel, LOAD, MONF_END,
+                "MERGE " + (dryRun ? "dry " : "") + applied + "/" + selected.candidateCount());
+
+        boolean persist = !dryRun;
+        String logHtml = ImpIpgLoadLogSupport.finishAndPersist(
+                logCtx, previousHtml, persist, monfService::updateResults, monfKey, log);
 
         return new ImpIpgMonfApplyResult(
                 monfKey,
                 utPlKey,
                 ipgKey,
                 dryRun,
-                parsed.loadedCount(),
+                selected.candidateCount(),
                 applied,
-                unmatched,
-                ambiguous,
+                selected.mergedSkipCount(),
+                selected.duplicateSkipCount() + selected.blockedCount(),
                 errors,
                 List.copyOf(problems),
                 logHtml);
     }
 
-    private static Map<String, List<IpgPn>> indexPnsByCode(List<IpgPn> points) {
-        Map<String, List<IpgPn>> map = new HashMap<>();
-        for (IpgPn pn : points) {
-            String code = pn.cstAgPnCode();
-            if (code == null || code.isBlank()) {
-                continue;
-            }
-            map.computeIfAbsent(code.trim(), key -> new ArrayList<>()).add(pn);
-        }
-        return map;
+    private static List<BigDecimal> monthsOf(ImpIpgLoadMonfRow row) {
+        // ArrayList: List.of запрещает null (месяцы без сумм).
+        List<BigDecimal> months = new ArrayList<>(12);
+        months.add(row.iilmrM01());
+        months.add(row.iilmrM02());
+        months.add(row.iilmrM03());
+        months.add(row.iilmrM04());
+        months.add(row.iilmrM05());
+        months.add(row.iilmrM06());
+        months.add(row.iilmrM07());
+        months.add(row.iilmrM08());
+        months.add(row.iilmrM09());
+        months.add(row.iilmrM10());
+        months.add(row.iilmrM11());
+        months.add(row.iilmrM12());
+        return months;
     }
 
-    private static boolean moneyEquals(BigDecimal a, BigDecimal b) {
-        BigDecimal left = FemsqMoney.roundMln(a);
-        BigDecimal right = FemsqMoney.roundMln(b);
-        if (left == null && right == null) {
-            return true;
+    private static List<BigDecimal> quartersOf(ImpIpgLoadMonfRow row) {
+        if (row.iilmrQ1() == null && row.iilmrQ2() == null
+                && row.iilmrQ3() == null && row.iilmrQ4() == null) {
+            return List.of();
         }
-        if (left == null || right == null) {
-            return false;
-        }
-        return left.compareTo(right) == 0;
+        List<BigDecimal> quarters = new ArrayList<>(4);
+        quarters.add(row.iilmrQ1());
+        quarters.add(row.iilmrQ2());
+        quarters.add(row.iilmrQ3());
+        quarters.add(row.iilmrQ4());
+        return quarters;
     }
 
     private static void addProblem(List<String> problems, String message) {
         if (problems.size() < MAX_PROBLEMS) {
             problems.add(message);
         }
-    }
-
-    private static String plain(BigDecimal value) {
-        return value == null ? "—" : value.toPlainString();
     }
 }

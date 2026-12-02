@@ -102,6 +102,11 @@ public class DefaultImpIpgLoadMonfService implements ImpIpgLoadMonfService {
         monfDao.updateResults(iilmKey, html);
     }
 
+    @Override
+    public void updateStcFilter(int iilmKey, String stcFilter) {
+        monfDao.updateStcFilter(iilmKey, blankToNull(stcFilter));
+    }
+
     private static void requireName(String name) {
         if (name == null || name.isBlank()) {
             throw new DaoException("Наименование строки Monf обязательно");

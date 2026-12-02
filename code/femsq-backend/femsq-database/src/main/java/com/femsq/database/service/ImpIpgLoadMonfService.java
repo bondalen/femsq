@@ -61,4 +61,9 @@ public interface ImpIpgLoadMonfService {
      * Сохранить HTML-лог в {@code iilmResults}.
      */
     void updateResults(int iilmKey, String html);
+
+    /**
+     * Сохранить профиль фильтра PART ({@code iilmStcFilter}).
+     */
+    void updateStcFilter(int iilmKey, String stcFilter);
 }

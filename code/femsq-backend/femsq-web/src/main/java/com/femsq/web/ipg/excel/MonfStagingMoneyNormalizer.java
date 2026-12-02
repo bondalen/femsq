@@ -1,0 +1,191 @@
+package com.femsq.web.ipg.excel;
+
+import com.femsq.database.model.ImpIpgLoadMonfRow;
+import com.femsq.database.util.AggAxis;
+import com.femsq.database.util.AggAxisKind;
+import com.femsq.database.util.AggYearMonthsResult;
+import com.femsq.database.util.FemsqMoney;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * ProgPrep H: roundMln + ось T на staging ROOT@212 (C2 §6.6.6 / ADR 012).
+ *
+ * <p>MVP: без PART C (195/172/187) на MonfRow. Q пересчитываются из месяцев после T.
+ */
+public final class MonfStagingMoneyNormalizer {
+
+    private MonfStagingMoneyNormalizer() {
+    }
+
+    /**
+     * Итог шага H.
+     */
+    public record Result(
+            List<ImpIpgLoadMonfRow> rows,
+            int processed,
+            int fixed,
+            int blocked,
+            int struct,
+            List<String> logLines) {
+    }
+
+    /**
+     * Нормализует кандидатов write: ROOT с {@code ipgPn}, без {@code mergedInto}.
+     */
+    public static Result normalize(List<ImpIpgLoadMonfRow> input) {
+        Objects.requireNonNull(input, "input");
+        List<ImpIpgLoadMonfRow> out = new ArrayList<>(input.size());
+        int processed = 0;
+        int fixed = 0;
+        int blocked = 0;
+        int struct = 0;
+        List<String> logLines = new ArrayList<>();
+
+        for (ImpIpgLoadMonfRow row : input) {
+            if (!isWriteCandidate(row)) {
+                out.add(roundAll(row, row.iilmrBlockHard()));
+                continue;
+            }
+            processed++;
+            BigDecimal[] months = monthsOf(row);
+            AggYearMonthsResult axisT = AggAxis.reconcileYearMonthsMln(row.iilmrLimYear(), months);
+            boolean blockHard = row.iilmrBlockHard() || axisT.kind() == AggAxisKind.BLOCK;
+            BigDecimal[] quarters = deriveQuarters(axisT.months(), hadQuarters(row));
+            ImpIpgLoadMonfRow normalized = withMoney(
+                    row,
+                    axisT.limYear(),
+                    quarters,
+                    axisT.months(),
+                    blockHard);
+            out.add(normalized);
+            switch (axisT.kind()) {
+                case QUANTUM_FIX, AUTHOR_FIX -> {
+                    fixed++;
+                    logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
+                            + " " + axisT.logCode()
+                            + " δ=" + plain(axisT.deltaBefore()));
+                }
+                case BLOCK -> {
+                    blocked++;
+                    logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
+                            + " AGG_BLOCK δ=" + plain(axisT.deltaBefore())
+                            + " → blockHard");
+                }
+                case STRUCT -> {
+                    struct++;
+                    logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
+                            + " AGG_STRUCT");
+                }
+                case OK -> {
+                    // no-op
+                }
+            }
+        }
+        return new Result(List.copyOf(out), processed, fixed, blocked, struct, List.copyOf(logLines));
+    }
+
+    private static boolean isWriteCandidate(ImpIpgLoadMonfRow row) {
+        return "ROOT".equals(row.iilmrRole())
+                && row.iilmrIpgPn() != null
+                && row.iilmrMergedInto() == null
+                && row.iilmrStcKey() == null;
+    }
+
+    private static boolean hadQuarters(ImpIpgLoadMonfRow row) {
+        return isNonZero(row.iilmrQ1())
+                || isNonZero(row.iilmrQ2())
+                || isNonZero(row.iilmrQ3())
+                || isNonZero(row.iilmrQ4());
+    }
+
+    private static BigDecimal[] deriveQuarters(BigDecimal[] months, boolean keep) {
+        BigDecimal[] q = new BigDecimal[4];
+        if (!keep) {
+            return q;
+        }
+        for (int i = 0; i < 4; i++) {
+            BigDecimal sum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
+            for (int m = 0; m < 3; m++) {
+                sum = sum.add(FemsqMoney.nz(months[i * 3 + m]));
+            }
+            q[i] = sum.compareTo(BigDecimal.ZERO) == 0 ? null : FemsqMoney.roundMln(sum);
+        }
+        return q;
+    }
+
+    private static BigDecimal[] monthsOf(ImpIpgLoadMonfRow row) {
+        return new BigDecimal[] {
+                row.iilmrM01(), row.iilmrM02(), row.iilmrM03(), row.iilmrM04(),
+                row.iilmrM05(), row.iilmrM06(), row.iilmrM07(), row.iilmrM08(),
+                row.iilmrM09(), row.iilmrM10(), row.iilmrM11(), row.iilmrM12()
+        };
+    }
+
+    private static ImpIpgLoadMonfRow roundAll(ImpIpgLoadMonfRow row, boolean blockHard) {
+        return withMoney(
+                row,
+                FemsqMoney.roundMln(row.iilmrLimYear()),
+                new BigDecimal[] {
+                        FemsqMoney.roundMln(row.iilmrQ1()),
+                        FemsqMoney.roundMln(row.iilmrQ2()),
+                        FemsqMoney.roundMln(row.iilmrQ3()),
+                        FemsqMoney.roundMln(row.iilmrQ4())
+                },
+                new BigDecimal[] {
+                        FemsqMoney.roundMln(row.iilmrM01()),
+                        FemsqMoney.roundMln(row.iilmrM02()),
+                        FemsqMoney.roundMln(row.iilmrM03()),
+                        FemsqMoney.roundMln(row.iilmrM04()),
+                        FemsqMoney.roundMln(row.iilmrM05()),
+                        FemsqMoney.roundMln(row.iilmrM06()),
+                        FemsqMoney.roundMln(row.iilmrM07()),
+                        FemsqMoney.roundMln(row.iilmrM08()),
+                        FemsqMoney.roundMln(row.iilmrM09()),
+                        FemsqMoney.roundMln(row.iilmrM10()),
+                        FemsqMoney.roundMln(row.iilmrM11()),
+                        FemsqMoney.roundMln(row.iilmrM12())
+                },
+                blockHard);
+    }
+
+    private static ImpIpgLoadMonfRow withMoney(
+            ImpIpgLoadMonfRow row,
+            BigDecimal limYear,
+            BigDecimal[] q,
+            BigDecimal[] m,
+            boolean blockHard) {
+        return new ImpIpgLoadMonfRow(
+                row.iilmrKey(),
+                row.iilmrMonf(),
+                row.iilmrSh(),
+                row.iilmrExcelRow(),
+                row.iilmrCode(),
+                row.iilmrName(),
+                limYear,
+                q[0], q[1], q[2], q[3],
+                m[0], m[1], m[2], m[3], m[4], m[5],
+                m[6], m[7], m[8], m[9], m[10], m[11],
+                row.iilmrCstAgPn(),
+                row.iilmrStcKey(),
+                row.iilmrIpgPn(),
+                row.iilmrOgKey(),
+                row.iilmrRole(),
+                row.iilmrMergedInto(),
+                blockHard,
+                row.iilmrBlockStart(),
+                row.iilmrBlockEnd(),
+                row.iilmrNote(),
+                row.iilmrCreated());
+    }
+
+    private static boolean isNonZero(BigDecimal value) {
+        return value != null && value.compareTo(BigDecimal.ZERO) != 0;
+    }
+
+    private static String plain(BigDecimal value) {
+        return value == null ? "—" : value.toPlainString();
+    }
+}

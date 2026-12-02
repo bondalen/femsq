@@ -21,6 +21,8 @@ export interface ImpIpgLoadMonfDto {
   note?: string | null;
   created?: string | null;
   logHtml?: string | null;
+  /** §6.9.1: ALL | TRIPLET | CUSTOM:… (null=ALL). */
+  stcFilter?: string | null;
 }
 
 /** Ввод создания. */
@@ -76,15 +78,18 @@ export interface ImpIpgMonfParseResultDto {
   logHtml?: string | null;
 }
 
-/** Итог apply Monf (§6.6). */
+/** Итог MERGE Monf staging → UtPlP/LmMn (§6.6.7). */
 export interface ImpIpgMonfApplyResultDto {
   monfKey: number;
   utPlKey: number;
   ipgKey: number;
   dryRun: boolean;
+  /** Кандидаты ROOT+ipgPn до dedupe dual/block. */
   parsedCount: number;
   appliedCount: number;
+  /** mergedInto skip (G). */
   unmatchedCount: number;
+  /** dualSkip + blockHard. */
   ambiguousCount: number;
   errorCount: number;
   problems: string[];
@@ -104,6 +109,15 @@ const MONF_FIELDS = `
   note
   created
   logHtml
+  stcFilter
+`;
+
+const UPDATE_MONF_STC_FILTER = gql`
+  mutation UpdateImpIpgLoadMonfStcFilter($id: Int!, $stcFilter: String) {
+    updateImpIpgLoadMonfStcFilter(id: $id, stcFilter: $stcFilter) {
+      ${MONF_FIELDS}
+    }
+  }
 `;
 
 const IMP_IPG_LOAD_MONFS = gql`
@@ -183,6 +197,119 @@ const APPLY_IMP_IPG_LOAD_MONF = gql`
       ambiguousCount
       errorCount
       problems
+      logHtml
+    }
+  }
+`;
+
+const PROG_PREP_IMP_IPG_LOAD_MONF = gql`
+  mutation ProgPrepImpIpgLoadMonf($id: Int!) {
+    progPrepImpIpgLoadMonf(id: $id) {
+      monfKey
+      ipgKey
+      shCount
+      persistedCount
+      rootCount
+      costCount
+      skipCount
+      stcStamped
+      cstStamped
+      ipgStamped
+      ogStamped
+      ogUnresolved
+      gGroupCount
+      gMergedCount
+      hProcessed
+      hFixed
+      hBlocked
+      orphanCount
+      problems
+      logHtml
+    }
+  }
+`;
+
+/** Итог ProgPrep A–H (§6.6.4–6.6.6). */
+export interface ImpIpgMonfProgPrepResultDto {
+  monfKey: number;
+  ipgKey: number;
+  shCount: number;
+  persistedCount: number;
+  rootCount: number;
+  costCount: number;
+  skipCount: number;
+  stcStamped: number;
+  cstStamped: number;
+  ipgStamped: number;
+  ogStamped: number;
+  ogUnresolved: number;
+  gGroupCount: number;
+  gMergedCount: number;
+  hProcessed: number;
+  hFixed: number;
+  hBlocked: number;
+  orphanCount: number;
+  problems: string[];
+  logHtml?: string | null;
+}
+
+/** Строка §6.7 compare. */
+export interface ImpIpgMonfCompareRowDto {
+  code: string;
+  ipgpKey: number;
+  excelLim?: number | null;
+  utPlLim?: number | null;
+  sumLm212?: number | null;
+  smTtl?: number | null;
+  diffSm?: number | null;
+  axisTOk: boolean;
+  excelOk: boolean;
+  gipOk: boolean;
+}
+
+/** Итог §6.7 Sum compare / G-ip. */
+export interface ImpIpgMonfCompareResultDto {
+  monfKey: number;
+  utPlKey: number;
+  ipgKey: number;
+  rowCount: number;
+  axisTOkCount: number;
+  excelOkCount: number;
+  gipOkCount: number;
+  partCount: number;
+  partOkCount: number;
+  axisCOkCount: number;
+  axisCChecked: number;
+  rows: ImpIpgMonfCompareRowDto[];
+  logHtml?: string | null;
+}
+
+const COMPARE_IMP_IPG_LOAD_MONF = gql`
+  mutation CompareImpIpgLoadMonf($id: Int!) {
+    compareImpIpgLoadMonf(id: $id) {
+      monfKey
+      utPlKey
+      ipgKey
+      rowCount
+      axisTOkCount
+      excelOkCount
+      gipOkCount
+      partCount
+      partOkCount
+      axisCOkCount
+      axisCChecked
+      rows {
+        code
+        ipgpKey
+        excelLim
+        utPlLim
+        sumLm212
+        smTtl
+        diffSm
+        axisTOk
+        excelOk
+        gipOk
+      }
       logHtml
     }
   }
@@ -318,5 +445,57 @@ export async function applyImpIpgLoadMonf(
     return data.applyImpIpgLoadMonf as ImpIpgMonfApplyResultDto;
   } catch (error) {
     throw wrapApolloError(error, 'applyImpIpgLoadMonf');
+  }
+}
+
+/**
+ * ProgPrep A–F: persist fSh + stamps stc/cst/ipg (§6.6.4).
+ */
+export async function progPrepImpIpgLoadMonf(
+  id: number
+): Promise<ImpIpgMonfProgPrepResultDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: PROG_PREP_IMP_IPG_LOAD_MONF,
+      variables: { id }
+    });
+    return data.progPrepImpIpgLoadMonf as ImpIpgMonfProgPrepResultDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'progPrepImpIpgLoadMonf');
+  }
+}
+
+/**
+ * Sum compare / G-ip после MERGE (§6.7).
+ */
+export async function compareImpIpgLoadMonf(
+  id: number
+): Promise<ImpIpgMonfCompareResultDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: COMPARE_IMP_IPG_LOAD_MONF,
+      variables: { id }
+    });
+    return data.compareImpIpgLoadMonf as ImpIpgMonfCompareResultDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'compareImpIpgLoadMonf');
+  }
+}
+
+/**
+ * §6.9.1.4: профиль фильтра PART stCost.
+ */
+export async function updateImpIpgLoadMonfStcFilter(
+  id: number,
+  stcFilter: string | null
+): Promise<ImpIpgLoadMonfDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: UPDATE_MONF_STC_FILTER,
+      variables: { id, stcFilter }
+    });
+    return data.updateImpIpgLoadMonfStcFilter as ImpIpgLoadMonfDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'updateImpIpgLoadMonfStcFilter');
   }
 }

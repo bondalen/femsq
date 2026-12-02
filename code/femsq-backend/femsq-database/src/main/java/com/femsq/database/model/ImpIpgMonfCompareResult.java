@@ -1,0 +1,36 @@
+package com.femsq.database.model;
+
+import java.util.List;
+
+/**
+ * Итог Sum compare / G-ip / PART Monf (C2 §6.7 · §6.9.1.8). Диагностика без silent fix.
+ *
+ * @param monfKey       ключ Monf
+ * @param utPlKey       план агента
+ * @param ipgKey        ИП
+ * @param rowCount      строк UtPlP
+ * @param axisTOkCount  Σ LmMn@212 ≈ UtPlLim
+ * @param excelOkCount  staging lim ≈ UtPlLim
+ * @param gipOkCount    Σ LmMn ≈ Sm (часто &lt; rowCount на частичном Excel)
+ * @param partCount     PART writers из staging (после фильтра)
+ * @param partOkCount   excel lim ≈ Σ LmMn@stc
+ * @param axisCOkCount  212 ≟ 195+172+187 где есть части (иначе не считается)
+ * @param axisCChecked  сколько UtPlP имели хотя бы одну часть тройки
+ * @param rows          детализация ROOT
+ * @param logHtml       HTML-отчёт
+ */
+public record ImpIpgMonfCompareResult(
+        int monfKey,
+        int utPlKey,
+        int ipgKey,
+        int rowCount,
+        int axisTOkCount,
+        int excelOkCount,
+        int gipOkCount,
+        int partCount,
+        int partOkCount,
+        int axisCOkCount,
+        int axisCChecked,
+        List<ImpIpgMonfCompareRow> rows,
+        String logHtml) {
+}

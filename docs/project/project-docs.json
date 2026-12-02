@@ -2,11 +2,11 @@
   "project": {
     "metadata": {
       "name": "FEMSQ",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "description": "Cистема работы с контрагентами и объектами при капитальном строительстве на основе БД MS SQL Server FEMSQ (Fish Eye MS SQL Server)",
       "author": "Александр",
       "created": "2025-10-08",
-      "lastUpdated": "2026-11-27",
+      "lastUpdated": "2026-12-02",
       "status": "in_progress",
       "repository": "https://github.com/bondalen/femsq.git",
       "license": "MIT",
@@ -953,6 +953,22 @@
         }
       },
       {
+        "id": "P-2026-12-02-001",
+        "title": "Боковик UtPl: нет хранимого мульти-DAG экземпляра (stubEl); F/W вне stCost",
+        "status": "known_issue",
+        "discovered": "2026-12-02",
+        "lastUpdated": "2026-12-02",
+        "description": "Шаблон помесячного плана смешивает несколько осей; stCost покрывает CapEx (и частично закупку под Equ), но не подрядчиков и виды работ. Идеал — каталоги однородных DAG + суперкласс экземпляра боковика stubEl* со своим деревом презентации и поэтапным влиянием на _2606. Решение 014: в R1/D1.1 оставляем матрицу осей (decomp-graph); DDL/facet-pass — post-R1.",
+        "impact": "low",
+        "workaround": "Парсер/модель: S ≥ шаблон; D агентов может быть уже; факты в зерно S×C×T×M; facets вне сумм.",
+        "links": {
+          "decision": "docs/project/decisions/014-stub-multidag-defer.md",
+          "note": "docs/development/notes/chats/chat-plan/notes/26-1202-c2-stub-multidag-ideal.md",
+          "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+          "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+        }
+      },
+      {
         "id": "P-2026-11-27-001",
         "title": "UtPl / _2606: нет параллельного сплита лимита пункта ИП на >1 филиал",
         "status": "known_issue",
@@ -1161,8 +1177,8 @@
       }
     }
   },
-  "metadata": {
-    "version": "1.5.0",
+    "metadata": {
+      "version": "1.5.1",
     "lastUpdated": "2026-11-17",
     "updatedBy": "Александр",
     "updateReason": "docs-sync блок 10: ссылки, timeline/quality/problems/deployment, frontend, features"

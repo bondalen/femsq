@@ -55,7 +55,7 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
 
     private String selectCols() {
         return "SELECT iilmKey, iilmLoad, iilmUtPl, iilmNm, iilmFilePath, iilmSheet,"
-                + " iilmLimColumn, iilmQuarter, iilmSumFirst, iilmNote, iilmCreated, iilmResults"
+                + " iilmLimColumn, iilmQuarter, iilmSumFirst, iilmNote, iilmCreated, iilmResults, iilmStcFilter"
                 + " FROM " + q("impIpgLoadMonf");
     }
 
@@ -76,7 +76,7 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
     @Override
     public List<ImpIpgLoadMonf> findByIpg(int ipgKey) {
         String sql = "SELECT m.iilmKey, m.iilmLoad, m.iilmUtPl, m.iilmNm, m.iilmFilePath, m.iilmSheet,"
-                + " m.iilmLimColumn, m.iilmQuarter, m.iilmSumFirst, m.iilmNote, m.iilmCreated, m.iilmResults"
+                + " m.iilmLimColumn, m.iilmQuarter, m.iilmSumFirst, m.iilmNote, m.iilmCreated, m.iilmResults, m.iilmStcFilter"
                 + " FROM " + q("impIpgLoadMonf") + " m"
                 + " INNER JOIN " + q("impIpgLoad") + " l ON l.iilKey = m.iilmLoad"
                 + " WHERE l.iilIpg = ? ORDER BY m.iilmKey DESC";
@@ -249,7 +249,26 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
                 sumFirstVal,
                 resultSet.getString("iilmNote"),
                 createdAt,
-                resultSet.getString("iilmResults"));
+                resultSet.getString("iilmResults"),
+                resultSet.getString("iilmStcFilter"));
+    }
+
+    @Override
+    public void updateStcFilter(int iilmKey, String stcFilter) {
+        String sql = "UPDATE " + q("impIpgLoadMonf") + " SET iilmStcFilter = ? WHERE iilmKey = ?";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            setNullableString(statement, 1, stcFilter);
+            statement.setInt(2, iilmKey);
+            int updated = statement.executeUpdate();
+            if (updated == 0) {
+                throw new DaoException("impIpgLoadMonf не найден: " + iilmKey);
+            }
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException("Не удалось сохранить iilmStcFilter для Monf=" + iilmKey, exception);
+        }
     }
 
     private static int readGeneratedKey(PreparedStatement statement) throws SQLException {

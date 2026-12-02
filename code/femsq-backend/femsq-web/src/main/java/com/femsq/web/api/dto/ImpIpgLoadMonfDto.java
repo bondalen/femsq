@@ -1,7 +1,7 @@
 package com.femsq.web.api.dto;
 
 /**
- * DTO строки {@code ags.impIpgLoadMonf} (C2 §6).
+ * DTO строки {@code ags.impIpgLoadMonf} (C2 §6 · §6.9.1).
  */
 public record ImpIpgLoadMonfDto(
         int id,
@@ -17,5 +17,7 @@ public record ImpIpgLoadMonfDto(
         /** ISO-8601 local datetime или null. */
         String created,
         /** HTML-лог разбора/применения. */
-        String logHtml) {
+        String logHtml,
+        /** Профиль PART: ALL|TRIPLET|CUSTOM:… (null=ALL). */
+        String stcFilter) {
 }

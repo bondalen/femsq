@@ -3,16 +3,16 @@ package com.femsq.database.model;
 import java.util.List;
 
 /**
- * Итог apply Monf → UtPlP / LmMn@212 (C2 §6.6).
+ * Итог MERGE Monf staging → UtPlP / LmMn@212 (C2 §6.6.7).
  *
  * @param monfKey        ключ Monf
  * @param utPlKey        план агента
  * @param ipgKey         ИП
- * @param dryRun         только сверка без записи
- * @param parsedCount    строк staging (loaded)
- * @param appliedCount   записано
- * @param unmatchedCount нет уникального ipgPn
- * @param ambiguousCount >1 ipgPn на код+SmTtl
+ * @param dryRun         только отбор без записи
+ * @param parsedCount    кандидаты ROOT+ipgPn до dedupe
+ * @param appliedCount   записано (или dry ok)
+ * @param unmatchedCount mergedInto skip (G)
+ * @param ambiguousCount dualSkip + blockHard
  * @param errorCount     ошибки записи
  * @param problems       краткие сообщения (сэмпл)
  * @param logHtml        HTML-лог

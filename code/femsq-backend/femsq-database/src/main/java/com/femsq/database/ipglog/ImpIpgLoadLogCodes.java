@@ -1,7 +1,7 @@
 package com.femsq.database.ipglog;
 
 /**
- * Коды событий spine лога загрузки годовой ИП (C2 §3.5.4).
+ * Коды событий spine лога загрузки ИП / Monf (C2 §3.5.4 · §6.8).
  *
  * <p>Суффиксы {@code _START} / {@code _END} / {@code _CLOSE} управляют отображением блока
  * (значок «+/−», закрывающая строка на уровне заголовка), как у «Хода ревизии».
@@ -54,6 +54,24 @@ public final class ImpIpgLoadLogCodes {
     public static final String AGG_AUTHOR_FIX = "AGG_AUTHOR_FIX";
     public static final String AGG_STRUCT = "AGG_STRUCT";
     public static final String AGG_BLOCK = "AGG_BLOCK";
+
+    /** Внешний блок операции Monf (LdM), scope {@link ImpIpgLoadLogScope#LOAD}. */
+    public static final String MONF_START = "MONF_START";
+    public static final String MONF_END = "MONF_END";
+    public static final String MONF_ERROR = "MONF_ERROR";
+
+    public static final String PROGPREP_START = "PROGPREP_START";
+    public static final String PROGPREP_STATS = "PROGPREP_STATS";
+    public static final String PROGPREP_END = "PROGPREP_END";
+
+    public static final String MERGE_START = "MERGE_START";
+    public static final String MERGE_STATS = "MERGE_STATS";
+    public static final String MERGE_ROW_ERR = "MERGE_ROW_ERR";
+    public static final String MERGE_END = "MERGE_END";
+
+    public static final String COMPARE_START = "COMPARE_START";
+    public static final String COMPARE_STATS = "COMPARE_STATS";
+    public static final String COMPARE_END = "COMPARE_END";
 
     private ImpIpgLoadLogCodes() {
     }

@@ -61,4 +61,9 @@ public interface ImpIpgLoadMonfDao {
      * Сохранить HTML-лог разбора/применения в {@code iilmResults}.
      */
     void updateResults(int iilmKey, String html);
+
+    /**
+     * Сохранить профиль фильтра PART ({@code iilmStcFilter}, §6.9.1.4).
+     */
+    void updateStcFilter(int iilmKey, String stcFilter);
 }

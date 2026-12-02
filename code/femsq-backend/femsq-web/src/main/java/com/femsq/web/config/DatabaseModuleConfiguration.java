@@ -69,10 +69,14 @@ import com.femsq.database.dao.IpgLeavesDao;
 import com.femsq.database.dao.IpgUtPlDao;
 import com.femsq.database.dao.ImpIpgLoadDao;
 import com.femsq.database.dao.ImpIpgLoadMonfDao;
+import com.femsq.database.dao.ImpIpgLoadMonfRowDao;
+import com.femsq.database.dao.ImpIpgLoadMonfShDao;
 import com.femsq.database.dao.JdbcIpgLeavesDao;
 import com.femsq.database.dao.JdbcIpgUtPlDao;
 import com.femsq.database.dao.JdbcImpIpgLoadDao;
 import com.femsq.database.dao.JdbcImpIpgLoadMonfDao;
+import com.femsq.database.dao.JdbcImpIpgLoadMonfRowDao;
+import com.femsq.database.dao.JdbcImpIpgLoadMonfShDao;
 import com.femsq.database.dao.JdbcStIpgStructureDao;
 import com.femsq.database.dao.JdbcStNetworkDao;
 import com.femsq.database.dao.OgAgDao;
@@ -164,6 +168,7 @@ import com.femsq.database.service.DefaultRaFtStService;
 import com.femsq.database.service.DefaultRaColMapService;
 import com.femsq.database.service.DefaultRaSheetConfService;
 import com.femsq.database.service.DefaultImpIpgLoadMonfService;
+import com.femsq.database.service.DefaultImpIpgLoadMonfStagingService;
 import com.femsq.database.service.DefaultImpIpgLoadService;
 import com.femsq.database.service.DefaultImpIpgPointsApplyService;
 import com.femsq.database.service.DefaultImpIpgPointsGateService;
@@ -178,6 +183,7 @@ import com.femsq.database.service.DefaultStNetworkService;
 import com.femsq.database.service.IpgChainRelationService;
 import com.femsq.database.service.IpgChainService;
 import com.femsq.database.service.ImpIpgLoadMonfService;
+import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.ImpIpgLoadService;
 import com.femsq.database.service.ImpIpgPointsApplyService;
 import com.femsq.database.service.ImpIpgPointsGateService;
@@ -669,6 +675,20 @@ public class DatabaseModuleConfiguration {
     }
 
     @Bean
+    public ImpIpgLoadMonfShDao impIpgLoadMonfShDao(
+            ConnectionFactory connectionFactory,
+            DatabaseConfigurationService configurationService) {
+        return new JdbcImpIpgLoadMonfShDao(connectionFactory, configurationService);
+    }
+
+    @Bean
+    public ImpIpgLoadMonfRowDao impIpgLoadMonfRowDao(
+            ConnectionFactory connectionFactory,
+            DatabaseConfigurationService configurationService) {
+        return new JdbcImpIpgLoadMonfRowDao(connectionFactory, configurationService);
+    }
+
+    @Bean
     public InvestmentProgramDao investmentProgramDao(ConnectionFactory connectionFactory, DatabaseConfigurationService configurationService) {
         return new JdbcInvestmentProgramDao(connectionFactory, configurationService);
     }
@@ -719,6 +739,15 @@ public class DatabaseModuleConfiguration {
             ImpIpgLoadMonfDao impIpgLoadMonfDao,
             ImpIpgLoadDao impIpgLoadDao) {
         return new DefaultImpIpgLoadMonfService(impIpgLoadMonfDao, impIpgLoadDao);
+    }
+
+    @Bean
+    public ImpIpgLoadMonfStagingService impIpgLoadMonfStagingService(
+            ImpIpgLoadMonfDao impIpgLoadMonfDao,
+            ImpIpgLoadMonfShDao impIpgLoadMonfShDao,
+            ImpIpgLoadMonfRowDao impIpgLoadMonfRowDao) {
+        return new DefaultImpIpgLoadMonfStagingService(
+                impIpgLoadMonfDao, impIpgLoadMonfShDao, impIpgLoadMonfRowDao);
     }
 
     @Bean

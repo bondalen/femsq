@@ -2,15 +2,28 @@ package com.femsq.web.api.graphql;
 
 import com.femsq.database.model.ImpIpgLoadMonf;
 import com.femsq.database.model.ImpIpgMonfApplyResult;
+import com.femsq.database.model.ImpIpgMonfCompareResult;
+import com.femsq.database.model.ImpIpgMonfCompareRow;
 import com.femsq.database.model.ImpIpgMonfParseResult;
 import com.femsq.database.model.ImpIpgMonfParseRow;
+import com.femsq.database.model.ImpIpgMonfProgPrepResult;
+import com.femsq.database.model.StIpgTreeNode;
+import com.femsq.database.model.StNetworkFull;
 import com.femsq.database.service.ImpIpgLoadMonfService;
+import com.femsq.database.service.StIpgStructureService;
 import com.femsq.web.api.dto.ImpIpgLoadMonfDto;
+import com.femsq.web.api.dto.MonfLoadableStcNodeDto;
+import com.femsq.web.ipg.excel.MonfStcFilterProfile;
 import com.femsq.web.api.dto.ImpIpgMonfApplyResultDto;
+import com.femsq.web.api.dto.ImpIpgMonfCompareResultDto;
+import com.femsq.web.api.dto.ImpIpgMonfCompareRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfParseResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfParseRowDto;
+import com.femsq.web.api.dto.ImpIpgMonfProgPrepResultDto;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfApplyService;
+import com.femsq.web.ipg.excel.ImpIpgLoadMonfCompareService;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfParseService;
+import com.femsq.web.ipg.excel.ImpIpgLoadMonfProgPrepService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.logging.Logger;
@@ -31,14 +44,23 @@ public class ImpIpgLoadMonfGraphqlController {
     private final ImpIpgLoadMonfService monfService;
     private final ImpIpgLoadMonfParseService parseService;
     private final ImpIpgLoadMonfApplyService applyService;
+    private final ImpIpgLoadMonfProgPrepService progPrepService;
+    private final ImpIpgLoadMonfCompareService compareService;
+    private final StIpgStructureService structureService;
 
     public ImpIpgLoadMonfGraphqlController(
             ImpIpgLoadMonfService monfService,
             ImpIpgLoadMonfParseService parseService,
-            ImpIpgLoadMonfApplyService applyService) {
+            ImpIpgLoadMonfApplyService applyService,
+            ImpIpgLoadMonfProgPrepService progPrepService,
+            ImpIpgLoadMonfCompareService compareService,
+            StIpgStructureService structureService) {
         this.monfService = monfService;
         this.parseService = parseService;
         this.applyService = applyService;
+        this.progPrepService = progPrepService;
+        this.compareService = compareService;
+        this.structureService = structureService;
     }
 
     @QueryMapping
@@ -54,6 +76,37 @@ public class ImpIpgLoadMonfGraphqlController {
     @QueryMapping
     public ImpIpgLoadMonfDto impIpgLoadMonf(@Argument("id") int id) {
         return monfService.get(id).map(this::toDto).orElse(null);
+    }
+
+    /**
+     * §6.9.1.3: узлы cost-сети для фильтра PART (default — первая stNet type=2).
+     */
+    @QueryMapping
+    public List<MonfLoadableStcNodeDto> monfLoadableStCosts(@Argument("stNetKey") Integer stNetKey) {
+        int netKey = stNetKey != null ? stNetKey : resolveDefaultCostNet();
+        List<StIpgTreeNode> tree = structureService.getTree(netKey, null);
+        return tree.stream()
+                .filter(n -> n.childKey() != null)
+                .map(n -> new MonfLoadableStcNodeDto(
+                        n.childKey(),
+                        n.parentKey(),
+                        n.name(),
+                        n.pnLevel(),
+                        MonfStcFilterProfile.TRIPLET_KEYS.contains(n.childKey())))
+                .collect(Collectors.toList());
+    }
+
+    private int resolveDefaultCostNet() {
+        for (StNetworkFull net : structureService.listCostNetworks()) {
+            if (net.stnType() != null && net.stnType() == 2) {
+                return net.stnKey();
+            }
+        }
+        List<StNetworkFull> all = structureService.listCostNetworks();
+        if (all.isEmpty()) {
+            throw new IllegalStateException("Нет stNet для monfLoadableStCosts");
+        }
+        return all.get(0).stnKey();
     }
 
     @MutationMapping
@@ -111,6 +164,18 @@ public class ImpIpgLoadMonfGraphqlController {
         return toApplyDto(applyService.apply(id, dry));
     }
 
+    @MutationMapping
+    public ImpIpgMonfProgPrepResultDto progPrepImpIpgLoadMonf(@Argument("id") int id) {
+        log.info(() -> "progPrepImpIpgLoadMonf id=" + id);
+        return toProgPrepDto(progPrepService.progPrep(id));
+    }
+
+    @MutationMapping
+    public ImpIpgMonfCompareResultDto compareImpIpgLoadMonf(@Argument("id") int id) {
+        log.info(() -> "compareImpIpgLoadMonf id=" + id);
+        return toCompareDto(compareService.compare(id));
+    }
+
     private ImpIpgMonfApplyResultDto toApplyDto(ImpIpgMonfApplyResult result) {
         return new ImpIpgMonfApplyResultDto(
                 result.monfKey(),
@@ -124,6 +189,64 @@ public class ImpIpgLoadMonfGraphqlController {
                 result.errorCount(),
                 result.problems(),
                 result.logHtml());
+    }
+
+    private ImpIpgMonfProgPrepResultDto toProgPrepDto(ImpIpgMonfProgPrepResult result) {
+        return new ImpIpgMonfProgPrepResultDto(
+                result.monfKey(),
+                result.ipgKey(),
+                result.shCount(),
+                result.persistedCount(),
+                result.rootCount(),
+                result.costCount(),
+                result.skipCount(),
+                result.stcStamped(),
+                result.cstStamped(),
+                result.ipgStamped(),
+                result.ogStamped(),
+                result.ogUnresolved(),
+                result.gGroupCount(),
+                result.gMergedCount(),
+                result.hProcessed(),
+                result.hFixed(),
+                result.hBlocked(),
+                result.orphanCount(),
+                result.problems(),
+                result.logHtml());
+    }
+
+    private ImpIpgMonfCompareResultDto toCompareDto(ImpIpgMonfCompareResult result) {
+        List<ImpIpgMonfCompareRowDto> rows = result.rows().stream()
+                .map(this::toCompareRowDto)
+                .collect(Collectors.toList());
+        return new ImpIpgMonfCompareResultDto(
+                result.monfKey(),
+                result.utPlKey(),
+                result.ipgKey(),
+                result.rowCount(),
+                result.axisTOkCount(),
+                result.excelOkCount(),
+                result.gipOkCount(),
+                result.partCount(),
+                result.partOkCount(),
+                result.axisCOkCount(),
+                result.axisCChecked(),
+                rows,
+                result.logHtml());
+    }
+
+    private ImpIpgMonfCompareRowDto toCompareRowDto(ImpIpgMonfCompareRow row) {
+        return new ImpIpgMonfCompareRowDto(
+                row.code(),
+                row.ipgpKey(),
+                row.excelLim(),
+                row.utPlLim(),
+                row.sumLm212(),
+                row.smTtl(),
+                row.diffSm(),
+                row.axisTOk(),
+                row.excelOk(),
+                row.gipOk());
     }
 
     private ImpIpgMonfParseResultDto toParseDto(ImpIpgMonfParseResult result) {
@@ -174,7 +297,18 @@ public class ImpIpgLoadMonfGraphqlController {
                 row.iilmSumFirst(),
                 row.iilmNote(),
                 row.iilmCreated() != null ? row.iilmCreated().toString() : null,
-                row.iilmResults());
+                row.iilmResults(),
+                row.iilmStcFilter());
+    }
+
+    @MutationMapping
+    public ImpIpgLoadMonfDto updateImpIpgLoadMonfStcFilter(
+            @Argument("id") int id,
+            @Argument("stcFilter") String stcFilter) {
+        MonfStcFilterProfile.parse(stcFilter);
+        monfService.updateStcFilter(id, stcFilter);
+        return monfService.get(id).map(this::toDto)
+                .orElseThrow(() -> new IllegalArgumentException("impIpgLoadMonf не найден: " + id));
     }
 
     public record CreateImpIpgLoadMonfInput(

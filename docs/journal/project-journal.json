@@ -3,7 +3,7 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-01"
+      "lastUpdated": "2026-12-02"
     },
     "sessions": [
       {
@@ -1171,7 +1171,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-11-27",
+            "lastUpdated": "2026-12-02",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1200,6 +1200,428 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 §6.9.2 UI-smoke A+B оформлен в плане (pending). № log-2026-12-02-010",
+                "log-attributes": {
+                  "id": "log-2026-12-02-010",
+                  "timestamp": "2026-12-02T17:50:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.9.2",
+                    "LdM",
+                    "UI-smoke",
+                    "browser"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-692-ui-smoke-ab.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Оформлен §6.9.2 A+B в плане и note",
+                    "details": "DoD: A=LdM 014 TRIPLET в Cursor browser; B=грид Планы точечный месяц+откат. WBS 6.9.2.0–.6; reuse monf2/utPl205; запреты full 051/ALL write. План 0.16.19; roadmap 0.2.40.",
+                    "outcome": "§6.9.2.0 ✅; next 6.9.2.1 prep",
+                    "references": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-692-ui-smoke-ab.md"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.9.1 stCost PART+фильтр (completed). № log-2026-12-02-009",
+                "log-attributes": {
+                  "id": "log-2026-12-02-009",
+                  "timestamp": "2026-12-02T17:25:00+03:00",
+                  "level": "info",
+                  "effort": "5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.9.1",
+                    "LdM",
+                    "stCost",
+                    "PART",
+                    "compare",
+                    "smoke"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-69-stcost-part.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "6.9.1.1–.7 + UI MVP ALL/TRIPLET",
+                    "details": "Block bounds; iilmStcFilter DDL; binder+filter; applyMonthsAtStc; MERGE PART; monfLoadableStCosts; UI пресет. Unit bounds/filter/binder OK.",
+                    "outcome": "ядро §6.9.1 ✅",
+                    "references": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-69-stcost-part.md"
+                    ]
+                  },
+                  {
+                    "action": "6.9.1.8 compare PART/ось C + 6.9.1.10 smoke",
+                    "details": "ImpIpgMonfCompareResult part*/axisC*; GraphQL/FE. Smoke noM6: 014 TRIPLET T/PART/C 16/48/16; 051 slice T/PART 7/12 (C 3/6); ALL dryRun 18 stc / 210 beyond-triplet. Unit 11/11. CUSTOM serialize sorted.",
+                    "outcome": "§6.9.1 ✅; план 0.16.18; next §6.9 хвост / §7",
+                    "references": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-69-stcost-part.md"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.8 HTML-лог + polish UI Monf (completed). № log-2026-12-02-008",
+                "log-attributes": {
+                  "id": "log-2026-12-02-008",
+                  "timestamp": "2026-12-02T15:55:00+03:00",
+                  "level": "info",
+                  "effort": "2h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.8",
+                    "LdM",
+                    "HTML-лог",
+                    "UI"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1127-c2-o6-ldm-monf.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1126-c2-ipg-load-log-contract.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Monf spans log + UI toolbar/Ход",
+                    "details": "ImpIpgLoadLogContext scopes PROGPREP/MERGE/COMPARE + MONF_* → накопительный iilmResults; dry-run MERGE без persist. FE: ProgPrep/Compare, logHtml из selected, full-height «Ход». Unit log 5/5 + Monf 12/12.",
+                    "outcome": "§6.8 ✅; next §6.9/§7; план 0.16.16",
+                    "references": [
+                      "code/femsq-backend/femsq-web/src/main/java/com/femsq/web/ipg/excel/ImpIpgLoadMonfParseService.java",
+                      "code/femsq-frontend-q/src/views/investment-programs/InvestmentProgramsView.vue"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.7 Sum compare / G-ip (completed). № log-2026-12-02-007",
+                "log-attributes": {
+                  "id": "log-2026-12-02-007",
+                  "timestamp": "2026-12-02T15:33:00+03:00",
+                  "level": "info",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.7",
+                    "LdM",
+                    "G-ip",
+                    "compare"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1127-c2-o6-ldm-monf.md",
+                      "docs/project/decisions/012-money-agg-axes.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "compareImpIpgLoadMonf: Sm−UtPl + axisT + G-ip",
+                    "details": "Mutation + HTML таблица. Access diff Sm−iuplpLim; axisT ΣLmMn@212≟UtPlLim; G-ip ΣM≟Sm (диагностика). Smoke 014: T/Ex 16/16, G-ip 0/16 (частичный Excel). 051: T/Ex 7/7, G-ip 5/7. Unit ε 3/3.",
+                    "outcome": "§6.7 ✅; next §6.8; план 0.16.15",
+                    "references": [
+                      "code/femsq-backend/femsq-web/src/main/java/com/femsq/web/ipg/excel/ImpIpgLoadMonfCompareService.java"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.8 smoke 014+051 (completed). № log-2026-12-02-006",
+                "log-attributes": {
+                  "id": "log-2026-12-02-006",
+                  "timestamp": "2026-12-02T15:27:00+03:00",
+                  "level": "info",
+                  "effort": "2h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.8",
+                    "LdM",
+                    "smoke",
+                    "014",
+                    "051"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1127-c2-o6-ldm-monf.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-table-to-db.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Smoke ProgPrep+MERGE 014 и 051 slice",
+                    "details": "014 monf=2: H fixed=8; MERGE 32→16 writers; limMatch 16/16 @utPl205. Fix NPE List.of(null) в months/quarters. 051 monf=3/utPl206: limColumn=Лимит КВ; fSh slices; onfName Северо-Запад; 9 ROOT → MERGE 7/7 (dual 2384/2669 max lim); G multi=0 в срезе. Полный Свод без fSh слишком тяжёл.",
+                    "outcome": "§6.6.8 ✅; next §6.7; план 0.16.14",
+                    "references": [
+                      "code/femsq-backend/femsq-web/src/main/java/com/femsq/web/ipg/excel/ImpIpgLoadMonfApplyService.java"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.7 MERGE staging→UtPlP (completed). № log-2026-12-02-005",
+                "log-attributes": {
+                  "id": "log-2026-12-02-005",
+                  "timestamp": "2026-12-02T15:02:00+03:00",
+                  "level": "info",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.7",
+                    "LdM",
+                    "MERGE",
+                    "UtPlP"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-table-to-db.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1127-c2-o6-ldm-monf.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "applyImpIpgLoadMonf → MERGE из staging",
+                    "details": "Убран re-parse Excel. MonfStagingWriteSelector: ROOT+ipgPn, skip merged/blockHard; dual same ipgPn → max limYear (014: 32→16). Запись applyTotalMonths212. Unit selector 3/3. Требует предварительный progPrep.",
+                    "outcome": "§6.6.7 ✅; next §6.6.8 smoke; план 0.16.13",
+                    "references": [
+                      "code/femsq-backend/femsq-web/src/main/java/com/femsq/web/ipg/excel/ImpIpgLoadMonfApplyService.java",
+                      "code/femsq-backend/femsq-web/src/main/java/com/femsq/web/ipg/excel/MonfStagingWriteSelector.java"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.6 ProgPrep H ось T (completed). № log-2026-12-02-004",
+                "log-attributes": {
+                  "id": "log-2026-12-02-004",
+                  "timestamp": "2026-12-02T14:56:00+03:00",
+                  "level": "info",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.6",
+                    "LdM",
+                    "ProgPrep",
+                    "ADR012"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/project/decisions/012-money-agg-axes.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-table-to-db.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "H: AggAxis ось T + normalizer на staging",
+                    "details": "AggAxis.reconcileYearMonthsMln (Q δ→M12, A→год, A-hard→BLOCK); MonfStagingMoneyNormalizer на ROOT+ipgPn без mergedInto; wired после G в progPrep; GraphQL/FE hProcessed/hFixed/hBlocked. Unit AggAxis 11 + H 3 + G 3. MVP без PART C.",
+                    "outcome": "§6.6.6 ✅; next §6.6.7 MERGE; план 0.16.12",
+                    "references": [
+                      "code/femsq-backend/femsq-web/src/main/java/com/femsq/web/ipg/excel/MonfStagingMoneyNormalizer.java",
+                      "code/femsq-backend/femsq-database/src/main/java/com/femsq/database/util/AggAxis.java"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.5 ProgPrep G двоящуры (completed). № log-2026-12-02-003",
+                "log-attributes": {
+                  "id": "log-2026-12-02-003",
+                  "timestamp": "2026-12-02T14:36:00+03:00",
+                  "level": "info",
+                  "effort": "1.2h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.5",
+                    "LdM",
+                    "ProgPrep",
+                    "ADR013"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/project/decisions/013-utpl-branch-multi-defer.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-table-to-db.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "E Филиал→og + G merge",
+                    "details": "Parser читает «Филиал»; E exact ogNmF_allVariantsNoRepeat (0/>1→лог); G MonfDualBranchMerger: Σ→max limYear, mergedInto, tie=excelRow. Unit 3/3. Краткие P 051 без правки оператора не резолвятся.",
+                    "outcome": "§6.6.5 ✅; next §6.6.6 H; план 0.16.11",
+                    "references": [
+                      "code/femsq-backend/femsq-web/src/main/java/com/femsq/web/ipg/excel/MonfDualBranchMerger.java"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.4 ProgPrep A–F Monf (completed). № log-2026-12-02-002",
+                "log-attributes": {
+                  "id": "log-2026-12-02-002",
+                  "timestamp": "2026-12-02T14:30:00+03:00",
+                  "level": "info",
+                  "effort": "2h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.4",
+                    "LdM",
+                    "ProgPrep",
+                    "014"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-table-to-db.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1127-c2-o6-ldm-monf.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "ProgPrep A–F + smoke 014",
+                    "details": "progPrepImpIpgLoadMonf: persist mask-hits ∈ fSh; B stcKey; C cstAgPn; D ipgPn (MonfIpgPnMatcher); E og stub; F orphans. Smoke monf=2: 301 rows, ROOT=32 ipgPn, orphans=0 (паритет apply 32/32). Auto-Sh если Prep пуст.",
+                    "outcome": "§6.6.4 ✅; next §6.6.5 G; план 0.16.10",
+                    "references": [
+                      "code/femsq-backend/femsq-web/src/main/java/com/femsq/web/ipg/excel/ImpIpgLoadMonfProgPrepService.java"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.3 DDL staging Monf Sh/Row (completed). № log-2026-12-02-001",
+                "log-attributes": {
+                  "id": "log-2026-12-02-001",
+                  "timestamp": "2026-12-02T14:15:00+03:00",
+                  "level": "info",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.3",
+                    "LdM",
+                    "DDL",
+                    "staging"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/sql/26-1202-imp-ipg-load-monf-staging/README.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1202-c2-ldm-table-to-db.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                    "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "DDL + тонкий GraphQL staging Monf",
+                    "details": "ags.impIpgLoadMonfSh/Row на FishEye_prod_noM6 (OBJECT_ID 525218363/637218762); SQL open+MSSQL2012; DAO/service/GraphQL CRUD; smoke insert/delete; BE compile OK. DSN mcp → noM6.",
+                    "outcome": "§6.6.3 ✅; next §6.6.4 ProgPrep A–F; план 0.16.9",
+                    "references": [
+                      "docs/development/notes/sql/26-1202-imp-ipg-load-monf-staging/README.md"
+                    ]
+                  }
+                ]
+              }
+            },
             {
               "log": {
                 "displayName": "C2 §6.6 LdM Monf apply UtPlP/LmMn (completed). № log-2026-11-27-017",

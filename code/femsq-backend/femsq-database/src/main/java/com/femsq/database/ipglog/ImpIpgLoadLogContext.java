@@ -305,7 +305,10 @@ public class ImpIpgLoadLogContext {
     private static boolean isClosingLine(ImpIpgLoadLogEntry entry) {
         String code = entry == null ? null : entry.code();
         return code != null
-                && (code.endsWith("_END") || code.endsWith("_CLOSE") || "IPG_LOAD_ERROR".equals(code));
+                && (code.endsWith("_END")
+                        || code.endsWith("_CLOSE")
+                        || "IPG_LOAD_ERROR".equals(code)
+                        || "MONF_ERROR".equals(code));
     }
 
     /** LOAD и FILE раскрыты по умолчанию (как AUDIT/FILE у ревизий). */

@@ -1,12 +1,30 @@
 # План: C2 / D1.1 — ввод ИП, цепочек, планов и лимитов в FEMSQ (DEV)
 
 **Дата создания:** 2026-11-20  
-**Последнее обновление:** 2026-11-27  
+**Последнее обновление:** 2026-12-02  
 **Образцы загрузки ИП:** `/mnt/nb-win-share/femsq/excel/2026-1120/ipg-sql-load/` (README там же)  
 **Проект:** FEMSQ  
-**Версия плана:** 0.16.4  
-**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.6 ✅**; алгоритм LdM (граф) → [ldm-decomp-graph](./notes/26-1130-c2-ldm-decomp-graph.md); next **§6.7** после контракта  
-**§6 LdM note:** [notes/26-1127-c2-o6-ldm-monf.md](./notes/26-1127-c2-o6-ldm-monf.md) · SQL `26-1127-imp-ipg-load-monf/`  
+**Версия плана:** 0.16.19  
+**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.1 ✅** · **§6.9.2** ☐ ← next · затем хвост §6.9 / §7  
+ 
+**§6 LdM note:** [notes/26-1127-c2-o6-ldm-monf.md](./notes/26-1127-c2-o6-ldm-monf.md) · SQL `26-1127-imp-ipg-load-monf/` · staging `26-1202-imp-ipg-load-monf-staging/`  
+**§6.9.1 stCost:** [notes/26-1202-c2-ldm-69-stcost-part.md](./notes/26-1202-c2-ldm-69-stcost-part.md) · DDL `26-1202-imp-ipg-load-monf-stc-filter/`  
+**§6.9.2 UI-smoke A+B:** [notes/26-1202-c2-ldm-692-ui-smoke-ab.md](./notes/26-1202-c2-ldm-692-ui-smoke-ab.md) — LdM + грид «Планы» в Cursor browser  
+
+**§6.6.1 блоки:** [ldm-decomp-graph](./notes/26-1130-c2-ldm-decomp-graph.md)  
+**§6.6.2 алгоритм:** [ldm-table-to-db](./notes/26-1202-c2-ldm-table-to-db.md) — design gate ✅  
+**§6.6.3 DDL:** `impIpgLoadMonfSh`/`Row` на noM6 + тонкий GraphQL CRUD  
+**§6.6.4 ProgPrep A–F:** persist + stamps; smoke 014 monf=2 → ipgPn 32/32  
+**§6.6.5 ProgPrep G:** E Филиал→og + G merge; unit 3/3; 014 без multi → 0 groups  
+**§6.6.6 ProgPrep H:** ось T (`AggAxis.reconcileYearMonthsMln`) + `MonfStagingMoneyNormalizer`; unit AggAxis 11 + H 3  
+**§6.6.7 MERGE:** staging→UtPlP/LmMn@212; dual same `ipgPn` → max limYear; unit selector 3/3  
+**§6.6.8 smoke:** 014 monf=2 → 16/16 limMatch; 051 slice monf=3 → 7/7; NPE `List.of(null)` fixed  
+**§6.7 compare:** `compareImpIpgLoadMonf` — axisT/excel/G-ip; 014 T=16/16 G-ip=0; 051 T=7/7 G-ip=5  
+**§6.8 HTML/UI:** spans `iilmResults` ≈ iilResults; toolbar ProgPrep/Compare; «Ход» full-height  
+
+ 
+ 
+ 
 **Блокер O2:** снят — [C4b cost-net](./chat-plan-26-1127-c4-2606-costnet-correctness.md) (**0096** completed)  
 **Хвост филиал multi:** вне O2 — [Решение 013](../../../../project/decisions/013-utpl-branch-multi-defer.md) · `P-2026-11-27-001`  
 **O2 контракт агрегаций:** [§1 канон-зерно](./notes/26-1127-c2-o2-utpl-lim-contract.md#1-канон-зерно-4005-) · деньги A/B/G-agg · G-ip  
@@ -379,6 +397,7 @@
 │  ├─ 4.2 GraphQL + UI LmMn / UtPlP; DoD A+B+G-agg            ✅
 │  │      note: [26-1127-…-utpl-lmmn-42](./notes/26-1127-c2-o2-utpl-lmmn-42.md)
 │  │      комбо UtPl фильтр iuplIpg=текущая ipg (контракт)     ✅
+│  │      browser accept вкладки «Планы» → **§6.9.2 B**        ☐
 │  │  └─ 4.2.x Шаг 3 ipgpSh из помесячных планов (бывш. 3.7.6) ☐
 │  └─ 4.3 Приёмка _2606 + gate G-ip                            ✅
 │         note: [26-1127-…-gip-2606-43](./notes/26-1127-c2-o2-gip-2606-43.md)
@@ -396,9 +415,49 @@
 │  ├─ 6.3 DDL `ags.impIpgLoadMonf` (DEV + MSSQL2012)          ✅
 │  ├─ 6.4 GraphQL CRUD + UI «Загрузка ут. планов»             ✅
 │  ├─ 6.5 Parse skeleton (якоря/лист/quarter)                 ✅ 014
-│  ├─ 6.6 Apply → UtPlP + LmMn@212                            ✅ 32/32
-│  ├─ 6.7 Sum compare / G-ip                                  ☐ ← next
-│  └─ 6.8 HTML-лог + polish UI                                ☐
+│  ├─ 6.6 Apply → UtPlP + LmMn@212 (skeleton)                 ✅ 32/32
+│  ├─ 6.6.1 Схема блоков шаблона/агентов (граф)               ✅ 2026-12-02
+│  ├─ 6.6.2 Алгоритм table→DB (design gate)                   ✅ 2026-12-02
+│  │         note: [26-1202-c2-ldm-table-to-db](./notes/26-1202-c2-ldm-table-to-db.md)
+│  │         Prep · ProgPrep A–H (G двоящуры, H копейки) · Access §3.3
+│  ├─ 6.6.3 DDL staging импорта (DEV + MSSQL2012)             ✅ 2026-12-02
+│  │         Sh/Row noM6; SQL `26-1202-imp-ipg-load-monf-staging/`; GraphQL CRUD
+│  ├─ 6.6.4 ProgPrep A–F: persist + id (B→C→D, E/F)          ✅ 2026-12-02
+│  │         `progPrepImpIpgLoadMonf`; smoke 014: 301 rows, ROOT ipgPn 32/32
+│  ├─ 6.6.5 ProgPrep G: двоящуры → филиал-носитель (ADR 013)  ✅ 2026-12-02
+│  │         E Филиал→ogNmF exact; G `MonfDualBranchMerger`; unit 3/3
+│  ├─ 6.6.6 ProgPrep H: FemsqMoney + AggAxis на staging       ✅ 2026-12-02
+│  │         ось T Q→M12 / A→год / A-hard→blockHard; MVP без PART C
+│  ├─ 6.6.7 Set-based MERGE UtPlP + LmMn@212                  ✅ 2026-12-02
+│  │         `MonfStagingWriteSelector` + applyTotalMonths212; dual→max lim
+│  ├─ 6.6.8 Smoke 014, затем 051 (двоящуры)                      ✅ 2026-12-02
+│  │         014: 32→16 writers limMatch; 051 slice: 9→7; G multi не в срезе
+│  ├─ 6.7 Sum compare / G-ip                                  ✅ 2026-12-02
+│  │         `compareImpIpgLoadMonf`; 014 T/Ex 16/16 G-ip 0; 051 T/Ex 7/7
+│  ├─ 6.8 HTML-лог + polish UI                                ✅ 2026-12-02
+│  │         ImpIpgLoadLogContext spans → iilmResults; UI ProgPrep/Compare + «Ход»
+│  └─ 6.9 PART C / F write / …                                🔶
+│     ├─ 6.9.1 Полная загрузка stCost + фильтр UI             ✅ 2026-12-02
+│     │     note: [26-1202-…-69-stcost-part](./notes/26-1202-c2-ldm-69-stcost-part.md)
+│     │  ├─ 6.9.1.1 Контракт / non-goals                      ✅
+│     │  ├─ 6.9.1.2 Блок ROOT blockStart/End                  ✅
+│     │  ├─ 6.9.1.3 Реестр loadable stcKey (GraphQL)          ✅
+│     │  ├─ 6.9.1.4 Профиль iilmStcFilter                     ✅
+│     │  ├─ 6.9.1.5 ProgPrep COST→ROOT + filter               ✅
+│     │  ├─ 6.9.1.6 Политика write (без clear PART)           ✅
+│     │  ├─ 6.9.1.7 MERGE PART + applyMonthsAtStc             ✅
+│     │  ├─ 6.9.1.8 Compare PART / ось C                      ✅
+│     │  ├─ 6.9.1.9 UI пресеты ALL/Тройка (+ CUSTOM later)    ✅ MVP
+│     │  └─ 6.9.1.10 Smoke 014/051 + регрессия @212           ✅
+│     └─ 6.9.2 UI-smoke A+B (Cursor browser ≈ оператор)       ☐ ← active
+│           note: [26-1202-…-692-ui-smoke-ab](./notes/26-1202-c2-ldm-692-ui-smoke-ab.md)
+│        ├─ 6.9.2.0 Контракт / DoD A+B / запреты              ✅ 2026-12-02
+│        ├─ 6.9.2.1 Prep: FE→Boot, шара, UI→noM6              ☐
+│        ├─ 6.9.2.2 (опц.) data-test ячейки грида + monf UtPl ☐
+│        ├─ 6.9.2.3 A: LdM 014 TRIPLET полный цикл            ☐
+│        ├─ 6.9.2.4 B: грид «Планы» месяц + откат             ☐
+│        ├─ 6.9.2.5 (опц.) 051 slice                         ☐
+│        └─ 6.9.2.6 Фиксация note + журнал                   ☐
 │
 ├─ 7. P2 2.1.0 — периоды RA и отправители (G5)                 ☐
 │
@@ -643,7 +702,7 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 | # | Вопрос | Статус | Решение |
 |---|--------|--------|---------|
 | В1 | Какие формы ИП/цепей/планов правят данные | ✅ | [migrate 2.3](./notes/26-1120-c2-migrate-1-1.md): P/U/X; эталон полной `ipg`+`stNetIpg`; Access≠качество |
-| В2 | Excel LdM: формат, частота, сравнение сумм | 🔶 §6.1–6.6 | Apply 014 ✅; compare → §6.7 |
+| В2 | Excel LdM: формат, частота, сравнение сумм | ✅ §6.1–6.9.1 | **6.9.2** UI A+B ☐; хвост facet F/W / … |
 | В3 | Лимиты/UtPl: вручную или из файла; stCost | ✅ O2 §4 | UI LmMn + G-ip/_2606; Excel LdM → §6; `ipgpSh` из планов → §4.2.x |
 | В15 | Аддитив stCost до O2 | ✅ лим; факт→0094 | лим `ipgPn`+RS ✅; `ag_*` ✅; **факт×stCost в RS** → [fn2-plan](./chat-plan-26-1126-fn2-stcost-fact-rs.md) |
 | В4 | Справочники: ввод или статичны | ✅ для ИПГ | ИПГ-DAG — **P** в FEMSQ; **stCost** — к O2; эталон прода — сверка |
@@ -675,6 +734,21 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-02 | 0.16.19 | LdM: **6.9.2** UI-smoke A (LdM) + B (грид Планы) в Cursor browser; note 692; next **6.9.2.1** |
+| 2026-12-02 | 0.16.18 | LdM: **6.9.1 ✅** compare PART/C + smoke 014/051/ALL; next §6.9 хвост / §7 |
+| 2026-12-02 | 0.16.17 | LdM: **6.9.1** stCost PART+фильтр (1.1–1.7+UI); next **6.9.1.8/.10** smoke |
+| 2026-12-02 | 0.16.16 | LdM: **6.8 ✅** HTML-лог spans + UI ProgPrep/Compare/«Ход»; next **6.9**/§7 |
+| 2026-12-02 | 0.16.15 | LdM: **6.7 ✅** compare/G-ip (`compareImpIpgLoadMonf`); next **6.8** UI |
+| 2026-12-02 | 0.16.14 | LdM: **6.6.8 ✅** smoke 014 (16/16) + 051 slice (7/7); fix NPE List.of; next **6.7** |
+| 2026-12-02 | 0.16.13 | LdM: **6.6.7 ✅** MERGE staging→UtPlP/LmMn@212 (dual→max lim); next **6.6.8** smoke |
+| 2026-12-02 | 0.16.12 | LdM: **6.6.6 ✅** H ось T (`MonfStagingMoneyNormalizer` + `AggAxis`); next **6.6.7** MERGE |
+| 2026-12-02 | 0.16.11 | LdM: **6.6.5 ✅** E+G двоящуры (`MonfDualBranchMerger` 3/3); next **6.6.6** H |
+| 2026-12-02 | 0.16.10 | LdM: **6.6.4 ✅** ProgPrep A–F + smoke 014 (ipgPn 32); next **6.6.5** G |
+| 2026-12-02 | 0.16.9 | LdM: **6.6.3 ✅** DDL Sh/Row noM6 + тонкий GraphQL; next **6.6.4** ProgPrep A–F |
+| 2026-12-02 | 0.16.8 | LdM: **6.6.2 ✅** design gate; WBS **6.6.3–6.6.8** (DDL→A–F→G→H→MERGE→smoke); next **6.6.3**; 6.9 PART backlog |
+| 2026-12-02 | 0.16.7 | LdM: **6.6a→6.6.1**, **6.6.2** алгоритм [table-to-db](./notes/26-1202-c2-ldm-table-to-db.md) |
+| 2026-12-02 | 0.16.6 | LdM: **схема блоков ✅** (граф+〔W〕политика); был next §6.7 |
+| 2026-12-02 | 0.16.5 | LdM: идеал боковика (stubEl/мульти-DAG) → ADR 014 + [ideal-note](./notes/26-1202-c2-stub-multidag-ideal.md); as-is |
 | 2026-11-27 | 0.16.4 | §6.6 ✅: apply Monf→UtPlP/LmMn@212 (32/32 @utPl205); next §6.7 |
 | 2026-11-27 | 0.16.3 | §6.5 ✅: parse Monf 014 (hits=301/loaded=32); next §6.6 apply |
 | 2026-11-27 | 0.16.2 | §6.1–6.4 ✅: DDL/GraphQL/UI `impIpgLoadMonf`; next §6.5 parse |

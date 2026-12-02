@@ -1,9 +1,11 @@
 %% C2 LdM — граф декомпозиции БОКОВИКА (scope)
+%% Статус 2026-12-02: схема блоков шаблона/агентов ЗАВЕРШЕНА (канон — соседний .md)
 %% 〔C:…〕 cost · 〔F:…〕 подрядчик · 〔O:…〕 объект в составе стройки
 %% Сплошной оранжевый = stub ID шаблона; пунктир оранжевый = logical; серый = агентский
 %% Два блока подрядчика по шаблону 000: под стройкой (C20–23) и под объектом (C58–60)
 %%   + logical: подрядчик стройки -.-> по объектам -.-> подрядчик объекта
 %% Объект: Sch_st → obj solid; Sch_st_br → obj пунктир
+%% 〔W〕 виды работ — не на графе (FACET до спроса; см. §9d .md)
 flowchart TB
   classDef identified stroke:#FF8C00,stroke-width:3px,fill:#FFF3E0,color:#000
   classDef identifiedLogical stroke:#FF8C00,stroke-width:2px,stroke-dasharray: 8 4,fill:#FFF3E0,color:#000

@@ -1,0 +1,290 @@
+package com.femsq.web.api.graphql;
+
+import com.femsq.database.model.ImpIpgLoadMonfRow;
+import com.femsq.database.model.ImpIpgLoadMonfSh;
+import com.femsq.database.service.ImpIpgLoadMonfStagingService;
+import com.femsq.web.api.dto.ImpIpgLoadMonfRowDto;
+import com.femsq.web.api.dto.ImpIpgLoadMonfShDto;
+import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.List;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
+import org.springframework.graphql.data.method.annotation.Argument;
+import org.springframework.graphql.data.method.annotation.MutationMapping;
+import org.springframework.graphql.data.method.annotation.QueryMapping;
+import org.springframework.stereotype.Controller;
+
+/**
+ * GraphQL CRUD staging Monf Sh/Row (C2 §6.6.3). ProgPrep — позже.
+ */
+@Controller
+public class ImpIpgLoadMonfStagingGraphqlController {
+
+    private static final Logger log =
+            Logger.getLogger(ImpIpgLoadMonfStagingGraphqlController.class.getName());
+
+    private final ImpIpgLoadMonfStagingService stagingService;
+
+    public ImpIpgLoadMonfStagingGraphqlController(ImpIpgLoadMonfStagingService stagingService) {
+        this.stagingService = stagingService;
+    }
+
+    @QueryMapping
+    public List<ImpIpgLoadMonfShDto> impIpgLoadMonfShs(@Argument("monfKey") int monfKey) {
+        return stagingService.listShByMonf(monfKey).stream()
+                .map(this::toShDto)
+                .collect(Collectors.toList());
+    }
+
+    @QueryMapping
+    public ImpIpgLoadMonfShDto impIpgLoadMonfSh(@Argument("id") int id) {
+        return stagingService.getSh(id).map(this::toShDto).orElse(null);
+    }
+
+    @QueryMapping
+    public List<ImpIpgLoadMonfRowDto> impIpgLoadMonfRows(
+            @Argument("monfKey") Integer monfKey,
+            @Argument("shKey") Integer shKey) {
+        if (shKey != null) {
+            return stagingService.listRowsBySh(shKey).stream()
+                    .map(this::toRowDto)
+                    .collect(Collectors.toList());
+        }
+        if (monfKey == null) {
+            throw new IllegalArgumentException("Нужен monfKey или shKey");
+        }
+        return stagingService.listRowsByMonf(monfKey).stream()
+                .map(this::toRowDto)
+                .collect(Collectors.toList());
+    }
+
+    @QueryMapping
+    public ImpIpgLoadMonfRowDto impIpgLoadMonfRow(@Argument("id") int id) {
+        return stagingService.getRow(id).map(this::toRowDto).orElse(null);
+    }
+
+    @MutationMapping
+    public ImpIpgLoadMonfShDto createImpIpgLoadMonfSh(
+            @Argument("input") CreateImpIpgLoadMonfShInput input) {
+        log.info(() -> "createImpIpgLoadMonfSh monf=" + input.monfKey());
+        return toShDto(stagingService.createSh(
+                input.monfKey(),
+                input.schemeKey(),
+                input.num() == null ? 1 : input.num(),
+                input.startRow(),
+                input.endRow(),
+                input.note()));
+    }
+
+    @MutationMapping
+    public ImpIpgLoadMonfShDto updateImpIpgLoadMonfSh(
+            @Argument("id") int id,
+            @Argument("input") UpdateImpIpgLoadMonfShInput input) {
+        return toShDto(stagingService.updateSh(
+                id,
+                input.schemeKey(),
+                input.num() == null ? 1 : input.num(),
+                input.startRow(),
+                input.endRow(),
+                input.note()));
+    }
+
+    @MutationMapping
+    public Boolean deleteImpIpgLoadMonfSh(@Argument("id") int id) {
+        return stagingService.deleteSh(id);
+    }
+
+    @MutationMapping
+    public ImpIpgLoadMonfRowDto createImpIpgLoadMonfRow(
+            @Argument("input") CreateImpIpgLoadMonfRowInput input) {
+        log.info(() -> "createImpIpgLoadMonfRow monf=" + input.monfKey()
+                + " excelRow=" + input.excelRow());
+        return toRowDto(stagingService.createRow(
+                input.monfKey(),
+                input.shKey(),
+                input.excelRow(),
+                input.code(),
+                input.name(),
+                toBd(input.limYear()),
+                toBdArray(input.quarters(), 4),
+                toBdArray(input.months(), 12),
+                input.role(),
+                input.note()));
+    }
+
+    @MutationMapping
+    public ImpIpgLoadMonfRowDto updateImpIpgLoadMonfRow(
+            @Argument("id") int id,
+            @Argument("input") UpdateImpIpgLoadMonfRowInput input) {
+        ImpIpgLoadMonfRow existing = stagingService.getRow(id)
+                .orElseThrow(() -> new IllegalArgumentException("impIpgLoadMonfRow не найден: " + id));
+        BigDecimal[] quarters = input.quarters() != null
+                ? toBdArray(input.quarters(), 4)
+                : new BigDecimal[] {
+                    existing.iilmrQ1(), existing.iilmrQ2(), existing.iilmrQ3(), existing.iilmrQ4()
+                };
+        BigDecimal[] months = input.months() != null
+                ? toBdArray(input.months(), 12)
+                : new BigDecimal[] {
+                    existing.iilmrM01(), existing.iilmrM02(), existing.iilmrM03(), existing.iilmrM04(),
+                    existing.iilmrM05(), existing.iilmrM06(), existing.iilmrM07(), existing.iilmrM08(),
+                    existing.iilmrM09(), existing.iilmrM10(), existing.iilmrM11(), existing.iilmrM12()
+                };
+        ImpIpgLoadMonfRow updated = new ImpIpgLoadMonfRow(
+                id,
+                existing.iilmrMonf(),
+                input.shKey() != null ? input.shKey() : existing.iilmrSh(),
+                input.excelRow() != null ? input.excelRow() : existing.iilmrExcelRow(),
+                input.code() != null ? input.code() : existing.iilmrCode(),
+                input.name() != null ? input.name() : existing.iilmrName(),
+                input.limYear() != null ? toBd(input.limYear()) : existing.iilmrLimYear(),
+                quarters[0], quarters[1], quarters[2], quarters[3],
+                months[0], months[1], months[2], months[3],
+                months[4], months[5], months[6], months[7],
+                months[8], months[9], months[10], months[11],
+                input.cstAgPn() != null ? input.cstAgPn() : existing.iilmrCstAgPn(),
+                input.stcKey() != null ? input.stcKey() : existing.iilmrStcKey(),
+                input.ipgPn() != null ? input.ipgPn() : existing.iilmrIpgPn(),
+                input.ogKey() != null ? input.ogKey() : existing.iilmrOgKey(),
+                input.role() != null ? input.role() : existing.iilmrRole(),
+                input.mergedInto() != null ? input.mergedInto() : existing.iilmrMergedInto(),
+                input.blockHard() != null ? input.blockHard() : existing.iilmrBlockHard(),
+                input.blockStart() != null ? input.blockStart() : existing.iilmrBlockStart(),
+                input.blockEnd() != null ? input.blockEnd() : existing.iilmrBlockEnd(),
+                input.note() != null ? input.note() : existing.iilmrNote(),
+                existing.iilmrCreated());
+        return toRowDto(stagingService.updateRow(updated));
+    }
+
+    @MutationMapping
+    public Boolean deleteImpIpgLoadMonfRow(@Argument("id") int id) {
+        return stagingService.deleteRow(id);
+    }
+
+    @MutationMapping
+    public Integer clearImpIpgLoadMonfRows(@Argument("monfKey") int monfKey) {
+        return stagingService.clearRowsByMonf(monfKey);
+    }
+
+    private ImpIpgLoadMonfShDto toShDto(ImpIpgLoadMonfSh row) {
+        return new ImpIpgLoadMonfShDto(
+                row.iilmsKey(),
+                row.iilmsMonf(),
+                row.iilmsScheme(),
+                row.iilmsNum(),
+                row.iilmsStart(),
+                row.iilmsEnd(),
+                row.iilmsNote(),
+                row.iilmsCreated() != null ? row.iilmsCreated().toString() : null);
+    }
+
+    private ImpIpgLoadMonfRowDto toRowDto(ImpIpgLoadMonfRow row) {
+        return new ImpIpgLoadMonfRowDto(
+                row.iilmrKey(),
+                row.iilmrMonf(),
+                row.iilmrSh(),
+                row.iilmrExcelRow(),
+                row.iilmrCode(),
+                row.iilmrName(),
+                toDouble(row.iilmrLimYear()),
+                Arrays.asList(
+                        toDouble(row.iilmrQ1()),
+                        toDouble(row.iilmrQ2()),
+                        toDouble(row.iilmrQ3()),
+                        toDouble(row.iilmrQ4())),
+                Arrays.asList(
+                        toDouble(row.iilmrM01()),
+                        toDouble(row.iilmrM02()),
+                        toDouble(row.iilmrM03()),
+                        toDouble(row.iilmrM04()),
+                        toDouble(row.iilmrM05()),
+                        toDouble(row.iilmrM06()),
+                        toDouble(row.iilmrM07()),
+                        toDouble(row.iilmrM08()),
+                        toDouble(row.iilmrM09()),
+                        toDouble(row.iilmrM10()),
+                        toDouble(row.iilmrM11()),
+                        toDouble(row.iilmrM12())),
+                row.iilmrCstAgPn(),
+                row.iilmrStcKey(),
+                row.iilmrIpgPn(),
+                row.iilmrOgKey(),
+                row.iilmrRole(),
+                row.iilmrMergedInto(),
+                row.iilmrBlockHard(),
+                row.iilmrBlockStart(),
+                row.iilmrBlockEnd(),
+                row.iilmrNote(),
+                row.iilmrCreated() != null ? row.iilmrCreated().toString() : null);
+    }
+
+    private static Double toDouble(BigDecimal value) {
+        return value == null ? null : value.doubleValue();
+    }
+
+    private static BigDecimal toBd(Double value) {
+        return value == null ? null : BigDecimal.valueOf(value);
+    }
+
+    private static BigDecimal[] toBdArray(List<Double> values, int size) {
+        BigDecimal[] result = new BigDecimal[size];
+        if (values == null) {
+            return result;
+        }
+        for (int i = 0; i < size && i < values.size(); i++) {
+            result[i] = toBd(values.get(i));
+        }
+        return result;
+    }
+
+    public record CreateImpIpgLoadMonfShInput(
+            int monfKey,
+            int schemeKey,
+            Integer num,
+            int startRow,
+            int endRow,
+            String note) {
+    }
+
+    public record UpdateImpIpgLoadMonfShInput(
+            int schemeKey,
+            Integer num,
+            int startRow,
+            int endRow,
+            String note) {
+    }
+
+    public record CreateImpIpgLoadMonfRowInput(
+            int monfKey,
+            int shKey,
+            int excelRow,
+            String code,
+            String name,
+            Double limYear,
+            List<Double> quarters,
+            List<Double> months,
+            String role,
+            String note) {
+    }
+
+    public record UpdateImpIpgLoadMonfRowInput(
+            Integer shKey,
+            Integer excelRow,
+            String code,
+            String name,
+            Double limYear,
+            List<Double> quarters,
+            List<Double> months,
+            Integer cstAgPn,
+            Integer stcKey,
+            Integer ipgPn,
+            Integer ogKey,
+            String role,
+            Integer mergedInto,
+            Boolean blockHard,
+            Integer blockStart,
+            Integer blockEnd,
+            String note) {
+    }
+}

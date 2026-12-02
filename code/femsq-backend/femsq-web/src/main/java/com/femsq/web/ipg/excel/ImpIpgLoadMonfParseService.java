@@ -1,9 +1,26 @@
 package com.femsq.web.ipg.excel;
 
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.FILE_MISSING;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.FILE_RESOLVE_OK;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_END;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_ERROR;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_START;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PARSE_END;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PARSE_SHEET;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PARSE_START;
+import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PARSE_STATS;
+import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.ERROR;
+import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.INFO;
+import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.SUCCESS;
+import static com.femsq.database.ipglog.ImpIpgLoadLogScope.FILE;
+import static com.femsq.database.ipglog.ImpIpgLoadLogScope.LOAD;
+import static com.femsq.database.ipglog.ImpIpgLoadLogScope.PARSE;
+
 import com.femsq.database.config.DatabaseConfigurationService;
 import com.femsq.database.connection.ConnectionFactory;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.ipglog.ImpIpgLoadLogContext;
+import com.femsq.database.ipglog.ImpIpgLoadLogSupport;
 import com.femsq.database.model.ImpIpgLoadMonf;
 import com.femsq.database.model.ImpIpgMonfParseResult;
 import com.femsq.database.model.ImpIpgMonfParseRow;
@@ -24,7 +41,7 @@ import java.util.logging.Logger;
 import org.springframework.stereotype.Service;
 
 /**
- * Оркестрация parse skeleton Monf → staging в ответе + {@code iilmResults} (C2 §6.5).
+ * Оркестрация parse skeleton Monf → staging в ответе + накопительный {@code iilmResults} (C2 §6.5 · §6.8).
  */
 @Service
 public class ImpIpgLoadMonfParseService {
@@ -49,7 +66,7 @@ public class ImpIpgLoadMonfParseService {
     }
 
     /**
-     * Разбирает Excel Monf; пишет HTML в {@code iilmResults}; staging только в ответе (без apply).
+     * Разбирает Excel Monf; пишет накопительный HTML в {@code iilmResults}; staging только в ответе.
      *
      * @param monfKey  ключ строки Monf
      * @param filePath путь или null → {@code iilmFilePath}
@@ -57,43 +74,50 @@ public class ImpIpgLoadMonfParseService {
     public ImpIpgMonfParseResult parse(int monfKey, String filePath) {
         ImpIpgLoadMonf monf = monfService.get(monfKey)
                 .orElseThrow(() -> new DaoException("impIpgLoadMonf не найден: " + monfKey));
+        String previousHtml = monf.iilmResults();
+        ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
+        String root = logCtx.beginSpan(INFO, LOAD, MONF_START,
+                "LdM / Monf <b>parse</b> · monf=" + monfKey);
+
         String resolvedPath = (filePath != null && !filePath.isBlank())
                 ? filePath.trim()
                 : monf.iilmFilePath();
-        StringBuilder html = new StringBuilder();
-        html.append("<div class=\"monf-parse\">");
-        html.append("<p><b>LdM / Monf parse</b> · monf=").append(monfKey).append("</p>");
         try {
             if (resolvedPath == null || resolvedPath.isBlank()) {
+                logCtx.append(ERROR, FILE, FILE_MISSING, "Не задан путь к Excel (filePath / iilmFilePath)");
+                logCtx.endSpan(root, ERROR, LOAD, MONF_ERROR, "Parse прерван");
+                persistLog(monfKey, logCtx, previousHtml, true);
                 throw new IpgMonfExcelException("Не задан путь к Excel (filePath / iilmFilePath)");
             }
             Path path = Path.of(resolvedPath);
-            html.append("<p>Файл: <code>")
-                    .append(ImpIpgLoadLogContext.esc(resolvedPath))
-                    .append("</code></p>");
+            String fileSpan = logCtx.beginSpan(INFO, FILE, FILE_RESOLVE_OK,
+                    "Файл: <code>" + ImpIpgLoadLogContext.esc(resolvedPath) + "</code>");
             if (!Files.isRegularFile(path)) {
+                logCtx.append(ERROR, FILE, FILE_MISSING,
+                        "Файл не найден: <code>" + ImpIpgLoadLogContext.esc(resolvedPath) + "</code>");
+                logCtx.endSpan(fileSpan, ERROR, FILE, FILE_MISSING, "Файл недоступен");
+                logCtx.endSpan(root, ERROR, LOAD, MONF_ERROR, "Parse прерван");
+                persistLog(monfKey, logCtx, previousHtml, true);
                 throw new IpgMonfExcelException("Файл не найден: " + resolvedPath);
             }
+            logCtx.endSpan(fileSpan, SUCCESS, FILE, FILE_RESOLVE_OK, "Файл найден");
+
             String limColumn = monf.iilmLimColumn();
             if (limColumn == null || limColumn.isBlank()) {
                 limColumn = "лимит";
             }
             int sumFirst = monf.iilmSumFirst() != null ? monf.iilmSumFirst() : 1;
             boolean quarter = monf.iilmQuarter();
-            html.append("<p>Лист: ")
-                    .append(ImpIpgLoadLogContext.esc(nullToDash(monf.iilmSheet())))
-                    .append(" · limColumn=«")
-                    .append(ImpIpgLoadLogContext.esc(limColumn))
-                    .append("» · quarter=")
-                    .append(quarter)
-                    .append(" · sumFirst=")
-                    .append(sumFirst)
-                    .append("</p>");
+
+            String parseSpan = logCtx.beginSpan(INFO, PARSE, PARSE_START, "Разбор Excel");
+            logCtx.append(INFO, PARSE, PARSE_SHEET,
+                    "Лист: " + ImpIpgLoadLogContext.esc(nullToDash(monf.iilmSheet()))
+                            + " · limColumn=«" + ImpIpgLoadLogContext.esc(limColumn)
+                            + "» · quarter=" + quarter + " · sumFirst=" + sumFirst);
 
             Set<String> costNames = loadCostItsNames();
-            html.append("<p>Справочник направлений затрат (отсев): ")
-                    .append(costNames.size())
-                    .append(" имён</p>");
+            logCtx.append(INFO, PARSE, PARSE_STATS,
+                    "Справочник направлений затрат (отсев): " + costNames.size() + " имён");
 
             log.info(() -> "parseMonf monf=" + monfKey + " path=" + path);
             IpgMonfExcelParser.ParseOutcome outcome = parser.parse(
@@ -104,21 +128,16 @@ public class ImpIpgLoadMonfParseService {
                     sumFirst,
                     costNames);
 
-            html.append("<p class=\"ok\">Лист «")
-                    .append(ImpIpgLoadLogContext.esc(outcome.sheetName()))
-                    .append("» · код col=")
-                    .append(outcome.codeColumn1Based())
-                    .append(" · lim col=")
-                    .append(outcome.limColumn1Based())
-                    .append("</p>");
-            html.append("<p>Маска кода: hits=")
-                    .append(outcome.codeHits())
-                    .append(" · loaded=")
-                    .append(outcome.loadedCount())
-                    .append(" · skipped=")
-                    .append(outcome.skippedCount())
-                    .append("</p>");
-            appendSampleTable(html, outcome.rows());
+            logCtx.append(SUCCESS, PARSE, PARSE_SHEET,
+                    "Лист «" + ImpIpgLoadLogContext.esc(outcome.sheetName())
+                            + "» · код col=" + outcome.codeColumn1Based()
+                            + " · lim col=" + outcome.limColumn1Based());
+            logCtx.append(SUCCESS, PARSE, PARSE_STATS,
+                    "Маска кода: hits=" + outcome.codeHits()
+                            + " · loaded=" + outcome.loadedCount()
+                            + " · skipped=" + outcome.skippedCount());
+            logCtx.append(INFO, PARSE, PARSE_STATS, sampleTableHtml(outcome.rows()));
+            logCtx.endSpan(parseSpan, SUCCESS, PARSE, PARSE_END, "Разбор завершён");
 
             if (filePath != null && !filePath.isBlank()
                     && (monf.iilmFilePath() == null || !resolvedPath.equals(monf.iilmFilePath()))) {
@@ -134,8 +153,9 @@ public class ImpIpgLoadMonfParseService {
                         monf.iilmNote());
             }
 
-            String logHtml = html.append("</div>").toString();
-            monfService.updateResults(monfKey, logHtml);
+            logCtx.endSpan(root, SUCCESS, LOAD, MONF_END,
+                    "Parse ok · loaded=" + outcome.loadedCount());
+            String logHtml = persistLog(monfKey, logCtx, previousHtml, true);
             return new ImpIpgMonfParseResult(
                     monfKey,
                     outcome.sheetName(),
@@ -150,19 +170,29 @@ public class ImpIpgLoadMonfParseService {
                     outcome.rows(),
                     logHtml);
         } catch (RuntimeException ex) {
-            html.append("<p class=\"err\">")
-                    .append(ImpIpgLoadLogContext.esc(String.valueOf(ex.getMessage())))
-                    .append("</p></div>");
-            try {
-                monfService.updateResults(monfKey, html.toString());
-            } catch (RuntimeException persistEx) {
-                log.log(Level.WARNING, "Не удалось сохранить iilmResults monf=" + monfKey, persistEx);
+            if (!logCtx.hasErrors()) {
+                logCtx.append(ERROR, PARSE, MONF_ERROR,
+                        ImpIpgLoadLogContext.esc(String.valueOf(ex.getMessage())));
+                logCtx.endSpan(root, ERROR, LOAD, MONF_ERROR, "Parse прерван");
+                persistLog(monfKey, logCtx, previousHtml, true);
             }
             throw ex;
         }
     }
 
-    private void appendSampleTable(StringBuilder html, List<ImpIpgMonfParseRow> rows) {
+    private String persistLog(
+            int monfKey, ImpIpgLoadLogContext logCtx, String previousHtml, boolean persist) {
+        return ImpIpgLoadLogSupport.finishAndPersist(
+                logCtx,
+                previousHtml,
+                persist,
+                monfService::updateResults,
+                monfKey,
+                log);
+    }
+
+    private static String sampleTableHtml(List<ImpIpgMonfParseRow> rows) {
+        StringBuilder html = new StringBuilder();
         html.append("<table border=\"1\" cellpadding=\"2\" cellspacing=\"0\">");
         html.append("<tr><th>#</th><th>row</th><th>код</th><th>имя</th><th>limYear</th><th>M01</th></tr>");
         int shown = Math.min(rows.size(), SAMPLE_ROWS);
@@ -184,6 +214,7 @@ public class ImpIpgLoadMonfParseService {
                     .append(" строк</td></tr>");
         }
         html.append("</table>");
+        return html.toString();
     }
 
     private Set<String> loadCostItsNames() {

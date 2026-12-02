@@ -112,10 +112,7 @@ public class DefaultIpgUtPlService implements IpgUtPlService {
             BigDecimal ttl = nzOrNull(agg.ttl());
             months[m - 1] = ttl;
             utPlDao.upsertLmMnCell(plPnKey, ST_TOTAL, m, ttl);
-            // PART C не из LdM — обнуляем оси частей на месяц, чтобы G-agg был STRUCT/OK
-            utPlDao.upsertLmMnCell(plPnKey, ST_WRK, m, null);
-            utPlDao.upsertLmMnCell(plPnKey, ST_EQU, m, null);
-            utPlDao.upsertLmMnCell(plPnKey, ST_OTH, m, null);
+            // §6.9.1: PART не обнуляем — полная загрузка stCost / фильтр UI
         }
         BigDecimal[] quarters = new BigDecimal[4];
         if (quarters4 != null && quarters4.size() == 4) {
@@ -147,6 +144,52 @@ public class DefaultIpgUtPlService implements IpgUtPlService {
         }
         utPlDao.syncWideMonthsAndLim(plPnKey, months, year, quarters);
         log.info(() -> "applyTotalMonths212 plPn=" + plPnKey + " limYear=" + year);
+    }
+
+    @Override
+    public void applyMonthsAtStc(
+            int plKey,
+            int ipgpKey,
+            int stcKey,
+            List<BigDecimal> months12,
+            BigDecimal limYear,
+            List<BigDecimal> quarters4) {
+        Objects.requireNonNull(months12, "months12");
+        if (months12.size() != 12) {
+            throw new IllegalArgumentException("months12 must have size 12, got " + months12.size());
+        }
+        if (stcKey == ST_TOTAL) {
+            applyTotalMonths212(plKey, ipgpKey, months12, limYear, quarters4);
+            return;
+        }
+        IpgUtPlP header = ensureUtPlP(plKey, ipgpKey);
+        int plPnKey = header.iuplpKey();
+        for (int m = 1; m <= 12; m++) {
+            BigDecimal raw = months12.get(m - 1);
+            BigDecimal rounded = FemsqMoney.roundMln(raw);
+            if (rounded != null && rounded.compareTo(BigDecimal.ZERO) == 0) {
+                rounded = null;
+            }
+            utPlDao.upsertLmMnCell(plPnKey, stcKey, m, rounded);
+        }
+        log.info(() -> "applyMonthsAtStc plPn=" + plPnKey + " stc=" + stcKey);
+    }
+
+    @Override
+    public BigDecimal sumLmMn212(int plPnKey) {
+        return sumLmMnAtStc(plPnKey, ST_TOTAL);
+    }
+
+    @Override
+    public BigDecimal sumLmMnAtStc(int plPnKey, int stcKey) {
+        BigDecimal sum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
+        for (IpgUtPlPnLmMnCell cell : utPlDao.findLmMnByPlPn(plPnKey)) {
+            if (cell.iuplpmStCost() != stcKey) {
+                continue;
+            }
+            sum = sum.add(nz(FemsqMoney.roundMln(cell.iuplpmLim())));
+        }
+        return sum;
     }
 
     /**

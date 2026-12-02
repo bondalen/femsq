@@ -66,4 +66,27 @@ class ImpIpgLoadLogContextTest {
     void escapesHtmlSpecialChars() {
         assertEquals("a &lt;b&gt; &amp; c", ImpIpgLoadLogContext.esc("a <b> & c"));
     }
+
+    @Test
+    void monfScopesRenderWithClosingMonfError() {
+        ImpIpgLoadLogContext ctx = new ImpIpgLoadLogContext(2);
+        String root = ctx.beginSpan(ImpIpgLoadLogLevel.INFO, ImpIpgLoadLogScope.LOAD,
+                ImpIpgLoadLogCodes.MONF_START, "Monf parse");
+        String prep = ctx.beginSpan(ImpIpgLoadLogLevel.INFO, ImpIpgLoadLogScope.PROGPREP,
+                ImpIpgLoadLogCodes.PROGPREP_START, "ProgPrep");
+        ctx.append(ImpIpgLoadLogLevel.WARNING, ImpIpgLoadLogScope.PROGPREP,
+                ImpIpgLoadLogCodes.PROGPREP_STATS, "H blocked=1");
+        ctx.endSpan(prep, ImpIpgLoadLogLevel.WARNING, ImpIpgLoadLogScope.PROGPREP,
+                ImpIpgLoadLogCodes.PROGPREP_END, "конец");
+        ctx.endSpan(root, ImpIpgLoadLogLevel.ERROR, ImpIpgLoadLogScope.LOAD,
+                ImpIpgLoadLogCodes.MONF_ERROR, "сбой");
+
+        String html = ctx.buildHtmlLog();
+
+        assertTrue(html.contains("Monf parse"));
+        assertTrue(html.contains("ProgPrep"));
+        assertTrue(html.contains("lvl-warning"));
+        assertTrue(html.contains("lvl-error"));
+        assertTrue(ctx.hasErrors());
+    }
 }

@@ -69,7 +69,10 @@ public final class FemsqMoney {
         return floor.max(pct);
     }
 
-    static BigDecimal nz(BigDecimal v) {
+    /**
+     * Null → 0 (для сумм осей без NPE).
+     */
+    public static BigDecimal nz(BigDecimal v) {
         return v == null ? BigDecimal.ZERO : v;
     }
 

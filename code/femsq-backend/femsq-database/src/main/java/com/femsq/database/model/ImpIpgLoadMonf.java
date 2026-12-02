@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
  * @param iilmNote      заметка
  * @param iilmCreated   создано
  * @param iilmResults   HTML-лог
+ * @param iilmStcFilter профиль PART (§6.9.1): ALL|TRIPLET|CUSTOM:… (null=ALL)
  */
 public record ImpIpgLoadMonf(
         int iilmKey,
@@ -30,6 +31,7 @@ public record ImpIpgLoadMonf(
         Integer iilmSumFirst,
         String iilmNote,
         LocalDateTime iilmCreated,
-        String iilmResults
+        String iilmResults,
+        String iilmStcFilter
 ) {
 }

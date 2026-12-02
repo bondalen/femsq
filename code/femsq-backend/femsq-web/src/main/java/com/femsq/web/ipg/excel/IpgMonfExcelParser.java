@@ -102,6 +102,7 @@ public class IpgMonfExcelParser {
             Set<String> costNames) {
         int codeCol = findCodeColumn(sheet);
         int limCol = findLimColumn(sheet, limColumn);
+        int branchCol = findBranchColumn(sheet);
         if (codeCol < 0) {
             throw new IpgMonfExcelException(
                     "На листе «" + sheet.getSheetName() + "» не найден якорь колонки кода");
@@ -115,8 +116,8 @@ public class IpgMonfExcelParser {
         int firstSumOffsetFromCode = ddOffset + sumFirst;
 
         List<ImpIpgMonfParseRow> loaded = new ArrayList<>();
+        List<ImpIpgMonfParseRow> skippedRows = new ArrayList<>();
         int codeHits = 0;
-        int skipped = 0;
         int lastRow = sheet.getLastRowNum();
         for (int r = 0; r <= lastRow; r++) {
             Row row = sheet.getRow(r);
@@ -130,55 +131,89 @@ public class IpgMonfExcelParser {
             codeHits++;
             String cstCode = code.trim();
             String name = cellText(row.getCell(codeCol + 1));
+            String branchLabel = branchCol >= 0 ? cellText(row.getCell(branchCol)) : null;
             BigDecimal limYear = cellMoney(row.getCell(limCol));
+            List<BigDecimal> quarters = new ArrayList<>(4);
+            List<BigDecimal> months = new ArrayList<>(12);
+            readSums(row, codeCol, firstSumOffsetFromCode, quarter, quarters, months);
             if (limYear == null || limYear.compareTo(BigDecimal.ZERO) == 0) {
-                skipped++;
+                skippedRows.add(new ImpIpgMonfParseRow(
+                        r + 1,
+                        cstCode,
+                        name,
+                        FemsqMoney.roundMln(limYear),
+                        copyNullable(quarters),
+                        copyNullable(months),
+                        true,
+                        "ZERO_LIM",
+                        branchLabel));
                 continue;
             }
             if (name != null && costNames.contains(name.trim())) {
-                skipped++;
+                skippedRows.add(new ImpIpgMonfParseRow(
+                        r + 1,
+                        cstCode,
+                        name,
+                        FemsqMoney.roundMln(limYear),
+                        copyNullable(quarters),
+                        copyNullable(months),
+                        true,
+                        "COST",
+                        branchLabel));
                 continue;
-            }
-            List<BigDecimal> quarters = new ArrayList<>(4);
-            List<BigDecimal> months = new ArrayList<>(12);
-            if (quarter) {
-                // Access: Q1,M1,M2,M3, Q2,M4… — 16 клеток от OffsetInt
-                for (int i = 0; i < 16; i++) {
-                    BigDecimal v = cellMoney(row.getCell(codeCol + firstSumOffsetFromCode + i));
-                    if (i % 4 == 0) {
-                        quarters.add(v);
-                    } else {
-                        months.add(v);
-                    }
-                }
-            } else {
-                for (int i = 0; i < 12; i++) {
-                    months.add(cellMoney(row.getCell(codeCol + firstSumOffsetFromCode + i)));
-                }
-            }
-            while (months.size() < 12) {
-                months.add(null);
-            }
-            while (quarter && quarters.size() < 4) {
-                quarters.add(null);
             }
             loaded.add(new ImpIpgMonfParseRow(
                     r + 1,
                     cstCode,
                     name,
                     FemsqMoney.roundMln(limYear),
-                    List.copyOf(quarters),
-                    List.copyOf(months),
+                    copyNullable(quarters),
+                    copyNullable(months),
                     false,
-                    null));
+                    null,
+                    branchLabel));
         }
         return new ParseOutcome(
                 sheet.getSheetName(),
                 codeCol + 1,
                 limCol + 1,
                 codeHits,
-                skipped,
-                List.copyOf(loaded));
+                skippedRows.size(),
+                List.copyOf(loaded),
+                List.copyOf(skippedRows));
+    }
+
+    /**
+     * Читает Q/M с строки (Access OffsetInt).
+     */
+    private void readSums(
+            Row row,
+            int codeCol,
+            int firstSumOffsetFromCode,
+            boolean quarter,
+            List<BigDecimal> quarters,
+            List<BigDecimal> months) {
+        if (quarter) {
+            // Access: Q1,M1,M2,M3, Q2,M4… — 16 клеток от OffsetInt
+            for (int i = 0; i < 16; i++) {
+                BigDecimal v = cellMoney(row.getCell(codeCol + firstSumOffsetFromCode + i));
+                if (i % 4 == 0) {
+                    quarters.add(v);
+                } else {
+                    months.add(v);
+                }
+            }
+        } else {
+            for (int i = 0; i < 12; i++) {
+                months.add(cellMoney(row.getCell(codeCol + firstSumOffsetFromCode + i)));
+            }
+        }
+        while (months.size() < 12) {
+            months.add(null);
+        }
+        while (quarter && quarters.size() < 4) {
+            quarters.add(null);
+        }
     }
 
     private Sheet selectSheet(Workbook workbook, String sheetHint) {
@@ -227,6 +262,14 @@ public class IpgMonfExcelParser {
     }
 
     /**
+     * Колонка «Филиал» (ProgPrep E); -1 если нет — E/G без меток.
+     */
+    private int findBranchColumn(Sheet sheet) {
+        int scanRows = Math.min(sheet.getLastRowNum(), 30);
+        return findHeaderContaining(sheet, scanRows, "Филиал", false);
+    }
+
+    /**
      * Ищет первую ячейку в первых {@code scanRows}, содержащую текст (или exact для whole).
      *
      * @return 0-based column или -1
@@ -271,6 +314,13 @@ public class IpgMonfExcelParser {
         return text.trim();
     }
 
+    /**
+     * Копия списка с nullable-элементами ({@link List#copyOf} их запрещает).
+     */
+    private static List<BigDecimal> copyNullable(List<BigDecimal> values) {
+        return Collections.unmodifiableList(new ArrayList<>(values));
+    }
+
     private BigDecimal cellMoney(Cell cell) {
         if (cell == null) {
             return null;
@@ -299,6 +349,9 @@ public class IpgMonfExcelParser {
 
     /**
      * Исход разбора одного листа.
+     *
+     * @param rows         корни стройки (не skipped) — контракт §6.5
+     * @param skippedRows  mask-hits с ZERO_LIM / COST — для ProgPrep A
      */
     public record ParseOutcome(
             String sheetName,
@@ -306,10 +359,25 @@ public class IpgMonfExcelParser {
             int limColumn1Based,
             int codeHits,
             int skippedCount,
-            List<ImpIpgMonfParseRow> rows) {
+            List<ImpIpgMonfParseRow> rows,
+            List<ImpIpgMonfParseRow> skippedRows) {
 
         public ParseOutcome {
             rows = rows == null ? List.of() : List.copyOf(rows);
+            skippedRows = skippedRows == null ? List.of() : List.copyOf(skippedRows);
+        }
+
+        /**
+         * Совместимость со старыми вызовами без skippedRows.
+         */
+        public ParseOutcome(
+                String sheetName,
+                int codeColumn1Based,
+                int limColumn1Based,
+                int codeHits,
+                int skippedCount,
+                List<ImpIpgMonfParseRow> rows) {
+            this(sheetName, codeColumn1Based, limColumn1Based, codeHits, skippedCount, rows, List.of());
         }
 
         public int loadedCount() {
@@ -318,6 +386,17 @@ public class IpgMonfExcelParser {
 
         public List<ImpIpgMonfParseRow> rowsView() {
             return Collections.unmodifiableList(rows);
+        }
+
+        /**
+         * Все mask-hits (корни + skipped), по порядку Excel.
+         */
+        public List<ImpIpgMonfParseRow> allMaskHits() {
+            List<ImpIpgMonfParseRow> all = new ArrayList<>(rows.size() + skippedRows.size());
+            all.addAll(rows);
+            all.addAll(skippedRows);
+            all.sort((a, b) -> Integer.compare(a.rowNo(), b.rowNo()));
+            return List.copyOf(all);
         }
     }
 }

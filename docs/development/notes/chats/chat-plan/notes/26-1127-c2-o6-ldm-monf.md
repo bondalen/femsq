@@ -1,7 +1,7 @@
 # C2 §6 — LdM / Monf: уточнение планов из Excel (G2)
 
 **Дата:** 2026-11-27 · **Задача:** 0081 · **План:** §6  
-**Статус:** 🔶 §6.1–6.6 ✅; compare → §6.7+  
+**Статус:** 🔶 §6.1–6.9.1 ✅ · **§6.9.2** ☐ UI-smoke A+B · next prep/browser / хвост §6.9 / §7  
 **Контракт O1 (имена):** [excel-load §1–2 / §6](./26-1124-c2-o1-excel-load-contract.md)  
 **Access map:** [template-study §Access LdM](./26-1127-c2-o2-utpl-template-study.md#access-ldm-какие-поля-excel-реально-читаются-2026-11-27)  
 **O2 UI (ручной):** [utpl-lmmn-42](./26-1127-c2-o2-utpl-lmmn-42.md)  
@@ -28,7 +28,7 @@
 | Write `ipgUtPlP` M/Q/Lim (212) | тот же + sync LmMn@212 через O2 util | **P+U** §6.6 |
 | C@195/172/187 из Excel | вне Access LdM | **X** — UI O2 / будущий парсер PART |
 | Филиал | не читается | **X** (013) |
-| `ipgLdM*_rslt*` / compare | отчёт G-ip / Sm vs Lim | **P** §6.7 |
+| `ipgLdM*_rslt*` / compare | отчёт G-ip / Sm vs Lim | ✅ §6.7 `compareImpIpgLoadMonf` |
 | `impNewSumCompare` (цепь) | отдельно | **A**/backlog |
 | VBA Filter / COM Excel | Apache POI + конфиг якорей | **U** |
 
@@ -46,8 +46,17 @@
 | 6.4 | GraphQL CRUD Monf + UI вкладка «Загрузка ут. планов» | ✅ smoke create/update/delete |
 | 6.5 | Parse skeleton (якоря/лист/quarter) → staging | ✅ 014 smoke |
 | 6.6 | Apply → UtPlP + LmMn@212 | ✅ 014 smoke 32/32 |
-| 6.7 | Sum compare / G-ip на загруженном наборе | ☐ ← next |
-| 6.8 | HTML-лог + polish UI | ☐ |
+| 6.6.1 | Схема блоков шаблона/агентов (граф stubs) | ✅ 2026-12-02 |
+| 6.6.2 | Алгоритм table→DB (design gate) | ✅ [table-to-db](./26-1202-c2-ldm-table-to-db.md) |
+| 6.6.3 | DDL staging импорта (DEV + MSSQL2012) | ✅ noM6 Sh=`525218363` Row=`637218762`; SQL `26-1202-imp-ipg-load-monf-staging/` |
+| 6.6.4 | ProgPrep A–F: persist + id | ✅ 014 monf=2: 301 rows, ROOT ipgPn 32/32, orphans 0 |
+| 6.6.5 | ProgPrep G: двоящуры (ADR 013) | ✅ E og + G merge; unit 3/3; short P→ogNmF = оператор |
+| 6.6.6 | ProgPrep H: FemsqMoney + AggAxis | ✅ ось T; unit 11+3; MVP без PART C |
+| 6.6.7 | Set-based MERGE UtPlP + LmMn@212 | ✅ selector + applyTotalMonths212; dual→max lim |
+| 6.6.8 | Smoke 014, затем 051 | ✅ 014:16/16 limMatch; 051 slice:7/7 |
+| 6.7 | Sum compare / G-ip | ✅ `compareImpIpgLoadMonf`; 014 T/Ex 16 G-ip 0 |
+| 6.8 | HTML-лог + polish UI | ✅ spans → iilmResults; UI ProgPrep/Compare + «Ход» |
+| 6.9 | PART C / F write / … | 🔶 **6.9.1** stCost — [note](./26-1202-c2-ldm-69-stcost-part.md) |
 
 ---
 
@@ -112,4 +121,26 @@ FEMSQ: тот же ключ + fallback **уникальный код на ИП**
 
 ## 6. Next
 
-**§6.7** — sum compare / G-ip на загруженном наборе (Sm vs Lim).
+**§6.6.3 ✅** — DDL `impIpgLoadMonfSh`/`Row` на noM6 + тонкий GraphQL CRUD. SQL: `docs/development/notes/sql/26-1202-imp-ipg-load-monf-staging/`.
+
+**§6.6.4 ✅** — ProgPrep A–F: `progPrepImpIpgLoadMonf` → persist mask-hits ∈ fSh + stamps B/C/D; F=orphans. Smoke 014: ROOT ipgPn **32/32**.
+
+**§6.6.5 ✅** — E: колонка «Филиал» → exact `ogNmF_allVariantsNoRepeat` (0/>1 → лог); G: `MonfDualBranchMerger` (max limYear, tie=excelRow). Краткие метки 051 (`Северо-Запад`) без правки Excel/ogNmF не резолвятся — зона оператора ([decomp §7](./26-1130-c2-ldm-decomp-graph.md#7-паспорт-стройка-по-схеме-по-филиалу-агента-)).
+
+**§6.6.6 ✅** — ProgPrep H: `AggAxis.reconcileYearMonthsMln` (Q δ→M12 / A→год / A-hard→blockHard) + `MonfStagingMoneyNormalizer` на write-кандидатах; Q пересчёт из месяцев; без PART C.
+
+**§6.6.7 ✅** — MERGE: `applyImpIpgLoadMonf` читает staging (после ProgPrep); `MonfStagingWriteSelector` (blockHard/merged skip; dual same `ipgPn` → max limYear); запись `applyTotalMonths212`. 014: 32 кандидата → 16 writers (АД/ИД dual).
+
+**§6.6.8 ✅** — Smoke:
+- **014** monf=2 / utPl=205: ProgPrep H fixed=8; MERGE dry 32→16; write **16/16** limMatch; LmMn@212=106. Fix: `List.of` NPE на null Q/M.
+- **051** monf=3 / utPl=206 (slice fSh 30–200 + 5780–5820 + 10100–10150): limColumn=`Лимит КВ` (не `по итогам` — ловит title); alias ogNmF `Северо-Запад`; ProgPrep 9 ROOT; MERGE **7/7** (dual 2384/2669 → max lim). G multi=0 в срезе (метки АД=ИД). Полный Свод без узких fSh — слишком тяжёл (12k hits).
+
+**§6.7 ✅** — `compareImpIpgLoadMonf`: Access Sm−UtPlLim + ось T (Σ LmMn@212≟UtPlLim) + G-ip (ΣM≟Sm, диагностика). Smoke 014: T/Ex **16/16**, G-ip **0/16** (частичный Excel vs годовой Sm — ожидаемо). 051 slice: T/Ex **7/7**, G-ip 5/7.
+
+**§6.8 ✅** — HTML-лог как у годовой ИП: `ImpIpgLoadLogContext` spans (scopes PROGPREP/MERGE/COMPARE + коды MONF_*) → накопительный `iilmResults`; dry-run MERGE не персистит. UI `load-utpl`: toolbar Разобрать→ProgPrep→Проверить/Применить→Сравнить; панель «Ход» full-height из `selected.logHtml`. Unit log context 5/5.
+
+**§6.9.1 ✅** — полная загрузка stCost + фильтр ALL/TRIPLET/CUSTOM: block bounds, binder, `applyMonthsAtStc`, compare PART/ось C. Smoke: 014 TRIPLET T/PART/C **16/48/16**; 051 slice T/PART **7/12** (C 3/6); ALL dryRun — 18 distinct PART stc. Note: [26-1202-c2-ldm-69-stcost-part](./26-1202-c2-ldm-69-stcost-part.md).
+
+**§6.9.2** ☐ — UI-smoke A (LdM) + B (грид «Планы») в Cursor browser: [26-1202-c2-ldm-692-ui-smoke-ab](./26-1202-c2-ldm-692-ui-smoke-ab.md).
+
+Далее: **§6.9.2** → хвост **§6.9** (facet F/W, …) / **§7** RA.

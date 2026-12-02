@@ -51,6 +51,14 @@ type Query {
   """Monf-строки одной сессии load."""
   impIpgLoadMonfsByLoad(loadKey: Int!): [ImpIpgLoadMonf!]!
   impIpgLoadMonf(id: Int!): ImpIpgLoadMonf
+  """§6.9.1.3: плоский список узлов stNet (type=2) для фильтра PART."""
+  monfLoadableStCosts(stNetKey: Int): [MonfLoadableStcNode!]!
+  """Диапазоны схем Monf (ags.impIpgLoadMonfSh). C2 §6.6.3."""
+  impIpgLoadMonfShs(monfKey: Int!): [ImpIpgLoadMonfSh!]!
+  impIpgLoadMonfSh(id: Int!): ImpIpgLoadMonfSh
+  """Строки staging Monf (ags.impIpgLoadMonfRow). monfKey или shKey."""
+  impIpgLoadMonfRows(monfKey: Int, shKey: Int): [ImpIpgLoadMonfRow!]!
+  impIpgLoadMonfRow(id: Int!): ImpIpgLoadMonfRow
   """Строки staging ags.impIpg; structureOnly=true — только ПТСФ (разделы)."""
   impIpgRows(loadKey: Int!, structureOnly: Boolean): [ImpIpgRow!]!
   impIpgRow(id: Int!): ImpIpgRow
@@ -123,8 +131,22 @@ type Mutation {
   deleteImpIpgLoadMonf(id: Int!): Boolean!
   """§6.5: parse skeleton Monf → staging в ответе + iilmResults (без apply)."""
   parseImpIpgLoadMonf(id: Int!, filePath: String): ImpIpgMonfParseResult!
-  """§6.6: parse+apply → UtPlP / LmMn@212. dryRun=true — только сверка матчей."""
+  """§6.6.7: MERGE staging (после ProgPrep G+H) → UtPlP / LmMn@212. dryRun — только отбор."""
   applyImpIpgLoadMonf(id: Int!, dryRun: Boolean): ImpIpgMonfApplyResult!
+  """§6.6.4–6.6.6: ProgPrep A–H — persist + stamps + двоящуры + ось T (без write UtPl)."""
+  progPrepImpIpgLoadMonf(id: Int!): ImpIpgMonfProgPrepResult!
+  """§6.7: Sum compare / G-ip — UtPlLim vs Σ LmMn vs Sm (диагностика, без silent fix)."""
+  compareImpIpgLoadMonf(id: Int!): ImpIpgMonfCompareResult!
+  """§6.9.1.4: сохранить профиль фильтра PART (ALL|TRIPLET|CUSTOM:…)."""
+  updateImpIpgLoadMonfStcFilter(id: Int!, stcFilter: String): ImpIpgLoadMonf!
+  """§6.6.3: CRUD staging Sh/Row (тонкий каркас до ProgPrep)."""
+  createImpIpgLoadMonfSh(input: CreateImpIpgLoadMonfShInput!): ImpIpgLoadMonfSh!
+  updateImpIpgLoadMonfSh(id: Int!, input: UpdateImpIpgLoadMonfShInput!): ImpIpgLoadMonfSh!
+  deleteImpIpgLoadMonfSh(id: Int!): Boolean!
+  createImpIpgLoadMonfRow(input: CreateImpIpgLoadMonfRowInput!): ImpIpgLoadMonfRow!
+  updateImpIpgLoadMonfRow(id: Int!, input: UpdateImpIpgLoadMonfRowInput!): ImpIpgLoadMonfRow!
+  deleteImpIpgLoadMonfRow(id: Int!): Boolean!
+  clearImpIpgLoadMonfRows(monfKey: Int!): Int!
   createImpIpgRow(input: CreateImpIpgRowInput!): ImpIpgRow!
   updateImpIpgRow(id: Int!, input: UpdateImpIpgRowInput!): ImpIpgRow!
   deleteImpIpgRow(id: Int!): Boolean!
@@ -509,6 +531,108 @@ type ImpIpgLoadMonf {
   """ISO local datetime."""
   created: String
   logHtml: String
+  """§6.9.1: профиль PART stCost — ALL | TRIPLET | CUSTOM:195,172,… (null=ALL)."""
+  stcFilter: String
+}
+
+"""Узел loadable stCost для фильтра Monf (§6.9.1.3)."""
+type MonfLoadableStcNode {
+  stcKey: Int!
+  parentKey: Int
+  name: String
+  level: Int
+  """Входит в пресет тройки 195/172/187."""
+  triplet: Boolean!
+}
+
+"""Диапазон схемы под Monf (ags.impIpgLoadMonfSh). C2 §6.6.3."""
+type ImpIpgLoadMonfSh {
+  id: Int!
+  monfKey: Int!
+  schemeKey: Int!
+  num: Int!
+  startRow: Int!
+  endRow: Int!
+  note: String
+  created: String
+}
+
+input CreateImpIpgLoadMonfShInput {
+  monfKey: Int!
+  schemeKey: Int!
+  """Порядок окна; default 1."""
+  num: Int
+  startRow: Int!
+  endRow: Int!
+  note: String
+}
+
+input UpdateImpIpgLoadMonfShInput {
+  schemeKey: Int!
+  num: Int
+  startRow: Int!
+  endRow: Int!
+  note: String
+}
+
+"""Строка staging Monf (ags.impIpgLoadMonfRow). C2 §6.6.3."""
+type ImpIpgLoadMonfRow {
+  id: Int!
+  monfKey: Int!
+  shKey: Int!
+  excelRow: Int!
+  code: String
+  name: String
+  limYear: Float
+  """Q1..Q4."""
+  quarters: [Float]
+  """M01..M12."""
+  months: [Float]
+  cstAgPn: Int
+  stcKey: Int
+  ipgPn: Int
+  ogKey: Int
+  """ROOT | COST | OTHER | SKIP."""
+  role: String
+  mergedInto: Int
+  blockHard: Boolean!
+  blockStart: Int
+  blockEnd: Int
+  note: String
+  created: String
+}
+
+input CreateImpIpgLoadMonfRowInput {
+  monfKey: Int!
+  shKey: Int!
+  excelRow: Int!
+  code: String
+  name: String
+  limYear: Float
+  quarters: [Float]
+  months: [Float]
+  role: String
+  note: String
+}
+
+input UpdateImpIpgLoadMonfRowInput {
+  shKey: Int
+  excelRow: Int
+  code: String
+  name: String
+  limYear: Float
+  quarters: [Float]
+  months: [Float]
+  cstAgPn: Int
+  stcKey: Int
+  ipgPn: Int
+  ogKey: Int
+  role: String
+  mergedInto: Int
+  blockHard: Boolean
+  blockStart: Int
+  blockEnd: Int
+  note: String
 }
 
 input CreateImpIpgLoadMonfInput {
@@ -565,17 +689,90 @@ type ImpIpgMonfParseRow {
   skipReason: String
 }
 
-"""Итог apply Monf → UtPlP / LmMn@212 (C2 §6.6)."""
+"""Итог MERGE Monf staging → UtPlP / LmMn@212 (C2 §6.6.7)."""
 type ImpIpgMonfApplyResult {
   monfKey: Int!
   utPlKey: Int!
   ipgKey: Int!
   dryRun: Boolean!
+  """Кандидаты ROOT+ipgPn до dedupe dual/block."""
   parsedCount: Int!
   appliedCount: Int!
+  """Строки с mergedInto (G), не пишутся."""
   unmatchedCount: Int!
+  """dualSkip + blockHard."""
   ambiguousCount: Int!
   errorCount: Int!
+  problems: [String!]!
+  logHtml: String
+}
+
+"""Строка §6.7 compare (Access Sm−UtPl + ось T + G-ip)."""
+type ImpIpgMonfCompareRow {
+  code: String!
+  ipgpKey: Int!
+  excelLim: Float
+  utPlLim: Float
+  sumLm212: Float
+  smTtl: Float
+  """Sm − UtPlLim (Access ipgLdM_rslt.diff)."""
+  diffSm: Float
+  axisTOk: Boolean!
+  excelOk: Boolean!
+  gipOk: Boolean!
+}
+
+"""Итог §6.7 / §6.9.1.8 Sum compare / G-ip / PART / ось C."""
+type ImpIpgMonfCompareResult {
+  monfKey: Int!
+  utPlKey: Int!
+  ipgKey: Int!
+  rowCount: Int!
+  """Σ LmMn@212 ≈ UtPlLim."""
+  axisTOkCount: Int!
+  """staging lim ≈ UtPlLim."""
+  excelOkCount: Int!
+  """Σ LmMn ≈ Sm (диагностика; частичный Excel часто 0)."""
+  gipOkCount: Int!
+  """PART writers (после фильтра)."""
+  partCount: Int!
+  """excel lim ≈ Σ LmMn@stc."""
+  partOkCount: Int!
+  """212 ≟ 195+172+187 (не BLOCK) где есть части."""
+  axisCOkCount: Int!
+  """Сколько UtPlP имели ненулевые 195/172/187."""
+  axisCChecked: Int!
+  rows: [ImpIpgMonfCompareRow!]!
+  logHtml: String
+}
+
+"""Итог ProgPrep A–H (C2 §6.6.4–6.6.6): persist + stamps + двоящуры + ось T."""
+type ImpIpgMonfProgPrepResult {
+  monfKey: Int!
+  ipgKey: Int!
+  shCount: Int!
+  persistedCount: Int!
+  rootCount: Int!
+  costCount: Int!
+  skipCount: Int!
+  stcStamped: Int!
+  cstStamped: Int!
+  ipgStamped: Int!
+  """E: однозначный ogKey из колонки Филиал."""
+  ogStamped: Int!
+  """E: метка без 1:1 в ogNmF (0 или >1)."""
+  ogUnresolved: Int!
+  """G: число групп multi-филиал."""
+  gGroupCount: Int!
+  """G: число строк, слитых в носитель."""
+  gMergedCount: Int!
+  """H: кандидаты write (ROOT+ipgPn)."""
+  hProcessed: Int!
+  """H: Q/A autofix оси T."""
+  hFixed: Int!
+  """H: A-hard → blockHard."""
+  hBlocked: Int!
+  orphanCount: Int!
   problems: [String!]!
   logHtml: String
 }

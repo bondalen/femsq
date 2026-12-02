@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
+// AggYearMonthsResult in same package
 
 class AggAxisTest {
 
@@ -79,6 +80,49 @@ class AggAxisTest {
     void roundMln_fromDoubleNoise() {
         BigDecimal raw = BigDecimal.valueOf(1.234567891234);
         assertEquals(bd("1.23456789"), FemsqMoney.roundMln(raw));
+    }
+
+    @Test
+    void yearMonths_quantumFix_toM12() {
+        BigDecimal[] months = months(bd("1"), bd("1"), bd("1"), bd("1"), bd("1"), bd("1"),
+                bd("1"), bd("1"), bd("1"), bd("1"), bd("1"), bd("1"));
+        // ΣM=12, year = 12 + 1e-8
+        AggYearMonthsResult r = AggAxis.reconcileYearMonthsMln(bd("12.00000001"), months);
+        assertEquals(AggAxisKind.QUANTUM_FIX, r.kind());
+        assertEquals(bd("12.00000001"), r.limYear());
+        assertEquals(bd("1.00000001"), r.months()[11]);
+        assertTrue(r.writable());
+    }
+
+    @Test
+    void yearMonths_authorFix_setsYearFromSum() {
+        BigDecimal[] months = months(bd("2"), null, null, null, null, null,
+                null, null, null, null, null, null);
+        AggYearMonthsResult r = AggAxis.reconcileYearMonthsMln(bd("2.00010000"), months);
+        assertEquals(AggAxisKind.AUTHOR_FIX, r.kind());
+        assertEquals(bd("2.00000000"), r.limYear());
+    }
+
+    @Test
+    void yearMonths_block_whenDeltaHuge() {
+        BigDecimal[] months = months(bd("1"), null, null, null, null, null,
+                null, null, null, null, null, null);
+        AggYearMonthsResult r = AggAxis.reconcileYearMonthsMln(bd("100"), months);
+        assertEquals(AggAxisKind.BLOCK, r.kind());
+        assertFalse(r.writable());
+    }
+
+    @Test
+    void yearMonths_struct_yearWithoutMonths() {
+        AggYearMonthsResult r = AggAxis.reconcileYearMonthsMln(bd("10"), new BigDecimal[12]);
+        assertEquals(AggAxisKind.STRUCT, r.kind());
+        assertTrue(r.writable());
+    }
+
+    private static BigDecimal[] months(BigDecimal... values) {
+        BigDecimal[] m = new BigDecimal[12];
+        System.arraycopy(values, 0, m, 0, values.length);
+        return m;
     }
 
     private static BigDecimal bd(String s) {

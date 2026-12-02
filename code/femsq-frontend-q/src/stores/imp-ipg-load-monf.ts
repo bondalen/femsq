@@ -1,5 +1,5 @@
 /**
- * Стор LdM / Monf (C2 §6.4): список строк помесячных Excel.
+ * Стор LdM / Monf (C2 §6.4 · §6.8 HTML-лог / polish UI).
  */
 
 import { defineStore } from 'pinia';
@@ -7,15 +7,20 @@ import { computed, ref } from 'vue';
 
 import {
   applyImpIpgLoadMonf,
+  compareImpIpgLoadMonf,
   createImpIpgLoadMonf,
   deleteImpIpgLoadMonf,
   fetchImpIpgLoadMonfs,
   parseImpIpgLoadMonf,
+  progPrepImpIpgLoadMonf,
   updateImpIpgLoadMonf,
+  updateImpIpgLoadMonfStcFilter,
   type CreateImpIpgLoadMonfInput,
-  type ImpIpgLoadMonfDto,
+  type ImpIpgLoadMonfDto, // used by setStcFilter
   type ImpIpgMonfApplyResultDto,
+  type ImpIpgMonfCompareResultDto,
   type ImpIpgMonfParseResultDto,
+  type ImpIpgMonfProgPrepResultDto,
   type UpdateImpIpgLoadMonfInput
 } from '@/api/imp-ipg-load-monf-api';
 
@@ -27,13 +32,22 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
   const mutating = ref(false);
   const parsing = ref(false);
   const applying = ref(false);
+  const progPrepping = ref(false);
+  const comparing = ref(false);
   const parseResult = ref<ImpIpgMonfParseResultDto | null>(null);
   const applyResult = ref<ImpIpgMonfApplyResultDto | null>(null);
+  const progPrepResult = ref<ImpIpgMonfProgPrepResultDto | null>(null);
+  const compareResult = ref<ImpIpgMonfCompareResultDto | null>(null);
   const error = ref<string | null>(null);
 
   const selected = computed(
     () => rows.value.find((r) => r.id === selectedId.value) ?? null
   );
+
+  /**
+   * Накопительный HTML «Ход» выбранной строки Monf ({@code iilmResults}).
+   */
+  const logHtml = computed(() => selected.value?.logHtml ?? null);
 
   const filteredRows = computed(() => {
     if (filterLoadKey.value == null) {
@@ -41,6 +55,27 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     }
     return rows.value.filter((r) => r.loadKey === filterLoadKey.value);
   });
+
+  const busy = computed(
+    () =>
+      parsing.value ||
+      applying.value ||
+      progPrepping.value ||
+      comparing.value ||
+      mutating.value
+  );
+
+  /**
+   * Обновить logHtml выбранной строки после операции.
+   */
+  function patchSelectedLog(nextLog: string | null | undefined): void {
+    if (selectedId.value == null || nextLog == null) {
+      return;
+    }
+    rows.value = rows.value.map((r) =>
+      r.id === selectedId.value ? { ...r, logHtml: nextLog } : r
+    );
+  }
 
   /**
    * Загрузить Monf текущей ИП.
@@ -154,15 +189,36 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     try {
       const result = await parseImpIpgLoadMonf(selectedId.value, filePath);
       parseResult.value = result;
-      rows.value = rows.value.map((r) =>
-        r.id === selectedId.value ? { ...r, logHtml: result.logHtml ?? r.logHtml } : r
-      );
+      patchSelectedLog(result.logHtml);
       return result;
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err);
       throw err;
     } finally {
       parsing.value = false;
+    }
+  }
+
+  /**
+   * ProgPrep A–H: staging + stamps + G + H.
+   */
+  async function progPrep(): Promise<ImpIpgMonfProgPrepResultDto | null> {
+    if (selectedId.value == null) {
+      error.value = 'Выберите строку Monf';
+      return null;
+    }
+    progPrepping.value = true;
+    error.value = null;
+    try {
+      const result = await progPrepImpIpgLoadMonf(selectedId.value);
+      progPrepResult.value = result;
+      patchSelectedLog(result.logHtml);
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      progPrepping.value = false;
     }
   }
 
@@ -179,15 +235,59 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     try {
       const result = await applyImpIpgLoadMonf(selectedId.value, dryRun);
       applyResult.value = result;
-      rows.value = rows.value.map((r) =>
-        r.id === selectedId.value ? { ...r, logHtml: result.logHtml ?? r.logHtml } : r
-      );
+      // dryRun: лог только в ответе — показываем в selected без записи в БД
+      patchSelectedLog(result.logHtml);
       return result;
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err);
       throw err;
     } finally {
       applying.value = false;
+    }
+  }
+
+  /**
+   * §6.9.1.4: сохранить профиль PART (ALL|TRIPLET|CUSTOM:…).
+   */
+  async function setStcFilter(stcFilter: string | null): Promise<ImpIpgLoadMonfDto | null> {
+    if (selectedId.value == null) {
+      error.value = 'Выберите строку Monf';
+      return null;
+    }
+    mutating.value = true;
+    error.value = null;
+    try {
+      const updated = await updateImpIpgLoadMonfStcFilter(selectedId.value, stcFilter);
+      rows.value = rows.value.map((r) => (r.id === updated.id ? updated : r));
+      return updated;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      mutating.value = false;
+    }
+  }
+
+  /**
+   * Sum compare / G-ip после MERGE.
+   */
+  async function compare(): Promise<ImpIpgMonfCompareResultDto | null> {
+    if (selectedId.value == null) {
+      error.value = 'Выберите строку Monf';
+      return null;
+    }
+    comparing.value = true;
+    error.value = null;
+    try {
+      const result = await compareImpIpgLoadMonf(selectedId.value);
+      compareResult.value = result;
+      patchSelectedLog(result.logHtml);
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      comparing.value = false;
     }
   }
 
@@ -200,6 +300,8 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     filterLoadKey.value = null;
     parseResult.value = null;
     applyResult.value = null;
+    progPrepResult.value = null;
+    compareResult.value = null;
     error.value = null;
   }
 
@@ -213,8 +315,14 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     mutating,
     parsing,
     applying,
+    progPrepping,
+    comparing,
+    busy,
     parseResult,
     applyResult,
+    progPrepResult,
+    compareResult,
+    logHtml,
     error,
     loadForIpg,
     setLoadFilter,
@@ -223,7 +331,10 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     update,
     remove,
     parse,
+    progPrep,
     apply,
+    compare,
+    setStcFilter,
     reset
   };
 });

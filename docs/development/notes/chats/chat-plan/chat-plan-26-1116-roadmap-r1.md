@@ -1,10 +1,10 @@
 # Дорожная карта R1: освоение лимитов на `_2606` в FEMSQ
 
 **Дата создания:** 2026-11-16  
-**Последнее обновление:** 2026-12-01  
+**Последнее обновление:** 2026-12-02  
 **Проект:** FEMSQ  
-**Версия:** 0.2.25
-**Статус:** целевое состояние зафиксировано; трек A ✅; трек R: DEV-гейт R1.0 ✅, выкладка на прод ⏸ до переключения R1; активный — **C2** (§6.7 compare Monf; §6.1–6.6 ✅); **0094**/**0095**/**0096**/**0097** ✅
+**Версия:** 0.2.40
+**Статус:** целевое состояние зафиксировано; трек A ✅; трек R: DEV-гейт R1.0 ✅, выкладка на прод ⏸ до переключения R1; активный — **C2** (§6.9.2 UI-smoke A+B ☐); **0094**/**0095**/**0096**/**0097** ✅
 **Предшественник:** [chat-plan-26-1113-deploy-tracks-overview.md](./chat-plan-26-1113-deploy-tracks-overview.md) — решения R1–R6 от 2026-11-13 пересмотрены здесь  
 **Автор:** Александр  
 
@@ -136,7 +136,7 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 | [1113 обзор треков](./chat-plan-26-1113-deploy-tracks-overview.md) | — | Предшественник этой карты |
 | 0112, 0119, 0310 и другие планы до 2026-04, [0604 v1](./chat-plan-26-0604-spMstrg-2606.md) | — | Архив |
 | [C1 Инвентаризация Access](./chat-plan-26-1117-c1-access-inventory.md) | Трек C1 | ✅ completed (2026-11-17): каталог+карта; R1.1=C2, R1.2=C3 |
-| [C2 / D1.1 ввод ИП и планов](./chat-plan-26-1120-c2-d11-ipg-plans.md) | Трек C2 · веха D1.1 | 🔶 in-progress; §6.1–6.6 ✅; next §6.7 compare |
+| [C2 / D1.1 ввод ИП и планов](./chat-plan-26-1120-c2-d11-ipg-plans.md) | Трек C2 · веха D1.1 | 🔶 in-progress; §6.9.1 ✅; next **§6.9.2** UI A+B |
 | [fn2 / RS факт × stCost](./chat-plan-26-1126-fn2-stcost-fact-rs.md) | Трек C4 · early gate (0094) | ✅ completed: agency-факт RS аддитивен; хвост денег → 0095 |
 | [R-MONEY-AGG квант и оси](./chat-plan-26-1126-money-agg-axes.md) | C2 данные · 0095 · [ADR 012](../../../../project/decisions/012-money-agg-axes.md) | ✅ completed: ImpIpg/leaves/RA; UtPl Round(8)+AggAxis → O2 |
 | [_2606 cost-net correctness](./chat-plan-26-1127-c4-2606-costnet-correctness.md) | Трек C4 · early gate (**0096**) | ✅ completed 2026-11-27; P-002 resolved |
@@ -157,6 +157,7 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 - **Хвосты трека R (2026-11-20):** план «Переключение R1» (окно, порядок DDL, прекращение записи Access, откат, критерий вывода 156 из §2.4 «Выкладка R1.x») — создать перед D1.3; DEV `FishEye` — только СУДЗ (проверенное состояние, без DDL R1; `ra_change_au` откачена 2026-11-20); стенд R1 — `FishEye_prod_noM6` (JAR 380 / C2–C5).
 - **0095 хвост:** HARD13 @ipg21 (A-hard Excel); UtPl O2 — DoD A/B/G-agg (§4.2) + G-ip (§4.3/LdM); ось T: Q δ→M12 ([контракт](./notes/26-1127-c2-o2-utpl-lim-contract.md), 2026-11-27).
 - **Филиал multi (UtPl lim):** параллельный сплит лимита пункта на >1 филиал — **не** в R1/O2 ([Решение 013](../../../../project/decisions/013-utpl-branch-multi-defer.md), `P-2026-11-27-001`); обход — сумма к большему филиалу. Отдельная будущая задача: загрузка + `_2606`/`_2***`.
+- **Боковик UtPl мульти-DAG / stubEl:** идеал = каталоги осей + суперкласс экземпляра боковика (влияние на `_2606` поэтапно) — **не** в R1/D1.1 ([Решение 014](../../../../project/decisions/014-stub-multidag-defer.md), `P-2026-12-02-001`, [ideal-note](./notes/26-1202-c2-stub-multidag-ideal.md)); сейчас матрица осей (decomp-graph).
 
 ---
 
@@ -164,6 +165,21 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-02 | 0.2.40 | C2: **6.9.2** UI-smoke A+B (LdM + грид Планы) оформлен; next prep/browser |
+| 2026-12-02 | 0.2.39 | C2: **6.9.1 ✅** compare PART/C + smoke 014/051/ALL; next §6.9/§7 |
+| 2026-12-02 | 0.2.38 | C2: **6.9.1** stCost PART+фильтр (ядро+UI); next smoke/compare |
+| 2026-12-02 | 0.2.37 | C2: **6.8 ✅** HTML-лог + polish UI Monf; next **6.9**/§7 |
+| 2026-12-02 | 0.2.36 | C2: **6.7 ✅** compare/G-ip Monf; next **6.8** |
+| 2026-12-02 | 0.2.35 | C2: **6.6.8 ✅** smoke 014+051 slice; next **6.7** |
+| 2026-12-02 | 0.2.34 | C2: **6.6.7 ✅** MERGE staging→UtPlP; next **6.6.8** smoke |
+| 2026-12-02 | 0.2.33 | C2: **6.6.6 ✅** ProgPrep H ось T; next **6.6.7** MERGE |
+| 2026-12-02 | 0.2.32 | C2: **6.6.5 ✅** E+G двоящуры; next **6.6.6** H |
+| 2026-12-02 | 0.2.31 | C2: **6.6.4 ✅** ProgPrep A–F smoke 014; next **6.6.5** |
+| 2026-12-02 | 0.2.30 | C2: **6.6.3 ✅** DDL Sh/Row noM6 + GraphQL; next **6.6.4** |
+| 2026-12-02 | 0.2.29 | C2: **6.6.2 ✅**; WBS **6.6.3–6.6.8** (DDL→G→H→MERGE→smoke); next **6.6.3** |
+| 2026-12-02 | 0.2.28 | C2: **6.6.1**/ **6.6.2** ([table-to-db](./notes/26-1202-c2-ldm-table-to-db.md)) |
+| 2026-12-02 | 0.2.27 | C2: схема блоков LdM ✅ ([decomp-graph](./notes/26-1130-c2-ldm-decomp-graph.md)); next был §6.7 |
+| 2026-12-02 | 0.2.26 | §6: хвост **stubEl / мульти-DAG боковика** → ADR 014 + [ideal-note](./notes/26-1202-c2-stub-multidag-ideal.md); as-is в D1.1 |
 | 2026-12-01 | 0.2.25 | §5: **0097** ✅ закрыт (QIII cmm/D644 DEV); реестр 1201 completed |
 | 2026-12-01 | 0.2.24 | §6: хвост **1201 import N+1** → [import-perf](./notes/26-1201-qiii-import-perf.md); 0097 без perf-фикса |
 | 2026-12-01 | 0.2.23 | §5: план [1201 QIII cmm/D644](./chat-plan-26-1201-qiii-cmm-d644.md) (**0097**); DEV-раунд, прод вне scope |
