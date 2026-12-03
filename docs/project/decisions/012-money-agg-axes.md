@@ -58,6 +58,17 @@ Excel/UI → round(квант) → AggCheck → Q/A fix или BLOCK/STRUCT → 
 
 Единый util (например `FemsqMoney` / `AggAxis`): ImpIpg, GraphQL leaves, RA reconcile, будущий UtPl O2. Обход util запрещён.
 
+### Отображение в UI (2026-12-03)
+
+Канон **только** через feQuLib (`formatMoney` / `formatMln` / `moneyColumn` / `mlnColumn` / `FemsqMoneyInput` в FEMSQ):
+
+| Контур | Маска (ru) | Знаков | Выравнивание |
+|--------|------------|--------|--------------|
+| млн ₽ (Sm, lim, UtPl, ipgPnLim) | `* *** **0,000 000 00` | **8**; дробная часть группами `000 000 00` | **вправо** |
+| ₽ (RA, СУДЗ, factDoc…) | `* *** *** *** **0,00` | **2** | **вправо** |
+
+Разделитель тысяч — неразрывный пробел; десятичный — запятая. Локальные `Intl`/`toFixed`/`toLocaleString` для денег **запрещены**. Хранение (scale 8 / money) не меняется — это только display.
+
 ### Лог ImpIpg
 
 Коды: `AGG_OK` · `AGG_QUANTUM_FIX` · `AGG_AUTHOR_FIX` · `AGG_STRUCT` · `AGG_BLOCK` (scopes GATE/APPLY).

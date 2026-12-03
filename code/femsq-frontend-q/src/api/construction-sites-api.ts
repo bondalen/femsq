@@ -603,6 +603,12 @@ const GET_RA_PERIOD_LOOKUPS = gql`
     raPeriodLookups {
       key
       p
+      y
+      m
+      rapDatePeriod
+      label
+      yyyy
+      mCs
     }
   }
 `;

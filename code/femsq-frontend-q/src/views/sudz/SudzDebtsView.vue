@@ -128,8 +128,10 @@
                 </div>
                 <div class="text-caption">
                   СФ {{ period.invNumEnum ?? '—' }} · договор {{ period.cnNumEnum ?? '—' }} · Overd
-                  {{ formatMoney(period.overd) }}
-                  <span v-if="period.pogasheno != null"> · погашено {{ formatMoney(period.pogasheno) }}</span>
+                  {{ formatMoneyOrDash(period.overd) }}
+                  <span v-if="period.pogasheno != null">
+                    · погашено {{ formatMoneyOrDash(period.pogasheno) }}
+                  </span>
                 </div>
               </div>
             </div>
@@ -284,7 +286,7 @@ import {
   QSpace,
   useQuasar
 } from 'quasar';
-import { FemsqTable, type FemsqTableColumn } from 'fequlib';
+import { FemsqTable, formatMoneyOrDash, type FemsqTableColumn } from 'fequlib';
 
 import { useSudzDebtsStore } from '@/stores/sudz-debts';
 import type { SudzPortfolioRow } from '@/types/sudz';
@@ -336,7 +338,7 @@ const columns: FemsqTableColumn<SudzPortfolioRow>[] = [
     field: 'baseOverd',
     align: 'right',
     sortable: true,
-    format: (val: unknown) => formatMoney(typeof val === 'number' ? val : null)
+    format: (val: unknown) => formatMoneyOrDash(typeof val === 'number' ? val : null)
   },
   {
     name: 'invoice',
@@ -432,15 +434,6 @@ async function onSave(writeToNew: boolean): Promise<void> {
   }
 }
 
-/**
- * Форматирует денежную сумму.
- */
-function formatMoney(value: number | null | undefined): string {
-  if (value == null || Number.isNaN(value)) {
-    return '—';
-  }
-  return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value);
-}
 </script>
 
 <style scoped>

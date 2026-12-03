@@ -56,7 +56,9 @@
 | 6.6.8 | Smoke 014, затем 051 | ✅ 014:16/16 limMatch; 051 slice:7/7 |
 | 6.7 | Sum compare / G-ip | ✅ `compareImpIpgLoadMonf`; 014 T/Ex 16 G-ip 0 |
 | 6.8 | HTML-лог + polish UI | ✅ spans → iilmResults; UI ProgPrep/Compare + «Ход» |
-| 6.9 | PART C / F write / … | 🔶 **6.9.1** stCost — [note](./26-1202-c2-ldm-69-stcost-part.md) |
+| 6.9 | PART C / F write / … | ✅ **6.9.1–6.9.3** (stCost / UI-smoke / филиалы) |
+| 6.10 | Операторский accept UI | 🔶 [610](./26-1203-c2-ldm-610-operator-ui-accept.md) · next 6.10.2 |
+| 6.11 | Покрытие Rslt (A/lazy) | 🔶 контракт ✅ [611](./26-1203-c2-ldm-611-coverage-rslt.md) · не блокер 6.10 |
 
 ---
 

@@ -92,6 +92,11 @@
             data-test="investment-programs-tab-load-points"
           />
           <QTab
+            name="load-sessions"
+            label="Сессии загрузки"
+            data-test="investment-programs-tab-load-sessions"
+          />
+          <QTab
             name="plan-groups"
             label="Группы планов"
             data-test="investment-programs-tab-plan-groups"
@@ -99,7 +104,7 @@
           <QTab name="plans" label="Планы" data-test="investment-programs-tab-plans" />
           <QTab
             name="load-utpl"
-            label="Загрузка ут. планов"
+            label="Загрузка помесячных планов"
             data-test="investment-programs-tab-load-utpl"
           />
         </QTabs>
@@ -342,71 +347,57 @@
                   />
                 </div>
                 <div class="col-4 col-sm-2">
-                  <QInput
-                    v-model.number="pointForm.ipgpSmTtl"
-                    dense
-                    outlined
-                    type="number"
+                  <FemsqMoneyInput
+                    v-model="pointForm.ipgpSmTtl"
+                    unit="mln"
                     label="Итого"
                     :disable="store.mutating"
                   />
                 </div>
                 <div class="col-4 col-sm-2">
-                  <QInput
-                    v-model.number="pointForm.ipgpSmWrk"
-                    dense
-                    outlined
-                    type="number"
+                  <FemsqMoneyInput
+                    v-model="pointForm.ipgpSmWrk"
+                    unit="mln"
                     label="СМР"
                     :disable="store.mutating"
                   />
                 </div>
                 <div class="col-4 col-sm-2">
-                  <QInput
-                    v-model.number="pointForm.ipgpSmEqu"
-                    dense
-                    outlined
-                    type="number"
+                  <FemsqMoneyInput
+                    v-model="pointForm.ipgpSmEqu"
+                    unit="mln"
                     label="Оборуд."
                     :disable="store.mutating"
                   />
                 </div>
                 <div class="col-4 col-sm-2">
-                  <QInput
-                    v-model.number="pointForm.ipgpSmOth"
-                    dense
-                    outlined
-                    type="number"
+                  <FemsqMoneyInput
+                    v-model="pointForm.ipgpSmOth"
+                    unit="mln"
                     label="Прочее"
                     :disable="store.mutating"
                   />
                 </div>
                 <div class="col-4 col-sm-2">
-                  <QInput
-                    v-model.number="pointForm.ipgpSmAgFee"
-                    dense
-                    outlined
-                    type="number"
+                  <FemsqMoneyInput
+                    v-model="pointForm.ipgpSmAgFee"
+                    unit="mln"
                     label="Аг.вознагр."
                     :disable="store.mutating"
                   />
                 </div>
                 <div class="col-4 col-sm-2">
-                  <QInput
-                    v-model.number="pointForm.ipgpCostAdjust"
-                    dense
-                    outlined
-                    type="number"
+                  <FemsqMoneyInput
+                    v-model="pointForm.ipgpCostAdjust"
+                    unit="mln"
                     label="Корр.стоим."
                     :disable="store.mutating"
                   />
                 </div>
                 <div class="col-4 col-sm-2">
-                  <QInput
-                    v-model.number="pointForm.ipgpSmReserv"
-                    dense
-                    outlined
-                    type="number"
+                  <FemsqMoneyInput
+                    v-model="pointForm.ipgpSmReserv"
+                    unit="mln"
                     label="Резерв"
                     :disable="store.mutating"
                   />
@@ -612,6 +603,14 @@
             </div>
           </QTabPanel>
 
+          <QTabPanel
+            name="load-sessions"
+            class="q-pa-none column fill-pane no-wrap"
+            data-test="investment-programs-load-sessions-host"
+          >
+            <IpgLoadSessionsPanel />
+          </QTabPanel>
+
           <QTabPanel name="plan-groups" class="q-pa-md">
             <div class="text-subtitle2 q-mb-sm">Группы планов</div>
             <div class="investment-programs-muted">{{ STUB_O2 }}</div>
@@ -681,7 +680,9 @@
               v-if="utPlStore.grid"
               class="text-caption text-grey-7"
             >
-              UtPlP={{ utPlStore.grid.plPnKey }} · limYear(212)={{ utPlStore.grid.limYear ?? '—' }}
+              UtPlP={{ utPlStore.grid.plPnKey }} · limYear(212)={{
+                formatMlnOrDash(utPlStore.grid.limYear)
+              }}
             </div>
             <div v-if="utPlStore.grid" class="col scroll">
               <table class="utpl-lmmn-table" data-test="investment-programs-plans-grid">
@@ -700,44 +701,16 @@
                   <tr v-for="row in utPlEditRows" :key="row.month">
                     <td>{{ row.month }}</td>
                     <td>
-                      <QInput
-                        v-model.number="row.lim212"
-                        dense
-                        outlined
-                        type="number"
-                        step="any"
-                        input-class="text-right"
-                      />
+                      <FemsqMoneyInput v-model="row.lim212" unit="mln" />
                     </td>
                     <td>
-                      <QInput
-                        v-model.number="row.lim195"
-                        dense
-                        outlined
-                        type="number"
-                        step="any"
-                        input-class="text-right"
-                      />
+                      <FemsqMoneyInput v-model="row.lim195" unit="mln" />
                     </td>
                     <td>
-                      <QInput
-                        v-model.number="row.lim172"
-                        dense
-                        outlined
-                        type="number"
-                        step="any"
-                        input-class="text-right"
-                      />
+                      <FemsqMoneyInput v-model="row.lim172" unit="mln" />
                     </td>
                     <td>
-                      <QInput
-                        v-model.number="row.lim187"
-                        dense
-                        outlined
-                        type="number"
-                        step="any"
-                        input-class="text-right"
-                      />
+                      <FemsqMoneyInput v-model="row.lim187" unit="mln" />
                     </td>
                     <td class="text-caption">{{ row.aggCode }}</td>
                     <td>
@@ -763,313 +736,10 @@
 
           <QTabPanel
             name="load-utpl"
-            class="q-pa-md column fill-pane no-wrap"
-            data-test="investment-programs-load-utpl-panel"
+            class="q-pa-none column fill-pane no-wrap"
+            data-test="investment-programs-load-utpl-host"
           >
-            <div class="row items-center q-gutter-sm shrink-0">
-              <div class="text-subtitle2">Загрузка уточнённых планов (LdM / Monf)</div>
-              <QSpace />
-              <QBtn
-                dense
-                flat
-                no-caps
-                icon="refresh"
-                label="Обновить"
-                :loading="monfStore.loading"
-                data-test="investment-programs-monf-refresh"
-                @click="onRefreshMonf"
-              />
-              <QBtn
-                dense
-                unelevated
-                color="primary"
-                no-caps
-                label="Новая строка"
-                :disable="store.selectedLoadKey == null"
-                data-test="investment-programs-monf-create"
-                @click="openCreateMonf"
-              />
-            </div>
-            <div class="investment-programs-muted text-caption shrink-0 q-mb-xs">
-              Пайплайн: Разобрать → ProgPrep → Проверить/Применить → Сравнить. Нужны сессия load и план
-              UtPl. Детали — только в «Ход».
-            </div>
-            <div class="row q-col-gutter-sm shrink-0">
-              <div class="col-5">
-                <QSelect
-                  v-model="monfLoadFilterModel"
-                  dense
-                  outlined
-                  emit-value
-                  map-options
-                  clearable
-                  label="Сессия load"
-                  :options="loadSelectOptions"
-                  :loading="store.loadingLoads"
-                  data-test="investment-programs-monf-load"
-                />
-              </div>
-              <div class="col-7">
-                <QSelect
-                  :model-value="monfStore.selectedId"
-                  dense
-                  outlined
-                  emit-value
-                  map-options
-                  clearable
-                  label="Строка Monf"
-                  :options="monfRowOptions"
-                  :loading="monfStore.loading"
-                  data-test="investment-programs-monf-select"
-                  @update:model-value="onSelectMonf"
-                />
-              </div>
-            </div>
-            <div
-              v-if="monfStore.error"
-              class="text-negative text-body2 shrink-0"
-            >
-              {{ monfStore.error }}
-            </div>
-            <template v-if="monfStore.selected">
-              <div class="row q-col-gutter-sm shrink-0 q-mt-xs investment-programs-monf-form">
-                <div class="col-6">
-                  <QInput v-model="monfForm.name" dense outlined label="Наименование" />
-                </div>
-                <div class="col-6">
-                  <QSelect
-                    v-model="monfForm.utPlKey"
-                    dense
-                    outlined
-                    emit-value
-                    map-options
-                    clearable
-                    label="План UtPl"
-                    :options="utPlPlanOptions"
-                  />
-                </div>
-                <div class="col-12">
-                  <QInput v-model="monfForm.filePath" dense outlined label="Путь Excel" />
-                </div>
-                <div class="col-4">
-                  <QInput v-model="monfForm.sheet" dense outlined label="Лист" />
-                </div>
-                <div class="col-4">
-                  <QInput v-model="monfForm.limColumn" dense outlined label="Якорь колонки лимита" />
-                </div>
-                <div class="col-2">
-                  <QInput
-                    v-model.number="monfForm.sumFirst"
-                    dense
-                    outlined
-                    type="number"
-                    label="SumFirst"
-                  />
-                </div>
-                <div class="col-2 flex items-center">
-                  <QBtn
-                    dense
-                    outline
-                    no-caps
-                    :color="monfForm.quarter ? 'primary' : 'grey'"
-                    :label="monfForm.quarter ? 'Q+M (16)' : '12 M'"
-                    data-test="investment-programs-monf-quarter"
-                    @click="monfForm.quarter = !monfForm.quarter"
-                  />
-                </div>
-                <div class="col-12">
-                  <QInput
-                    v-model="monfForm.note"
-                    dense
-                    outlined
-                    type="textarea"
-                    autogrow
-                    label="Заметка"
-                  />
-                </div>
-                <div class="col-6">
-                  <QSelect
-                    :model-value="monfStcFilterPreset"
-                    dense
-                    outlined
-                    emit-value
-                    map-options
-                    label="PART stCost (фильтр)"
-                    :options="monfStcFilterOptions"
-                    data-test="investment-programs-monf-stc-filter"
-                    @update:model-value="onMonfStcFilter"
-                  >
-                    <QTooltip>
-                      ALL — все опознанные stcKey в блоке. Тройка — только 195/172/187. ROOT@212
-                      пишется всегда.
-                    </QTooltip>
-                  </QSelect>
-                </div>
-              </div>
-              <div
-                class="row items-center q-gutter-xs no-wrap shrink-0 q-mt-xs investment-programs-load-toolbar"
-                data-test="investment-programs-monf-toolbar"
-              >
-                <QBtn
-                  unelevated
-                  color="primary"
-                  no-caps
-                  dense
-                  label="Сохранить"
-                  :loading="monfStore.mutating"
-                  :disable="monfStore.busy && !monfStore.mutating"
-                  data-test="investment-programs-monf-save"
-                  @click="onSaveMonf"
-                />
-                <QBtn
-                  unelevated
-                  color="secondary"
-                  no-caps
-                  dense
-                  label="Разобрать"
-                  :loading="monfStore.parsing"
-                  :disable="!monfForm.filePath || monfStore.busy"
-                  data-test="investment-programs-monf-parse"
-                  @click="onParseMonf"
-                />
-                <QBtn
-                  outline
-                  color="secondary"
-                  no-caps
-                  dense
-                  label="ProgPrep"
-                  :loading="monfStore.progPrepping"
-                  :disable="!monfForm.filePath || monfStore.busy"
-                  data-test="investment-programs-monf-progprep"
-                  @click="onProgPrepMonf"
-                />
-                <QBtn
-                  outline
-                  color="secondary"
-                  no-caps
-                  dense
-                  label="Проверить"
-                  :loading="monfStore.applying"
-                  :disable="monfForm.utPlKey == null || monfStore.busy"
-                  data-test="investment-programs-monf-apply-dry"
-                  @click="onApplyMonfDry"
-                />
-                <QBtn
-                  unelevated
-                  color="secondary"
-                  no-caps
-                  dense
-                  label="Применить"
-                  :loading="monfStore.applying"
-                  :disable="monfForm.utPlKey == null || monfStore.busy"
-                  data-test="investment-programs-monf-apply"
-                  @click="onApplyMonf"
-                />
-                <QBtn
-                  outline
-                  color="primary"
-                  no-caps
-                  dense
-                  label="Сравнить"
-                  :loading="monfStore.comparing"
-                  :disable="monfForm.utPlKey == null || monfStore.busy"
-                  data-test="investment-programs-monf-compare"
-                  @click="onCompareMonf"
-                />
-                <QBtn
-                  outline
-                  color="negative"
-                  no-caps
-                  dense
-                  label="Удалить"
-                  :loading="monfStore.mutating"
-                  :disable="monfStore.busy && !monfStore.mutating"
-                  data-test="investment-programs-monf-delete"
-                  @click="onDeleteMonf"
-                />
-              </div>
-              <div
-                class="text-caption shrink-0 ellipsis investment-programs-apply-summary"
-                :class="monfSummaryToneClass"
-                data-test="investment-programs-monf-summary"
-              >
-                <template v-if="monfStore.parseResult">
-                  parse: hits={{ monfStore.parseResult.codeHits }} · loaded={{
-                    monfStore.parseResult.loadedCount
-                  }}
-                  · skipped={{ monfStore.parseResult.skippedCount }}
-                </template>
-                <template v-if="monfStore.progPrepResult">
-                  <span v-if="monfStore.parseResult"> · </span>
-                  prep: ROOT={{ monfStore.progPrepResult.rootCount }} · H fixed={{
-                    monfStore.progPrepResult.hFixed
-                  }}
-                  · blocked={{ monfStore.progPrepResult.hBlocked }}
-                </template>
-                <template v-if="monfStore.applyResult">
-                  <span v-if="monfStore.parseResult || monfStore.progPrepResult"> · </span>
-                  apply{{ monfStore.applyResult.dryRun ? ' (dry)' : '' }}:
-                  {{ monfStore.applyResult.appliedCount }}/{{ monfStore.applyResult.parsedCount }}
-                  · err={{ monfStore.applyResult.errorCount }}
-                </template>
-                <template v-if="monfStore.compareResult">
-                  <span
-                    v-if="
-                      monfStore.parseResult || monfStore.progPrepResult || monfStore.applyResult
-                    "
-                  >
-                    ·
-                  </span>
-                  compare: T={{ monfStore.compareResult.axisTOkCount }}/{{
-                    monfStore.compareResult.rowCount
-                  }}
-                  · Ex={{ monfStore.compareResult.excelOkCount }} · G-ip={{
-                    monfStore.compareResult.gipOkCount
-                  }}
-                  · PART={{ monfStore.compareResult.partOkCount }}/{{
-                    monfStore.compareResult.partCount
-                  }}
-                  · C={{ monfStore.compareResult.axisCOkCount }}/{{
-                    monfStore.compareResult.axisCChecked
-                  }}
-                </template>
-                <template
-                  v-if="
-                    !monfStore.parseResult &&
-                    !monfStore.progPrepResult &&
-                    !monfStore.applyResult &&
-                    !monfStore.compareResult
-                  "
-                >
-                  &nbsp;
-                </template>
-              </div>
-              <div
-                class="col column no-wrap q-mt-xs investment-programs-load-log-wrap"
-                data-test="investment-programs-monf-log"
-              >
-                <div class="text-subtitle2 q-mb-xs shrink-0">Ход</div>
-                <div class="col scroll investment-programs-load-log">
-                  <div class="audit-log-surface">
-                    <div
-                      v-if="monfStore.logHtml"
-                      class="audit-log-html"
-                      v-html="monfStore.logHtml"
-                    />
-                    <div v-else class="audit-log-empty text-body2">
-                      Журнал появится после «Разобрать» / ProgPrep / «Проверить» / «Применить» /
-                      «Сравнить».
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </template>
-            <div v-else class="investment-programs-muted shrink-0 q-mt-sm">
-              Выберите или создайте строку Monf (нужна сессия load).
-              <template v-if="monfStore.filteredRows.length">
-                · строк: {{ monfStore.filteredRows.length }}
-              </template>
-            </div>
+            <IpgLoadMonfPanel />
           </QTabPanel>
         </QTabPanels>
       </template>
@@ -1256,34 +926,27 @@ import {
 import {
   FemsqCardStrip,
   FemsqTreeList,
+  formatMlnOrDash,
   type FemsqTreeListColumnSet
 } from 'fequlib';
+
+import FemsqMoneyInput from '@/components/FemsqMoneyInput.vue';
+import IpgLoadSessionsPanel from '@/views/investment-programs/IpgLoadSessionsPanel.vue';
+import IpgLoadMonfPanel from '@/views/investment-programs/IpgLoadMonfPanel.vue';
 
 import { getStIpgNetworks } from '@/api/st-ipg-structure-api';
 import {
   useIpgLeavesStore,
   type LeavesTreeNode
 } from '@/stores/ipg-leaves';
-import { useImpIpgLoadMonfStore } from '@/stores/imp-ipg-load-monf';
 import { useIpgUtPlStore } from '@/stores/ipg-utpl';
 
 const STUB_O2 = 'Заглушка до O2 (блок 4): группы планов (UtPlGr) — вторичный экран.';
 
 const store = useIpgLeavesStore();
 const utPlStore = useIpgUtPlStore();
-const monfStore = useImpIpgLoadMonfStore();
 const $q = useQuasar();
 const createUtPlOpen = ref(false);
-const monfForm = reactive({
-  name: '',
-  filePath: '',
-  sheet: '',
-  limColumn: '',
-  quarter: true,
-  sumFirst: null as number | null,
-  utPlKey: null as number | null,
-  note: ''
-});
 const createUtPlForm = reactive({
   agKey: 1,
   name: ''
@@ -1301,9 +964,9 @@ const utPlEditRows = ref<
 >([]);
 
 /** Вкладка master: general | points | load-points | stubs. */
-const mainTab = ref<'general' | 'points' | 'load-points' | 'plan-groups' | 'plans' | 'load-utpl'>(
-  'points'
-);
+const mainTab = ref<
+  'general' | 'points' | 'load-points' | 'load-sessions' | 'plan-groups' | 'plans' | 'load-utpl'
+>('points');
 const expandedKeys = ref<string[]>([]);
 /** §3.2.9.3: фильтр в FemsqTreeList (не host QInput). */
 const pointFilterModel = ref('');
@@ -1409,24 +1072,6 @@ const applyLogToneClass = computed(() => {
   return 'text-negative';
 });
 
-/** Тон summary Monf (§6.8). */
-const monfSummaryToneClass = computed(() => {
-  if ((monfStore.applyResult?.errorCount ?? 0) > 0) {
-    return 'text-negative';
-  }
-  if ((monfStore.progPrepResult?.hBlocked ?? 0) > 0) {
-    return 'text-warning';
-  }
-  if (
-    monfStore.parseResult ||
-    monfStore.progPrepResult ||
-    monfStore.applyResult ||
-    monfStore.compareResult
-  ) {
-    return 'text-grey-7';
-  }
-  return '';
-});
 
 const selectedKeyModel = computed({
   get: () => store.selectedTreeKey,
@@ -1447,12 +1092,9 @@ const structureRows = computed(() => {
   return store.structureByPn[key] ? [...store.structureByPn[key]] : [];
 });
 
+/** Отображение Sm* / lim в млн (маска R-MONEY-AGG display). */
 function formatSum(value: unknown): string {
-  if (value == null || value === '') {
-    return '—';
-  }
-  const n = Number(value);
-  return Number.isFinite(n) ? String(n) : String(value);
+  return formatMlnOrDash(value);
 }
 
 /** columnSets: корни pn + папки-оси + привязки / stub (§3.2.8.4). */
@@ -1470,7 +1112,7 @@ const leavesColumnSets: FemsqTreeListColumnSet<LeavesTreeNode>[] = [
         name: 'ttl',
         label: 'Итого',
         field: 'smTtl',
-        width: '96px',
+        width: '140px',
         align: 'right',
         format: formatSum,
         filterable: false
@@ -1479,7 +1121,7 @@ const leavesColumnSets: FemsqTreeListColumnSet<LeavesTreeNode>[] = [
         name: 'wrk',
         label: 'СМР',
         field: 'smWrk',
-        width: '96px',
+        width: '140px',
         align: 'right',
         format: formatSum,
         filterable: false
@@ -1488,7 +1130,7 @@ const leavesColumnSets: FemsqTreeListColumnSet<LeavesTreeNode>[] = [
         name: 'equ',
         label: 'Оборуд.',
         field: 'smEqu',
-        width: '88px',
+        width: '140px',
         align: 'right',
         format: formatSum,
         filterable: false
@@ -1497,7 +1139,7 @@ const leavesColumnSets: FemsqTreeListColumnSet<LeavesTreeNode>[] = [
         name: 'oth',
         label: 'Прочее',
         field: 'smOth',
-        width: '88px',
+        width: '140px',
         align: 'right',
         format: formatSum,
         filterable: false
@@ -1506,7 +1148,7 @@ const leavesColumnSets: FemsqTreeListColumnSet<LeavesTreeNode>[] = [
         name: 'agFee',
         label: 'Аг.возн.',
         field: 'smAgFee',
-        width: '88px',
+        width: '140px',
         align: 'right',
         format: formatSum,
         filterable: false
@@ -1515,7 +1157,7 @@ const leavesColumnSets: FemsqTreeListColumnSet<LeavesTreeNode>[] = [
         name: 'adj',
         label: 'Корр.',
         field: 'costAdjust',
-        width: '80px',
+        width: '140px',
         align: 'right',
         format: formatSum,
         filterable: false
@@ -1524,7 +1166,7 @@ const leavesColumnSets: FemsqTreeListColumnSet<LeavesTreeNode>[] = [
         name: 'reserv',
         label: 'Резерв',
         field: 'smReserv',
-        width: '80px',
+        width: '140px',
         align: 'right',
         format: formatSum,
         filterable: false
@@ -1712,296 +1354,15 @@ async function submitCreateUtPl(): Promise<void> {
   }
 }
 
-const monfLoadFilterModel = computed({
-  get: () => monfStore.filterLoadKey,
-  set: (value: number | null) => {
-    monfStore.setLoadFilter(value);
-    if (value != null) {
-      store.selectLoad(value);
-    }
-  }
-});
-
-const monfRowOptions = computed(() =>
-  monfStore.filteredRows.map((r) => ({
-    label: `${r.id}: ${r.name}${r.filePath ? ' · ' + r.filePath : ''}`,
-    value: r.id
-  }))
-);
-
-const monfStcFilterOptions = [
-  { label: 'ALL — все stCost', value: 'ALL' },
-  { label: 'Тройка 195+172+187', value: 'TRIPLET' }
-];
-
-/** Пресет фильтра PART (§6.9.1); CUSTOM отображается как ALL до отдельного UI. */
-const monfStcFilterPreset = computed(() => {
-  const raw = monfStore.selected?.stcFilter;
-  if (raw == null || raw === '' || raw === 'ALL') {
-    return 'ALL';
-  }
-  if (raw === 'TRIPLET') {
-    return 'TRIPLET';
-  }
-  return 'ALL';
-});
-
-async function onMonfStcFilter(value: string | null): Promise<void> {
-  if (monfStore.selectedId == null) {
-    return;
-  }
-  try {
-    await monfStore.setStcFilter(value === 'ALL' || value == null ? 'ALL' : value);
-    $q.notify({ type: 'positive', message: `Фильтр PART: ${value || 'ALL'}` });
-  } catch {
-    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка фильтра PART' });
-  }
-}
-
-function syncMonfForm(): void {
-  const row = monfStore.selected;
-  if (row == null) {
-    monfForm.name = '';
-    monfForm.filePath = '';
-    monfForm.sheet = '';
-    monfForm.limColumn = '';
-    monfForm.quarter = true;
-    monfForm.sumFirst = null;
-    monfForm.utPlKey = null;
-    monfForm.note = '';
-    return;
-  }
-  monfForm.name = row.name ?? '';
-  monfForm.filePath = row.filePath ?? '';
-  monfForm.sheet = row.sheet ?? '';
-  monfForm.limColumn = row.limColumn ?? '';
-  monfForm.quarter = row.quarter !== false;
-  monfForm.sumFirst = row.sumFirst ?? null;
-  monfForm.utPlKey = row.utPlKey ?? null;
-  monfForm.note = row.note ?? '';
-}
-
-async function onRefreshMonf(): Promise<void> {
-  if (store.selectedIpgKey == null) {
-    return;
-  }
-  if (store.loads.length === 0) {
-    await store.fetchLoads(store.selectedIpgKey);
-  }
-  await monfStore.loadForIpg(store.selectedIpgKey);
-  syncMonfForm();
-}
-
-function onSelectMonf(id: number | null): void {
-  monfStore.select(id);
-  syncMonfForm();
-}
-
-async function openCreateMonf(): Promise<void> {
-  const loadKey = monfStore.filterLoadKey ?? store.selectedLoadKey;
-  if (loadKey == null) {
-    $q.notify({ type: 'warning', message: 'Выберите сессию load' });
-    return;
-  }
-  try {
-    const created = await monfStore.create({
-      loadKey,
-      name: `Monf ${new Date().toISOString().slice(0, 16)}`,
-      quarter: true,
-      limColumn: 'лимит'
-    });
-    syncMonfForm();
-    $q.notify({ type: 'positive', message: `Monf ${created.id} создан` });
-  } catch {
-    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка создания Monf' });
-  }
-}
-
-async function onSaveMonf(): Promise<void> {
-  if (monfStore.selectedId == null) {
-    return;
-  }
-  if (!monfForm.name.trim()) {
-    $q.notify({ type: 'warning', message: 'Наименование обязательно' });
-    return;
-  }
-  try {
-    await monfStore.update(monfStore.selectedId, {
-      name: monfForm.name.trim(),
-      filePath: monfForm.filePath || null,
-      sheet: monfForm.sheet || null,
-      limColumn: monfForm.limColumn || null,
-      quarter: monfForm.quarter,
-      sumFirst: monfForm.sumFirst,
-      utPlKey: monfForm.utPlKey,
-      note: monfForm.note || null
-    });
-    syncMonfForm();
-    $q.notify({ type: 'positive', message: 'Monf сохранён' });
-  } catch {
-    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка сохранения Monf' });
-  }
-}
-
-async function onDeleteMonf(): Promise<void> {
-  if (monfStore.selectedId == null) {
-    return;
-  }
-  try {
-    const id = monfStore.selectedId;
-    await monfStore.remove(id);
-    syncMonfForm();
-    $q.notify({ type: 'positive', message: `Monf ${id} удалён` });
-  } catch {
-    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка удаления Monf' });
-  }
-}
-
-/**
- * §6.5: parse skeleton — якоря → staging + HTML-лог.
- */
-async function onParseMonf(): Promise<void> {
-  if (monfStore.selectedId == null) {
-    return;
-  }
-  if (!monfForm.filePath.trim()) {
-    $q.notify({ type: 'warning', message: 'Укажите путь Excel' });
-    return;
-  }
-  try {
-    await saveMonfForm();
-    const result = await monfStore.parse(monfForm.filePath);
-    syncMonfForm();
-    if (result) {
-      $q.notify({
-        type: 'positive',
-        message: `Разбор: loaded=${result.loadedCount}, skipped=${result.skippedCount}`
-      });
-    }
-  } catch {
-    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка разбора Monf' });
-  }
-}
-
-/**
- * §6.6.4–6.6.6: ProgPrep A–H → staging.
- */
-async function onProgPrepMonf(): Promise<void> {
-  if (monfStore.selectedId == null) {
-    return;
-  }
-  if (!monfForm.filePath.trim()) {
-    $q.notify({ type: 'warning', message: 'Укажите путь Excel' });
-    return;
-  }
-  try {
-    await saveMonfForm();
-    const result = await monfStore.progPrep();
-    syncMonfForm();
-    if (result) {
-      $q.notify({
-        type: result.hBlocked > 0 || result.problems.length > 0 ? 'warning' : 'positive',
-        message: `ProgPrep: ROOT=${result.rootCount}, H fixed=${result.hFixed}, blocked=${result.hBlocked}`
-      });
-    }
-  } catch {
-    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка ProgPrep Monf' });
-  }
-}
-
-/**
- * §6.7: Sum compare / G-ip.
- */
-async function onCompareMonf(): Promise<void> {
-  if (monfStore.selectedId == null) {
-    return;
-  }
-  if (monfForm.utPlKey == null) {
-    $q.notify({ type: 'warning', message: 'Выберите план UtPl' });
-    return;
-  }
-  try {
-    await saveMonfForm();
-    const result = await monfStore.compare();
-    syncMonfForm();
-    if (result) {
-      $q.notify({
-        type: 'positive',
-        message: `Compare: T=${result.axisTOkCount}/${result.rowCount}, PART=${result.partOkCount}/${result.partCount}, C=${result.axisCOkCount}/${result.axisCChecked}`
-      });
-    }
-  } catch {
-    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка compare Monf' });
-  }
-}
-
-async function saveMonfForm(): Promise<void> {
-  if (monfStore.selectedId == null) {
-    return;
-  }
-  await monfStore.update(monfStore.selectedId, {
-    name: monfForm.name.trim() || 'Monf',
-    filePath: monfForm.filePath || null,
-    sheet: monfForm.sheet || null,
-    limColumn: monfForm.limColumn || null,
-    quarter: monfForm.quarter,
-    sumFirst: monfForm.sumFirst,
-    utPlKey: monfForm.utPlKey,
-    note: monfForm.note || null
-  });
-}
-
-/**
- * §6.6 dryRun: сверка матчей код+SmTtl без записи.
- */
-async function onApplyMonfDry(): Promise<void> {
-  await runApplyMonf(true);
-}
-
-/**
- * §6.6: запись UtPlP / LmMn@212.
- */
-async function onApplyMonf(): Promise<void> {
-  await runApplyMonf(false);
-}
-
-async function runApplyMonf(dryRun: boolean): Promise<void> {
-  if (monfStore.selectedId == null) {
-    return;
-  }
-  if (monfForm.utPlKey == null) {
-    $q.notify({ type: 'warning', message: 'Выберите план UtPl' });
-    return;
-  }
-  try {
-    await saveMonfForm();
-    const result = await monfStore.apply(dryRun);
-    syncMonfForm();
-    if (result) {
-      $q.notify({
-        type: result.errorCount > 0 ? 'warning' : 'positive',
-        message: `${dryRun ? 'Проверка' : 'Применение'}: ${result.appliedCount}/${result.parsedCount}, unmatched=${result.unmatchedCount}`
-      });
-    }
-  } catch {
-    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка apply Monf' });
-  }
-}
-
 watch(
   () => store.selectedProgram,
   async (program) => {
     syncHeaderForm();
     utPlStore.reset();
-    monfStore.reset();
-    syncMonfForm();
     if (program != null) {
       await utPlStore.loadPlans(program.ipgKey);
       if (store.selectedIpgpKey != null) {
         await utPlStore.selectPoint(store.selectedIpgpKey);
-      }
-      if (mainTab.value === 'load-utpl') {
-        await monfStore.loadForIpg(program.ipgKey);
       }
     }
   },
@@ -2017,14 +1378,12 @@ watch(mainTab, async (tab) => {
   if (tab === 'plans' && store.selectedIpgKey != null && utPlStore.plans.length === 0) {
     await utPlStore.loadPlans(store.selectedIpgKey);
   }
-  if (tab === 'load-utpl' && store.selectedIpgKey != null) {
-    if (store.loads.length === 0) {
-      await store.fetchLoads(store.selectedIpgKey);
-    }
-    await monfStore.loadForIpg(store.selectedIpgKey);
-    if (store.selectedLoadKey != null && monfStore.filterLoadKey == null) {
-      monfStore.setLoadFilter(store.selectedLoadKey);
-    }
+  if (
+    (tab === 'load-points' || tab === 'load-sessions' || tab === 'load-utpl') &&
+    store.selectedIpgKey != null &&
+    store.loads.length === 0
+  ) {
+    await store.fetchLoads(store.selectedIpgKey);
   }
 });
 
@@ -2038,6 +1397,7 @@ watch(
   () => store.selectedIpgpKey,
   () => syncPointForm()
 );
+
 
 async function loadStNets(): Promise<void> {
   try {

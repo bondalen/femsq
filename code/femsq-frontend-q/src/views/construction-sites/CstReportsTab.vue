@@ -225,10 +225,10 @@
       <QCard style="min-width: 420px">
         <QCardSection class="text-h6">{{ summEditId == null ? 'Новые суммы' : 'Суммы' }}</QCardSection>
         <QCardSection class="q-gutter-sm">
-          <QInput v-model.number="summForm.rasTotal" dense outlined type="number" label="всего" />
-          <QInput v-model.number="summForm.rasWork" dense outlined type="number" label="СМР" />
-          <QInput v-model.number="summForm.rasEquip" dense outlined type="number" label="оборудование" />
-          <QInput v-model.number="summForm.rasOthers" dense outlined type="number" label="прочее" />
+          <FemsqMoneyInput v-model="summForm.rasTotal" unit="rub" label="всего" />
+          <FemsqMoneyInput v-model="summForm.rasWork" unit="rub" label="СМР" />
+          <FemsqMoneyInput v-model="summForm.rasEquip" unit="rub" label="оборудование" />
+          <FemsqMoneyInput v-model="summForm.rasOthers" unit="rub" label="прочее" />
         </QCardSection>
         <QCardActions align="right">
           <QBtn flat label="Отмена" v-close-popup />
@@ -262,7 +262,8 @@ import {
   useQuasar
 } from 'quasar';
 
-import { FemsqTable, actionsColumn, type FemsqTableColumn } from 'fequlib';
+import { FemsqTable, actionsColumn, moneyColumn, type FemsqTableColumn } from 'fequlib';
+import FemsqMoneyInput from '@/components/FemsqMoneyInput.vue';
 import { useConstructionSitesStore } from '@/stores/construction-sites';
 import type { CstRaListEntryDto, RaReportDto, RaSummDto } from '@/types/construction-sites';
 
@@ -315,38 +316,10 @@ const listColumns: FemsqTableColumn<ListRow>[] = [
   { name: 'raChNum', label: 'изм.', field: 'raChNum', style: 'width: 4rem' },
   { name: 'raChDate', label: 'изм., дата', field: 'raChDate', style: 'width: 6.5rem' },
   { name: 'ogNm', label: 'отправитель', field: 'ogNm', style: 'min-width: 10rem' },
-  {
-    name: 'rasTotal',
-    label: 'всего',
-    field: 'rasTotal',
-    format: (val: unknown) => formatMoney(val),
-    align: 'right',
-    style: 'width: 6rem'
-  },
-  {
-    name: 'rasWork',
-    label: 'СМР',
-    field: 'rasWork',
-    format: (val: unknown) => formatMoney(val),
-    align: 'right',
-    style: 'width: 6rem'
-  },
-  {
-    name: 'rasEquip',
-    label: 'оборудование',
-    field: 'rasEquip',
-    format: (val: unknown) => formatMoney(val),
-    align: 'right',
-    style: 'width: 6rem'
-  },
-  {
-    name: 'rasOthers',
-    label: 'прочее',
-    field: 'rasOthers',
-    format: (val: unknown) => formatMoney(val),
-    align: 'right',
-    style: 'width: 6rem'
-  },
+  moneyColumn({ name: 'rasTotal', label: 'всего', field: 'rasTotal', style: 'width: 8rem' }),
+  moneyColumn({ name: 'rasWork', label: 'СМР', field: 'rasWork', style: 'width: 8rem' }),
+  moneyColumn({ name: 'rasEquip', label: 'оборудование', field: 'rasEquip', style: 'width: 8rem' }),
+  moneyColumn({ name: 'rasOthers', label: 'прочее', field: 'rasOthers', style: 'width: 8rem' }),
   { name: 'raArrived', label: 'получено', field: 'raArrived', style: 'min-width: 8rem' },
   { name: 'raArrivedDate', label: 'получено, дата', field: 'raArrivedDate', style: 'width: 6.5rem' },
   { name: 'raReturned', label: 'возврат', field: 'raReturned', style: 'min-width: 6rem' },
@@ -356,34 +329,10 @@ const listColumns: FemsqTableColumn<ListRow>[] = [
 
 const summColumns: FemsqTableColumn<RaSummDto>[] = [
   { name: 'rasKey', label: 'ras_key', field: 'rasKey', style: 'width: 5rem' },
-  {
-    name: 'rasTotal',
-    label: 'всего',
-    field: 'rasTotal',
-    format: (val: unknown) => formatMoney(val),
-    align: 'right'
-  },
-  {
-    name: 'rasWork',
-    label: 'СМР',
-    field: 'rasWork',
-    format: (val: unknown) => formatMoney(val),
-    align: 'right'
-  },
-  {
-    name: 'rasEquip',
-    label: 'оборудование',
-    field: 'rasEquip',
-    format: (val: unknown) => formatMoney(val),
-    align: 'right'
-  },
-  {
-    name: 'rasOthers',
-    label: 'прочее',
-    field: 'rasOthers',
-    format: (val: unknown) => formatMoney(val),
-    align: 'right'
-  },
+  moneyColumn({ name: 'rasTotal', label: 'всего', field: 'rasTotal' }),
+  moneyColumn({ name: 'rasWork', label: 'СМР', field: 'rasWork' }),
+  moneyColumn({ name: 'rasEquip', label: 'оборудование', field: 'rasEquip' }),
+  moneyColumn({ name: 'rasOthers', label: 'прочее', field: 'rasOthers' }),
   {
     name: 'rasDate',
     label: 'дата',
@@ -432,9 +381,12 @@ const cacOptions = computed(() =>
 const periodOptions = computed(() => {
   const q = periodFilter.value.trim().toLowerCase();
   return store.raPeriodLookups
-    .filter((item) => !q || item.p.toLowerCase().includes(q) || String(item.key).includes(q))
+    .filter((item) => {
+      const label = (item.label || item.p || '').toLowerCase();
+      return !q || label.includes(q) || String(item.key).includes(q);
+    })
     .slice(0, 80)
-    .map((item) => ({ label: item.p, value: item.key }));
+    .map((item) => ({ label: item.label || item.p, value: item.key }));
 });
 
 const orgOptions = computed(() => {
@@ -468,17 +420,6 @@ function onListRowClick(_evt: Event, row: ListRow): void {
   void store.selectRa(row.raKey);
 }
 
-function formatMoney(value: unknown): string {
-  if (value == null || value === '') {
-    return '';
-  }
-  const num = Number(value);
-  if (Number.isNaN(num)) {
-    return String(value);
-  }
-  return new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num);
-}
-
 function formatDate(value?: string | null): string {
   if (!value) {
     return '';
@@ -494,7 +435,8 @@ function formatDateTime(value?: string | null): string {
 }
 
 function periodLabel(key: number): string {
-  return store.raPeriodLookups.find((item) => item.key === key)?.p || String(key);
+  const item = store.raPeriodLookups.find((row) => row.key === key);
+  return item?.label || item?.p || String(key);
 }
 
 function cacLabel(key: number): string {

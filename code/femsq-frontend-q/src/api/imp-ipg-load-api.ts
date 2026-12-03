@@ -107,6 +107,26 @@ const CREATE_IMP_IPG_LOAD = gql`
   }
 `;
 
+const UPDATE_IMP_IPG_LOAD = gql`
+  mutation UpdateImpIpgLoad($id: Int!, $input: UpdateImpIpgLoadInput!) {
+    updateImpIpgLoad(id: $id, input: $input) {
+      id
+      ipgKey
+      name
+      filePath
+      note
+      created
+      logHtml
+    }
+  }
+`;
+
+const DELETE_IMP_IPG_LOAD = gql`
+  mutation DeleteImpIpgLoad($id: Int!) {
+    deleteImpIpgLoad(id: $id)
+  }
+`;
+
 const PARSE_IMP_IPG_LOAD = gql`
   mutation ParseImpIpgLoad($id: Int!, $filePath: String) {
     parseImpIpgLoad(id: $id, filePath: $filePath) {
@@ -228,6 +248,38 @@ export async function createImpIpgLoad(input: {
     return result.data.createImpIpgLoad;
   } catch (error) {
     throw wrapApolloError(error, 'CreateImpIpgLoad');
+  }
+}
+
+/** Обновить сессию загрузки (имя / путь годового Excel / заметка). */
+export async function updateImpIpgLoad(
+  id: number,
+  input: { name: string; filePath?: string | null; note?: string | null }
+): Promise<ImpIpgLoadDto> {
+  try {
+    const result = await apolloClient.mutate<{ updateImpIpgLoad: ImpIpgLoadDto }>({
+      mutation: UPDATE_IMP_IPG_LOAD,
+      variables: { id, input }
+    });
+    if (!result.data?.updateImpIpgLoad) {
+      throw new Error('updateImpIpgLoad: пустой ответ');
+    }
+    return result.data.updateImpIpgLoad;
+  } catch (error) {
+    throw wrapApolloError(error, 'UpdateImpIpgLoad');
+  }
+}
+
+/** Удалить сессию загрузки. */
+export async function deleteImpIpgLoad(id: number): Promise<boolean> {
+  try {
+    const result = await apolloClient.mutate<{ deleteImpIpgLoad: boolean }>({
+      mutation: DELETE_IMP_IPG_LOAD,
+      variables: { id }
+    });
+    return Boolean(result.data?.deleteImpIpgLoad);
+  } catch (error) {
+    throw wrapApolloError(error, 'DeleteImpIpgLoad');
   }
 }
 

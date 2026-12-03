@@ -268,6 +268,9 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
             existingUnique.add(uk);
         }
 
+        // Страховка: устаревший кэш формул «№» в staging → дубли ipgpNum (sql_iii / ipg 30).
+        ensureUniqueSequentialNnn(drafts);
+
         if (dryRun) {
             boolean ready = errors.isEmpty();
             final int wouldApply = drafts.size();
@@ -385,6 +388,48 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
         errors.add(message);
         problemRowIds.add(rowId);
         errorsByCode.computeIfAbsent(code, k -> new ArrayList<>()).add(message);
+    }
+
+    /**
+     * Если в черновиках есть {@code null} или повторы {@code ipgpNum} — перенумеровать
+     * 1…N в порядке сборки (порядок листьев staging). Иначе Access-семантика «№ пункта
+     * в файле» ломается (join/навигация по номеру).
+     *
+     * @param drafts черновики apply (мутируется на месте)
+     */
+    static void ensureUniqueSequentialNnn(List<IpgPnBulkDraft> drafts) {
+        if (drafts == null || drafts.isEmpty()) {
+            return;
+        }
+        Set<Integer> seen = new HashSet<>();
+        boolean needsRenumber = false;
+        for (IpgPnBulkDraft draft : drafts) {
+            Integer num = draft.ipgpNum();
+            if (num == null || !seen.add(num)) {
+                needsRenumber = true;
+                break;
+            }
+        }
+        if (!needsRenumber) {
+            return;
+        }
+        final int size = drafts.size();
+        log.warning(() -> "pointsApply: duplicate/null ipgpNum among " + size
+                + " drafts — renumber 1.." + size + " in staging order");
+        for (int i = 0; i < drafts.size(); i++) {
+            IpgPnBulkDraft d = drafts.get(i);
+            drafts.set(i, new IpgPnBulkDraft(
+                    d.stagingRowId(),
+                    i + 1,
+                    d.cstAgPnKey(),
+                    d.ipgpSh(),
+                    d.ipgpSmTtl(),
+                    d.ipgpSmWrk(),
+                    d.ipgpSmEqu(),
+                    d.ipgpSmOth(),
+                    d.ipgpTskCms(),
+                    d.stiKey()));
+        }
     }
 
     static Integer extractNnn(String ctx) {

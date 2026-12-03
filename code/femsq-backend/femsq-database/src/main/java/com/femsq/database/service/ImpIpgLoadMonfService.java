@@ -36,7 +36,8 @@ public interface ImpIpgLoadMonfService {
             String limColumn,
             boolean quarter,
             Integer sumFirst,
-            String note);
+            String note,
+            String branchColumn);
 
     /**
      * Обновить метаданные / привязку.
@@ -50,7 +51,8 @@ public interface ImpIpgLoadMonfService {
             String limColumn,
             boolean quarter,
             Integer sumFirst,
-            String note);
+            String note,
+            String branchColumn);
 
     /**
      * Удалить строку.

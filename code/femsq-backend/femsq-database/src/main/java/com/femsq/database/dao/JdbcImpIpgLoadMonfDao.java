@@ -55,7 +55,8 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
 
     private String selectCols() {
         return "SELECT iilmKey, iilmLoad, iilmUtPl, iilmNm, iilmFilePath, iilmSheet,"
-                + " iilmLimColumn, iilmQuarter, iilmSumFirst, iilmNote, iilmCreated, iilmResults, iilmStcFilter"
+                + " iilmLimColumn, iilmQuarter, iilmSumFirst, iilmNote, iilmCreated, iilmResults,"
+                + " iilmStcFilter, iilmBranchColumn"
                 + " FROM " + q("impIpgLoadMonf");
     }
 
@@ -76,7 +77,8 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
     @Override
     public List<ImpIpgLoadMonf> findByIpg(int ipgKey) {
         String sql = "SELECT m.iilmKey, m.iilmLoad, m.iilmUtPl, m.iilmNm, m.iilmFilePath, m.iilmSheet,"
-                + " m.iilmLimColumn, m.iilmQuarter, m.iilmSumFirst, m.iilmNote, m.iilmCreated, m.iilmResults, m.iilmStcFilter"
+                + " m.iilmLimColumn, m.iilmQuarter, m.iilmSumFirst, m.iilmNote, m.iilmCreated, m.iilmResults,"
+                + " m.iilmStcFilter, m.iilmBranchColumn"
                 + " FROM " + q("impIpgLoadMonf") + " m"
                 + " INNER JOIN " + q("impIpgLoad") + " l ON l.iilKey = m.iilmLoad"
                 + " WHERE l.iilIpg = ? ORDER BY m.iilmKey DESC";
@@ -120,11 +122,12 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
             String limColumn,
             boolean quarter,
             Integer sumFirst,
-            String note) {
+            String note,
+            String branchColumn) {
         String sql = "INSERT INTO " + q("impIpgLoadMonf")
                 + " (iilmLoad, iilmUtPl, iilmNm, iilmFilePath, iilmSheet, iilmLimColumn,"
-                + " iilmQuarter, iilmSumFirst, iilmNote)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + " iilmQuarter, iilmSumFirst, iilmNote, iilmBranchColumn)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             statement.setInt(1, loadKey);
@@ -136,6 +139,7 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
             statement.setBoolean(7, quarter);
             setNullableInt(statement, 8, sumFirst);
             setNullableString(statement, 9, note);
+            setNullableString(statement, 10, branchColumn);
             statement.executeUpdate();
             int key = readGeneratedKey(statement);
             log.info(() -> "insertMonf iilmKey=" + key + " load=" + loadKey);
@@ -157,10 +161,11 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
             String limColumn,
             boolean quarter,
             Integer sumFirst,
-            String note) {
+            String note,
+            String branchColumn) {
         String sql = "UPDATE " + q("impIpgLoadMonf")
                 + " SET iilmUtPl = ?, iilmNm = ?, iilmFilePath = ?, iilmSheet = ?, iilmLimColumn = ?,"
-                + " iilmQuarter = ?, iilmSumFirst = ?, iilmNote = ?"
+                + " iilmQuarter = ?, iilmSumFirst = ?, iilmNote = ?, iilmBranchColumn = ?"
                 + " WHERE iilmKey = ?";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -172,7 +177,8 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
             statement.setBoolean(6, quarter);
             setNullableInt(statement, 7, sumFirst);
             setNullableString(statement, 8, note);
-            statement.setInt(9, iilmKey);
+            setNullableString(statement, 9, branchColumn);
+            statement.setInt(10, iilmKey);
             int updated = statement.executeUpdate();
             if (updated == 0) {
                 throw new DaoException("impIpgLoadMonf не найден: " + iilmKey);
@@ -250,7 +256,8 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
                 resultSet.getString("iilmNote"),
                 createdAt,
                 resultSet.getString("iilmResults"),
-                resultSet.getString("iilmStcFilter"));
+                resultSet.getString("iilmStcFilter"),
+                resultSet.getString("iilmBranchColumn"));
     }
 
     @Override

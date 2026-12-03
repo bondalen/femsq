@@ -16,7 +16,15 @@ extend type Query {
   cstRaList(cstKey: Int!): [CstRaListEntry!]!
   constructionSiteReport(id: Int!): RaReport
   raSums(raKey: Int!): [RaSumm!]!
+  """ Lookup периодов (enriched label как Access ra_period_choice). """
   raPeriodLookups: [RaPeriodLookup!]!
+  """ Полный список периодов RA (P2 2.1.0 / §7.2). """
+  raPeriods: [RaPeriod!]!
+  raPeriod(id: Int!): RaPeriod
+  raPeriodYearLookups: [RaPeriodYearLookup!]!
+  raPeriodMonthLookups: [RaPeriodMonthLookup!]!
+  """ Distinct отправители периода (ra ∪ ra_change → og). """
+  raPeriodSenders(periodKey: Int!): [RaPeriodSender!]!
   cstAgPnLookupsForSite(cstKey: Int!): [CstAgPnSiteLookup!]!
 
   """ Перечень отчётов аренды стройки (Access ralpRaCst). """
@@ -46,6 +54,10 @@ extend type Mutation {
   createRaReport(input: RaReportCreateRequest!): RaReport!
   updateRaReport(id: Int!, input: RaReportUpdateRequest!): RaReport!
   deleteRaReport(id: Int!): Boolean!
+
+  createRaPeriod(input: RaPeriodCreateRequest!): RaPeriod!
+  updateRaPeriod(id: Int!, input: RaPeriodUpdateRequest!): RaPeriod!
+  deleteRaPeriod(id: Int!): Boolean!
 
   createRaSumm(input: RaSummCreateRequest!): RaSumm!
   updateRaSumm(id: Int!, input: RaSummUpdateRequest!): RaSumm!
@@ -223,8 +235,60 @@ type RaSumm {
   rasDate: DateTime
 }
 
+""" Период отчётности ags.ra_period. """
+type RaPeriod {
+  key: Int!
+  y: Int!
+  m: Int!
+  p: String!
+  rapDatePeriod: Date
+  """ Подпись choice: yyyy, mCs, p. """
+  label: String!
+  yyyy: Int
+  mCs: String
+}
+
+""" Lookup периода (те же поля, что RaPeriod). """
 type RaPeriodLookup {
   key: Int!
+  p: String!
+  y: Int
+  m: Int
+  rapDatePeriod: Date
+  label: String
+  yyyy: Int
+  mCs: String
+}
+
+type RaPeriodYearLookup {
+  yKey: Int!
+  yyyy: Int!
+}
+
+type RaPeriodMonthLookup {
+  mKey: Int!
+  mCs: String!
+}
+
+""" Отправитель периода (read-only, Access ra_period_sender). """
+type RaPeriodSender {
+  periodKey: Int!
+  ogKey: Int!
+  ogNm: String
+  raCount: Int!
+  rcCount: Int!
+}
+
+""" y/m/p; дата периода — computed ags.fnRaPeriodDate (не пишется). """
+input RaPeriodCreateRequest {
+  y: Int!
+  m: Int!
+  p: String!
+}
+
+input RaPeriodUpdateRequest {
+  y: Int!
+  m: Int!
   p: String!
 }
 

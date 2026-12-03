@@ -5,19 +5,20 @@ import java.time.LocalDateTime;
 /**
  * Строка помесячного Excel агента ({@code ags.impIpgLoadMonf}), C2 §6.
  *
- * @param iilmKey       PK
- * @param iilmLoad      сессия {@code impIpgLoad}
- * @param iilmUtPl      целевой план (nullable)
- * @param iilmNm        имя
- * @param iilmFilePath  путь к Excel
- * @param iilmSheet     лист
- * @param iilmLimColumn якорь Find колонки лимита
- * @param iilmQuarter   true = Q+M (16), false = 12 M
- * @param iilmSumFirst  смещение первой суммы
- * @param iilmNote      заметка
- * @param iilmCreated   создано
- * @param iilmResults   HTML-лог
- * @param iilmStcFilter профиль PART (§6.9.1): ALL|TRIPLET|CUSTOM:… (null=ALL)
+ * @param iilmKey           PK
+ * @param iilmLoad          сессия {@code impIpgLoad}
+ * @param iilmUtPl          целевой план (nullable)
+ * @param iilmNm            имя
+ * @param iilmFilePath      путь к Excel
+ * @param iilmSheet         лист
+ * @param iilmLimColumn     якорь Find колонки лимита
+ * @param iilmQuarter       true = Q+M (16), false = 12 M
+ * @param iilmSumFirst      смещение первой суммы
+ * @param iilmNote          заметка
+ * @param iilmCreated       создано
+ * @param iilmResults       HTML-лог
+ * @param iilmStcFilter     профиль PART (§6.9.1): ALL|TRIPLET|CUSTOM:… (null=ALL)
+ * @param iilmBranchColumn  якорь колонки филиала (§6.9.3); null/blank = не читать
  */
 public record ImpIpgLoadMonf(
         int iilmKey,
@@ -32,6 +33,7 @@ public record ImpIpgLoadMonf(
         String iilmNote,
         LocalDateTime iilmCreated,
         String iilmResults,
-        String iilmStcFilter
+        String iilmStcFilter,
+        String iilmBranchColumn
 ) {
 }

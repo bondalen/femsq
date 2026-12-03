@@ -1,17 +1,8 @@
 package com.femsq.database.model;
 
-import java.util.Objects;
-
 /**
- * Lookup периода отчёта ({@code ags.ra_period}).
- *
- * @param key ключ периода
- * @param p   текстовая подпись периода
+ * @deprecated используйте {@link RaPeriod}; оставлен для совместимости импортов.
  */
+@Deprecated
 public record RaPeriodLookup(Integer key, String p) {
-
-    public RaPeriodLookup {
-        Objects.requireNonNull(key, "key");
-        Objects.requireNonNull(p, "p");
-    }
 }

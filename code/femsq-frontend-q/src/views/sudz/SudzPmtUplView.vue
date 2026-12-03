@@ -678,7 +678,15 @@ import {
   QToggle,
   useQuasar
 } from 'quasar';
-import { FemsqTable, FemsqWalkTree, actionsColumn, type FemsqTableColumn, type FemsqWalkActionContext, type FemsqWalkTreeSpec } from 'fequlib';
+import {
+  FemsqTable,
+  FemsqWalkTree,
+  actionsColumn,
+  formatMoneyOrDash,
+  type FemsqTableColumn,
+  type FemsqWalkActionContext,
+  type FemsqWalkTreeSpec
+} from 'fequlib';
 
 import { createCstAgent, createCstAgPoint, getOgAgCsLookups } from '@/api/construction-sites-api';
 import { useConnectionStore } from '@/stores/connection';
@@ -871,18 +879,9 @@ interface SumRow extends SudzPmtUplSum {
   rowKey: string;
 }
 
-/**
- * Деньги вкладки «счета, сумма» в виде Access (два знака).
- */
+/** Деньги вкладки «счета, сумма» — канон ₽ (R-MONEY-AGG display). */
 function formatSumMoney(value: unknown): string {
-  if (value == null || value === '') {
-    return '—';
-  }
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) {
-    return '—';
-  }
-  return amount.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatMoneyOrDash(value);
 }
 
 const sumRows = computed<SumRow[]>(() =>

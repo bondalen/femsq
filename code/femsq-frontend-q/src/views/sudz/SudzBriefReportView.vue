@@ -253,7 +253,7 @@ import {
   QTabs,
   QTd
 } from 'quasar';
-import { FemsqTable, type FemsqTableColumn } from 'fequlib';
+import { FemsqTable, formatMoney, type FemsqTableColumn } from 'fequlib';
 
 import { useSudzBriefReportStore } from '@/stores/sudz-brief-report';
 import type { SudzFioDict } from '@/types/sudz';
@@ -389,16 +389,6 @@ async function doDelete(): Promise<void> {
   if (ok) {
     deleteDlg.open = false;
   }
-}
-
-/**
- * Краткая запись суммы для баннера.
- *
- * @param value сумма
- * @returns строка
- */
-function formatMoney(value: number): string {
-  return value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 }
 
 /**

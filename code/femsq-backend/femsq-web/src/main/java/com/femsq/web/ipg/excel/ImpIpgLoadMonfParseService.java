@@ -126,7 +126,8 @@ public class ImpIpgLoadMonfParseService {
                     limColumn,
                     quarter,
                     sumFirst,
-                    costNames);
+                    costNames,
+                    monf.iilmBranchColumn());
 
             logCtx.append(SUCCESS, PARSE, PARSE_SHEET,
                     "Лист «" + ImpIpgLoadLogContext.esc(outcome.sheetName())
@@ -150,7 +151,8 @@ public class ImpIpgLoadMonfParseService {
                         monf.iilmLimColumn(),
                         monf.iilmQuarter(),
                         monf.iilmSumFirst(),
-                        monf.iilmNote());
+                        monf.iilmNote(),
+                        monf.iilmBranchColumn());
             }
 
             logCtx.endSpan(root, SUCCESS, LOAD, MONF_END,

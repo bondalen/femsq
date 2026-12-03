@@ -229,7 +229,7 @@ import {
   useQuasar
 } from 'quasar';
 
-import { FemsqTable, actionsColumn, type FemsqTableColumn } from 'fequlib';
+import { FemsqTable, actionsColumn, formatMoneyOrDash, type FemsqTableColumn } from 'fequlib';
 import { useConstructionSitesStore } from '@/stores/construction-sites';
 import type { RalpRaAuDto, RalpRaCstListEntryDto, RalpRaDto } from '@/types/construction-sites';
 
@@ -299,7 +299,7 @@ const auColumns: FemsqTableColumn<RalpRaAuDto>[] = [
     label: 'сумма',
     field: 'ralpraCostAndVat',
     align: 'right',
-    format: (v: unknown) => (v == null ? '—' : Number(v).toLocaleString('ru-RU', { maximumFractionDigits: 2 }))
+    format: (v: unknown) => formatMoneyOrDash(v)
   },
   {
     name: 'ralpraStatus',

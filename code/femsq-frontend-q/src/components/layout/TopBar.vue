@@ -132,15 +132,41 @@
           </QList>
         </QMenu>
       </QBtn>
-      <button
-        type="button"
-        class="femsq-nav-item"
-        :class="{ 'femsq-nav-item--active': activeView === 'audits' }"
+      <QBtn
+        flat
+        dense
+        no-caps
+        class="femsq-nav-item femsq-nav-item--btn"
+        :class="{
+          'femsq-nav-item--active': activeView === 'audits' || activeView === 'ra-periods'
+        }"
+        label="Ревизии"
+        icon-right="expand_more"
         data-test="nav-audits"
-        @click="handleNavigate('audits')"
       >
-        Ревизии
-      </button>
+        <QMenu anchor="bottom right" self="top right">
+          <QList dense style="min-width: 200px" role="menu">
+            <QItem
+              clickable
+              v-close-popup
+              :active="activeView === 'audits'"
+              data-test="nav-audits-list"
+              @click="handleNavigate('audits')"
+            >
+              <QItemSection>Ход ревизий</QItemSection>
+            </QItem>
+            <QItem
+              clickable
+              v-close-popup
+              :active="activeView === 'ra-periods'"
+              data-test="nav-ra-periods"
+              @click="handleNavigate('ra-periods')"
+            >
+              <QItemSection>Периоды RA</QItemSection>
+            </QItem>
+          </QList>
+        </QMenu>
+      </QBtn>
 
       <QBtn
         flat
@@ -339,8 +365,16 @@
           >
             <QItemSection>Инвестиции · Цепочки</QItemSection>
           </QItem>
-          <QItem clickable v-close-popup @click="handleNavigate('audits')">
-            <QItemSection>Ревизии</QItemSection>
+          <QItem clickable v-close-popup data-test="nav-mobile-audits" @click="handleNavigate('audits')">
+            <QItemSection>Ревизии · Ход</QItemSection>
+          </QItem>
+          <QItem
+            clickable
+            v-close-popup
+            data-test="nav-mobile-ra-periods"
+            @click="handleNavigate('ra-periods')"
+          >
+            <QItemSection>Ревизии · Периоды RA</QItemSection>
           </QItem>
           <QItem
             clickable

@@ -3,6 +3,7 @@ package com.femsq.web.ipg.excel;
 import com.femsq.database.config.DatabaseConfigurationService;
 import com.femsq.database.connection.ConnectionFactory;
 import com.femsq.database.dao.CstAgPnDao;
+import com.femsq.database.dao.IpgUtPlDao;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.ipglog.ImpIpgLoadLogContext;
 import com.femsq.database.ipglog.ImpIpgLoadLogSupport;
@@ -27,10 +28,14 @@ import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgLoadMonfSh;
 import com.femsq.database.model.ImpIpgMonfParseRow;
 import com.femsq.database.model.ImpIpgMonfProgPrepResult;
+import com.femsq.database.model.IpgLdMOgAlias;
 import com.femsq.database.model.IpgPn;
+import com.femsq.database.model.IpgUtPl;
 import com.femsq.database.service.ImpIpgLoadMonfService;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.ImpIpgLoadService;
+import com.femsq.database.service.DefaultIpgLdMOgAliasService;
+import com.femsq.database.service.IpgLdMOgAliasService;
 import com.femsq.database.service.IpgLeavesService;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -69,6 +74,8 @@ public class ImpIpgLoadMonfProgPrepService {
     private final ImpIpgLoadMonfStagingService stagingService;
     private final IpgLeavesService leavesService;
     private final CstAgPnDao cstAgPnDao;
+    private final IpgUtPlDao utPlDao;
+    private final IpgLdMOgAliasService aliasService;
     private final IpgMonfExcelParser parser;
     private final ConnectionFactory connectionFactory;
     private final DatabaseConfigurationService configurationService;
@@ -79,6 +86,8 @@ public class ImpIpgLoadMonfProgPrepService {
             ImpIpgLoadMonfStagingService stagingService,
             IpgLeavesService leavesService,
             CstAgPnDao cstAgPnDao,
+            IpgUtPlDao utPlDao,
+            IpgLdMOgAliasService aliasService,
             IpgMonfExcelParser parser,
             ConnectionFactory connectionFactory,
             DatabaseConfigurationService configurationService) {
@@ -87,6 +96,8 @@ public class ImpIpgLoadMonfProgPrepService {
         this.stagingService = Objects.requireNonNull(stagingService, "stagingService");
         this.leavesService = Objects.requireNonNull(leavesService, "leavesService");
         this.cstAgPnDao = Objects.requireNonNull(cstAgPnDao, "cstAgPnDao");
+        this.utPlDao = Objects.requireNonNull(utPlDao, "utPlDao");
+        this.aliasService = Objects.requireNonNull(aliasService, "aliasService");
         this.parser = Objects.requireNonNull(parser, "parser");
         this.connectionFactory = Objects.requireNonNull(connectionFactory, "connectionFactory");
         this.configurationService = Objects.requireNonNull(configurationService, "configurationService");
@@ -140,7 +151,7 @@ public class ImpIpgLoadMonfProgPrepService {
             StampStats stamps = stampRows(ipgKey, rows, costPool, problems, logCtx);
 
             List<ImpIpgLoadMonfRow> afterD = stagingService.listRowsByMonf(monfKey);
-            OgStats ogStats = stampOg(afterD, branchByRow, problems, logCtx);
+            OgStats ogStats = stampOg(monf, afterD, branchByRow, problems, logCtx);
             List<ImpIpgLoadMonfRow> afterE = stagingService.listRowsByMonf(monfKey);
             int orphanCount = countOrphans(afterE);
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
@@ -278,17 +289,22 @@ public class ImpIpgLoadMonfProgPrepService {
             limColumn = "лимит";
         }
         int sumFirst = monf.iilmSumFirst() != null ? monf.iilmSumFirst() : 1;
+        String branchColumn = monf.iilmBranchColumn();
         logCtx.append(INFO, FILE, FILE_RESOLVE_OK,
                 "Файл: <code>" + ImpIpgLoadLogContext.esc(resolvedPath)
                         + "</code> · sheet="
-                        + ImpIpgLoadLogContext.esc(nullToDash(monf.iilmSheet())));
+                        + ImpIpgLoadLogContext.esc(nullToDash(monf.iilmSheet()))
+                        + " · branchColumn="
+                        + ImpIpgLoadLogContext.esc(
+                                branchColumn == null || branchColumn.isBlank() ? "—" : branchColumn));
         return parser.parse(
                 path,
                 monf.iilmSheet(),
                 limColumn,
                 monf.iilmQuarter(),
                 sumFirst,
-                loadCostPool().names());
+                loadCostPool().names(),
+                branchColumn);
     }
 
     private List<ImpIpgMonfParseRow> filterBySchemes(
@@ -447,14 +463,33 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     private OgStats stampOg(
+            ImpIpgLoadMonf monf,
             List<ImpIpgLoadMonfRow> rows,
             Map<Integer, String> branchByRow,
             List<String> problems,
             ImpIpgLoadLogContext logCtx) {
-        OgNamePool pool = loadOgNamePool();
+        if (branchByRow.isEmpty()) {
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                    "E skip: нет меток филиала (branchColumn пуст или колонка не найдена)");
+            return new OgStats(0, 0);
+        }
+        if (monf.iilmUtPl() == null) {
+            addProblem(problems, "E: нет utPl на Monf — алиасы зоны агента недоступны");
+            logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
+                    "E skip: utPl не задан · labels=" + branchByRow.size());
+            return new OgStats(0, branchByRow.size());
+        }
+        IpgUtPl plan = utPlDao.findUtPlByKey(monf.iilmUtPl())
+                .orElseThrow(() -> new DaoException("ipgUtPl не найден: " + monf.iilmUtPl()));
+        int agKey = plan.iuplAg();
+        List<IpgLdMOgAlias> aliases = aliasService.listByAg(agKey);
+        Map<String, Integer> aliasToOg = new HashMap<>();
+        for (IpgLdMOgAlias alias : aliases) {
+            aliasToOg.put(alias.ildaAlias(), alias.ildaOg());
+        }
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "E ogNmF pool: " + pool.nameToKey().size()
-                        + " · ambiguousNames=" + pool.ambiguous().size());
+                "E LdM aliases ag=" + agKey + " · pool=" + aliasToOg.size()
+                        + " · labels=" + branchByRow.size());
         int stamped = 0;
         int unresolved = 0;
         for (ImpIpgLoadMonfRow row : rows) {
@@ -462,18 +497,15 @@ public class ImpIpgLoadMonfProgPrepService {
             if (label == null || label.isBlank()) {
                 continue;
             }
-            String trimmed = label.trim();
-            if (pool.ambiguous().contains(trimmed)) {
-                unresolved++;
-                addProblem(problems, "E row " + row.iilmrExcelRow() + " «" + trimmed
-                        + "»: >1 ogKey в ogNmF");
+            String trimmed = DefaultIpgLdMOgAliasService.normalizeAlias(label);
+            if (trimmed == null) {
                 continue;
             }
-            Integer ogKey = pool.nameToKey().get(trimmed);
+            Integer ogKey = aliasToOg.get(trimmed);
             if (ogKey == null) {
                 unresolved++;
                 addProblem(problems, "E row " + row.iilmrExcelRow() + " «" + trimmed
-                        + "»: нет точного ogNmF (оператор: Excel/справочник)");
+                        + "»: нет алиаса в зоне ag=" + agKey);
                 continue;
             }
             stagingService.updateRow(withOg(row, ogKey));
@@ -579,33 +611,6 @@ public class ImpIpgLoadMonfProgPrepService {
                 row.iilmrNote(), row.iilmrCreated());
     }
 
-    private OgNamePool loadOgNamePool() {
-        String schema = schema();
-        String sql = "SELECT ogKey, ogNm255 FROM " + schema + ".ogNmF_allVariantsNoRepeat";
-        Map<String, Integer> nameToKey = new HashMap<>();
-        Set<String> ambiguous = new HashSet<>();
-        try (Connection connection = connectionFactory.createConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet resultSet = statement.executeQuery()) {
-            while (resultSet.next()) {
-                int key = resultSet.getInt(1);
-                String name = resultSet.getString(2);
-                if (name == null || name.isBlank()) {
-                    continue;
-                }
-                String trimmed = name.trim();
-                Integer prev = nameToKey.putIfAbsent(trimmed, key);
-                if (prev != null && !prev.equals(key)) {
-                    nameToKey.remove(trimmed);
-                    ambiguous.add(trimmed);
-                }
-            }
-        } catch (SQLException exception) {
-            log.log(Level.WARNING, "Не удалось загрузить ogNmF_allVariantsNoRepeat", exception);
-        }
-        return new OgNamePool(Map.copyOf(nameToKey), Set.copyOf(ambiguous));
-    }
-
     private CostPool loadCostPool() {
         String schema = schema();
         String sql = "SELECT iciKey, iciName FROM " + schema + ".ipgCostItsNmAll";
@@ -670,8 +675,5 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     private record OgStats(int stamped, int unresolved) {
-    }
-
-    private record OgNamePool(Map<String, Integer> nameToKey, Set<String> ambiguous) {
     }
 }

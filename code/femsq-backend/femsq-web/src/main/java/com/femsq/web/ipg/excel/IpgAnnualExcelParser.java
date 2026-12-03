@@ -97,11 +97,16 @@ public class IpgAnnualExcelParser {
 
     /**
      * Разбор плоских строк A..H (для unit-тестов без POI-файла).
+     * <p>
+     * Колонка «№» ({@code nnn}/{@code ipgpNum}): константа из A сохраняется; пустая A
+     * (в т.ч. после отбрасывания формулы в {@link #formatNnnCell}) → порядковый номер
+     * листа L в порядке файла (1…N), как Access / COUNTA имён.
      */
     List<ImpIpgStagingDraft> parseRows(String sheetName, List<String[]> rows) {
         List<ImpIpgStagingDraft> out = new ArrayList<>();
         Deque<StackFrame> stack = new ArrayDeque<>();
         boolean started = false;
+        int leafSeq = 0;
 
         for (int i = 0; i < rows.size(); i++) {
             String[] cols = rows.get(i);
@@ -126,9 +131,11 @@ public class IpgAnnualExcelParser {
             }
 
             if (isLeaf(a, b)) {
+                leafSeq++;
+                String nnn = a.isEmpty() ? Integer.toString(leafSeq) : a;
                 Integer parentIdx = stack.isEmpty() ? null : stack.peekLast().index();
                 List<String> path = pathTitles(stack, out);
-                String ctx = buildLeafCtx(sheetName, excelRow, path, b, a.isEmpty() ? null : a, c, d, e, f, g, h);
+                String ctx = buildLeafCtx(sheetName, excelRow, path, b, nnn, c, d, e, f, g, h);
                 out.add(new ImpIpgStagingDraft(excelRow, "L", c.isEmpty() ? b : c, parentIdx, ctx));
                 continue;
             }
@@ -228,12 +235,35 @@ public class IpgAnnualExcelParser {
         for (int r = 0; r <= last; r++) {
             Row row = sheet.getRow(r);
             String[] cols = new String[8];
-            for (int c = 0; c < 8; c++) {
+            // A («№»): формулы не читаем — кэш AGGREGATE/COUNTA часто устаревший (sql_iii).
+            cols[0] = row == null ? "" : formatNnnCell(row.getCell(0));
+            for (int c = 1; c < 8; c++) {
                 cols[c] = row == null ? "" : formatCell(row.getCell(c), evaluator);
             }
             rows.add(cols);
         }
         return rows;
+    }
+
+    /**
+     * Значение колонки «№» для парсера.
+     * <p>
+     * Формулы ({@code AGGREGATE(3,…)} / COUNTA имён и т.п.) отбрасываются: POI отдаёт
+     * закэшированный результат без пересчёта Excel, из‑за чего на одном файле появляются
+     * массовые дубли {@code ipgpNum}. Константы и пустые ячейки проходят как есть;
+     * пустые на листьях нумерует {@link #parseRows}.
+     *
+     * @param cell ячейка A или {@code null}
+     * @return текст номера или пустая строка
+     */
+    static String formatNnnCell(Cell cell) {
+        if (cell == null) {
+            return "";
+        }
+        if (cell.getCellType() == CellType.FORMULA) {
+            return "";
+        }
+        return formatStaticCell(cell);
     }
 
     private String formatCell(Cell cell, FormulaEvaluator evaluator) {
@@ -245,16 +275,34 @@ public class IpgAnnualExcelParser {
             type = cell.getCachedFormulaResultType();
         }
         if (type == CellType.NUMERIC) {
-            double value = cell.getNumericCellValue();
-            if (value == Math.rint(value) && Math.abs(value) < 1_000_000_000d) {
-                return Long.toString((long) value);
-            }
-            // R-MONEY-AGG: квант млн ₽ = scale 8 (ADR 012); целые уже выше
-            return FemsqMoney.roundMln(BigDecimal.valueOf(value))
-                    .stripTrailingZeros()
-                    .toPlainString();
+            return formatNumeric(cell.getNumericCellValue());
         }
         return formatter.formatCellValue(cell, evaluator);
+    }
+
+    /** Число/текст без формул (колонка A после отсечения FORMULA). */
+    private static String formatStaticCell(Cell cell) {
+        CellType type = cell.getCellType();
+        if (type == CellType.NUMERIC) {
+            return formatNumeric(cell.getNumericCellValue());
+        }
+        if (type == CellType.STRING) {
+            return cell.getStringCellValue() == null ? "" : cell.getStringCellValue();
+        }
+        if (type == CellType.BOOLEAN) {
+            return Boolean.toString(cell.getBooleanCellValue());
+        }
+        return "";
+    }
+
+    private static String formatNumeric(double value) {
+        if (value == Math.rint(value) && Math.abs(value) < 1_000_000_000d) {
+            return Long.toString((long) value);
+        }
+        // R-MONEY-AGG: квант млн ₽ = scale 8 (ADR 012); целые уже выше
+        return FemsqMoney.roundMln(BigDecimal.valueOf(value))
+                .stripTrailingZeros()
+                .toPlainString();
     }
 
     private static boolean isHeader(String a, String b, String c) {

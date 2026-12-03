@@ -4,7 +4,7 @@
  * Порядок cmm: «старые» сразу после фактов предшествующего среза; {@code *_new} — в конце.
  */
 
-import type { FemsqTableColumn } from 'fequlib';
+import { formatMoney as formatMoneyLib, type FemsqTableColumn } from 'fequlib';
 
 import type { SudzRsltDebt, SudzRsltPeriod } from '@/types/sudz';
 
@@ -428,16 +428,11 @@ function isoToday(): string {
 }
 
 /**
- * Формат суммы близко к Excel (₽).
+ * Формат суммы ₽ (канон R-MONEY-AGG display) + суффикс для Excel-предпросмотра.
  */
 export function formatMoney(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) {
     return '';
   }
-  return (
-    new Intl.NumberFormat('ru-RU', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(value) + ' ₽'
-  );
+  return formatMoneyLib(value, { currencySuffix: ' ₽' });
 }

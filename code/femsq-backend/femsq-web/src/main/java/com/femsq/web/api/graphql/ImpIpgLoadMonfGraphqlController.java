@@ -122,7 +122,8 @@ public class ImpIpgLoadMonfGraphqlController {
                 input.limColumn(),
                 quarter,
                 input.sumFirst(),
-                input.note()));
+                input.note(),
+                input.branchColumn()));
     }
 
     @MutationMapping
@@ -139,7 +140,8 @@ public class ImpIpgLoadMonfGraphqlController {
                 input.limColumn(),
                 quarter,
                 input.sumFirst(),
-                input.note()));
+                input.note(),
+                input.branchColumn()));
     }
 
     @MutationMapping
@@ -298,7 +300,8 @@ public class ImpIpgLoadMonfGraphqlController {
                 row.iilmNote(),
                 row.iilmCreated() != null ? row.iilmCreated().toString() : null,
                 row.iilmResults(),
-                row.iilmStcFilter());
+                row.iilmStcFilter(),
+                row.iilmBranchColumn());
     }
 
     @MutationMapping
@@ -320,7 +323,8 @@ public class ImpIpgLoadMonfGraphqlController {
             String limColumn,
             Boolean quarter,
             Integer sumFirst,
-            String note) {
+            String note,
+            String branchColumn) {
     }
 
     public record UpdateImpIpgLoadMonfInput(
@@ -331,6 +335,7 @@ public class ImpIpgLoadMonfGraphqlController {
             String limColumn,
             Boolean quarter,
             Integer sumFirst,
-            String note) {
+            String note,
+            String branchColumn) {
     }
 }

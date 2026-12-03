@@ -1,7 +1,7 @@
 package com.femsq.web.api.dto;
 
 /**
- * DTO строки {@code ags.impIpgLoadMonf} (C2 §6 · §6.9.1).
+ * DTO строки {@code ags.impIpgLoadMonf} (C2 §6 · §6.9.1 · §6.9.3).
  */
 public record ImpIpgLoadMonfDto(
         int id,
@@ -19,5 +19,7 @@ public record ImpIpgLoadMonfDto(
         /** HTML-лог разбора/применения. */
         String logHtml,
         /** Профиль PART: ALL|TRIPLET|CUSTOM:… (null=ALL). */
-        String stcFilter) {
+        String stcFilter,
+        /** Якорь колонки филиала; null/blank = не читать (§6.9.3). */
+        String branchColumn) {
 }

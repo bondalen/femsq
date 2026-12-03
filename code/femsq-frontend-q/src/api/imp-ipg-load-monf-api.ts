@@ -23,6 +23,8 @@ export interface ImpIpgLoadMonfDto {
   logHtml?: string | null;
   /** §6.9.1: ALL | TRIPLET | CUSTOM:… (null=ALL). */
   stcFilter?: string | null;
+  /** §6.9.3: якорь колонки филиала; пусто = не читать. */
+  branchColumn?: string | null;
 }
 
 /** Ввод создания. */
@@ -36,6 +38,7 @@ export interface CreateImpIpgLoadMonfInput {
   quarter?: boolean | null;
   sumFirst?: number | null;
   note?: string | null;
+  branchColumn?: string | null;
 }
 
 /** Ввод обновления. */
@@ -48,6 +51,7 @@ export interface UpdateImpIpgLoadMonfInput {
   quarter?: boolean | null;
   sumFirst?: number | null;
   note?: string | null;
+  branchColumn?: string | null;
 }
 
 /** Строка staging parse (§6.5). */
@@ -110,6 +114,7 @@ const MONF_FIELDS = `
   created
   logHtml
   stcFilter
+  branchColumn
 `;
 
 const UPDATE_MONF_STC_FILTER = gql`
@@ -497,5 +502,145 @@ export async function updateImpIpgLoadMonfStcFilter(
     return data.updateImpIpgLoadMonfStcFilter as ImpIpgLoadMonfDto;
   } catch (error) {
     throw wrapApolloError(error, 'updateImpIpgLoadMonfStcFilter');
+  }
+}
+
+/** Окно схемы fSh (§6.6.3 / §6.12). */
+export interface ImpIpgLoadMonfShDto {
+  id: number;
+  monfKey: number;
+  schemeKey: number;
+  num: number;
+  startRow: number;
+  endRow: number;
+  note?: string | null;
+  created?: string | null;
+}
+
+export interface CreateImpIpgLoadMonfShInput {
+  monfKey: number;
+  schemeKey: number;
+  num?: number | null;
+  startRow: number;
+  endRow: number;
+  note?: string | null;
+}
+
+export interface UpdateImpIpgLoadMonfShInput {
+  schemeKey: number;
+  num?: number | null;
+  startRow: number;
+  endRow: number;
+  note?: string | null;
+}
+
+const IMP_IPG_LOAD_MONF_SHS = gql`
+  query ImpIpgLoadMonfShs($monfKey: Int!) {
+    impIpgLoadMonfShs(monfKey: $monfKey) {
+      id
+      monfKey
+      schemeKey
+      num
+      startRow
+      endRow
+      note
+      created
+    }
+  }
+`;
+
+const CREATE_IMP_IPG_LOAD_MONF_SH = gql`
+  mutation CreateImpIpgLoadMonfSh($input: CreateImpIpgLoadMonfShInput!) {
+    createImpIpgLoadMonfSh(input: $input) {
+      id
+      monfKey
+      schemeKey
+      num
+      startRow
+      endRow
+      note
+      created
+    }
+  }
+`;
+
+const UPDATE_IMP_IPG_LOAD_MONF_SH = gql`
+  mutation UpdateImpIpgLoadMonfSh($id: Int!, $input: UpdateImpIpgLoadMonfShInput!) {
+    updateImpIpgLoadMonfSh(id: $id, input: $input) {
+      id
+      monfKey
+      schemeKey
+      num
+      startRow
+      endRow
+      note
+      created
+    }
+  }
+`;
+
+const DELETE_IMP_IPG_LOAD_MONF_SH = gql`
+  mutation DeleteImpIpgLoadMonfSh($id: Int!) {
+    deleteImpIpgLoadMonfSh(id: $id)
+  }
+`;
+
+/** Список окон схем Monf. */
+export async function fetchImpIpgLoadMonfShs(
+  monfKey: number
+): Promise<ImpIpgLoadMonfShDto[]> {
+  try {
+    const { data } = await apolloClient.query({
+      query: IMP_IPG_LOAD_MONF_SHS,
+      variables: { monfKey },
+      fetchPolicy: 'network-only'
+    });
+    return (data?.impIpgLoadMonfShs ?? []) as ImpIpgLoadMonfShDto[];
+  } catch (error) {
+    throw wrapApolloError(error, 'impIpgLoadMonfShs');
+  }
+}
+
+/** Создать окно схемы. */
+export async function createImpIpgLoadMonfSh(
+  input: CreateImpIpgLoadMonfShInput
+): Promise<ImpIpgLoadMonfShDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: CREATE_IMP_IPG_LOAD_MONF_SH,
+      variables: { input }
+    });
+    return data.createImpIpgLoadMonfSh as ImpIpgLoadMonfShDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'createImpIpgLoadMonfSh');
+  }
+}
+
+/** Обновить окно схемы. */
+export async function updateImpIpgLoadMonfSh(
+  id: number,
+  input: UpdateImpIpgLoadMonfShInput
+): Promise<ImpIpgLoadMonfShDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: UPDATE_IMP_IPG_LOAD_MONF_SH,
+      variables: { id, input }
+    });
+    return data.updateImpIpgLoadMonfSh as ImpIpgLoadMonfShDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'updateImpIpgLoadMonfSh');
+  }
+}
+
+/** Удалить окно схемы. */
+export async function deleteImpIpgLoadMonfSh(id: number): Promise<boolean> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: DELETE_IMP_IPG_LOAD_MONF_SH,
+      variables: { id }
+    });
+    return Boolean(data?.deleteImpIpgLoadMonfSh);
+  } catch (error) {
+    throw wrapApolloError(error, 'deleteImpIpgLoadMonfSh');
   }
 }

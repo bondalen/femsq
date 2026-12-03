@@ -1,7 +1,7 @@
 # §3.2.0 Prep — загрузка пунктов из staging (ИП A / load8)
 
 **Дата:** 2026-11-24  
-**lastUpdated:** 2026-11-25  
+**lastUpdated:** 2026-12-03  
 **Задача:** 0081 · план C2 **§3.2.0–3.2.3**  
 **Стенд:** `FishEye_prod_noM6` · JAR `0.1.0.396-SNAPSHOT`  
 **Контракт:** [26-1124-c2-o1-excel-load-contract.md](./26-1124-c2-o1-excel-load-contract.md) §5.6–5.7  
@@ -45,7 +45,7 @@
 | `ipgPn` | CreateIpgPnInput | Источник из staging |
 |---------|------------------|---------------------|
 | `ipgpIpg` | ✅ | load→`ipg` (A=27) |
-| `ipgpNum` | ✅ optional | `iiCtx.nnn` |
+| `ipgpNum` | ✅ optional | `iiCtx.nnn` (формулы A → seq; [formula-cache](./26-1203-c2-ipgpnum-formula-cache.md)) |
 | `ipgpCstAgPn` | ✅ **int FK** | lookup `cstAgPn.cstapIpgPnN` = `iiCtx.cstAgPn` |
 | `ipgpSh` | ✅ | §3.2.3 / §3.7 (prev-IP / else **2**) |
 | `ipgpSmTtl/Wrk/Equ/Oth` | ✅ | `iiCtx.ttl/work/equip/others` |

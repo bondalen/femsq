@@ -52,10 +52,11 @@ public class IpgMonfExcelParser {
      *
      * @param filePath     путь xlsx
      * @param sheetHint    имя листа или null/blank → авто
-     * @param limColumn    подстрока заголовка колонки лимита (обязательна)
-     * @param quarter      true = 16 чисел Q+M
-     * @param sumFirst     смещение первой суммы от колонки лимита (≥0)
-     * @param costItsNames имена направлений затрат (точный match Access) — отсев
+     * @param limColumn     подстрока заголовка колонки лимита (обязательна)
+     * @param quarter       true = 16 чисел Q+M
+     * @param sumFirst      смещение первой суммы от колонки лимита (≥0)
+     * @param costItsNames  имена направлений затрат (точный match Access) — отсев
+     * @param branchColumn  якорь колонки филиала; null/blank → филиалы не читаются (§6.9.3)
      */
     public ParseOutcome parse(
             Path filePath,
@@ -63,7 +64,8 @@ public class IpgMonfExcelParser {
             String limColumn,
             boolean quarter,
             int sumFirst,
-            Set<String> costItsNames) {
+            Set<String> costItsNames,
+            String branchColumn) {
         Objects.requireNonNull(filePath, "filePath");
         if (limColumn == null || limColumn.isBlank()) {
             throw new IpgMonfExcelException("Не задан якорь колонки лимита (limColumn)");
@@ -80,7 +82,7 @@ public class IpgMonfExcelParser {
         try (InputStream inputStream = Files.newInputStream(filePath);
              Workbook workbook = WorkbookFactory.create(inputStream)) {
             Sheet sheet = selectSheet(workbook, sheetHint);
-            return parseSheet(sheet, limColumn.trim(), quarter, sumFirst, costNames);
+            return parseSheet(sheet, limColumn.trim(), quarter, sumFirst, costNames, branchColumn);
         } catch (IpgMonfExcelException exception) {
             throw exception;
         } catch (IOException exception) {
@@ -99,10 +101,11 @@ public class IpgMonfExcelParser {
             String limColumn,
             boolean quarter,
             int sumFirst,
-            Set<String> costNames) {
+            Set<String> costNames,
+            String branchColumn) {
         int codeCol = findCodeColumn(sheet);
         int limCol = findLimColumn(sheet, limColumn);
-        int branchCol = findBranchColumn(sheet);
+        int branchCol = findBranchColumn(sheet, branchColumn);
         if (codeCol < 0) {
             throw new IpgMonfExcelException(
                     "На листе «" + sheet.getSheetName() + "» не найден якорь колонки кода");
@@ -262,11 +265,14 @@ public class IpgMonfExcelParser {
     }
 
     /**
-     * Колонка «Филиал» (ProgPrep E); -1 если нет — E/G без меток.
+     * Колонка филиала по якорю Monf (§6.9.3); -1 если якорь пуст или не найден.
      */
-    private int findBranchColumn(Sheet sheet) {
+    private int findBranchColumn(Sheet sheet, String branchColumn) {
+        if (branchColumn == null || branchColumn.isBlank()) {
+            return -1;
+        }
         int scanRows = Math.min(sheet.getLastRowNum(), 30);
-        return findHeaderContaining(sheet, scanRows, "Филиал", false);
+        return findHeaderContaining(sheet, scanRows, branchColumn.trim(), false);
     }
 
     /**

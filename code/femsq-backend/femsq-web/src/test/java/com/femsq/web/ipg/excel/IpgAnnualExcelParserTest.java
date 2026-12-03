@@ -135,6 +135,39 @@ class IpgAnnualExcelParserTest {
         IpgAnnualExcelParser.ParseOutcome outcome = parser.parse(path);
         assertEquals(54, outcome.sectionCount());
         assertEquals(663, outcome.leafCount());
+        // Формулы AGGREGATE в A отбрасываются → порядковые 1…663 без дублей
+        java.util.Set<String> nnns = new java.util.HashSet<>();
+        int leafOrd = 0;
+        for (ImpIpgStagingDraft d : outcome.drafts()) {
+            if (!"L".equals(d.rowKind())) {
+                continue;
+            }
+            leafOrd++;
+            String expect = "\"nnn\":\"" + leafOrd + "\"";
+            assertTrue(d.ctx().contains(expect), "leaf #" + leafOrd + " ctx=" + d.ctx());
+            assertTrue(nnns.add(Integer.toString(leafOrd)));
+        }
+        assertEquals(663, nnns.size());
+    }
+
+    /**
+     * Пустая колонка «№» на листьях → последовательный nnn 1…N (как после отброса формул).
+     */
+    @Test
+    void parseRows_emptyNnnGetsSequentialLeafOrdinal() {
+        List<String[]> rows = new ArrayList<>();
+        rows.add(new String[] {"№", "Код", "Наименование", "", "", "", "", ""});
+        rows.add(new String[] {"", "План капитального строительства", "", "", "", "", "", ""});
+        rows.add(new String[] {"", "051-2000001", "A", "1", "", "", "", ""});
+        rows.add(new String[] {"", "051-2000002", "B", "1", "", "", "", ""});
+        rows.add(new String[] {"9", "051-2000003", "C const", "1", "", "", "", ""});
+
+        List<ImpIpgStagingDraft> drafts = parser.parseRows("t", rows);
+        List<ImpIpgStagingDraft> leaves = drafts.stream().filter(d -> "L".equals(d.rowKind())).toList();
+        assertEquals(3, leaves.size());
+        assertTrue(leaves.get(0).ctx().contains("\"nnn\":\"1\""));
+        assertTrue(leaves.get(1).ctx().contains("\"nnn\":\"2\""));
+        assertTrue(leaves.get(2).ctx().contains("\"nnn\":\"9\""));
     }
 
     static boolean sampleSql0Exists() {

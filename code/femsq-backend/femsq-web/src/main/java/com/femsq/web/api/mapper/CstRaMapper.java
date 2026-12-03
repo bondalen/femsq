@@ -2,7 +2,7 @@ package com.femsq.web.api.mapper;
 
 import com.femsq.database.model.CstAgPnSiteLookup;
 import com.femsq.database.model.CstRaListEntry;
-import com.femsq.database.model.RaPeriodLookup;
+import com.femsq.database.model.RaPeriod;
 import com.femsq.database.model.RaReport;
 import com.femsq.database.model.RaSumm;
 import com.femsq.web.api.dto.CstAgPnSiteLookupDto;
@@ -179,12 +179,23 @@ public class CstRaMapper {
         );
     }
 
-    public RaPeriodLookupDto toDto(RaPeriodLookup lookup) {
-        return new RaPeriodLookupDto(lookup.key(), lookup.p());
+    /**
+     * Enriched lookup периода (Access {@code ra_period_choice}).
+     */
+    public RaPeriodLookupDto toDto(RaPeriod period) {
+        return new RaPeriodLookupDto(
+                period.key(),
+                period.p(),
+                period.y(),
+                period.m(),
+                period.rapDatePeriod(),
+                period.label(),
+                period.yyyy(),
+                period.mCs());
     }
 
-    public List<RaPeriodLookupDto> toPeriodDto(List<RaPeriodLookup> lookups) {
-        return lookups.stream().map(this::toDto).collect(Collectors.toList());
+    public List<RaPeriodLookupDto> toPeriodDto(List<RaPeriod> periods) {
+        return periods.stream().map(this::toDto).collect(Collectors.toList());
     }
 
     public CstAgPnSiteLookupDto toDto(CstAgPnSiteLookup lookup) {

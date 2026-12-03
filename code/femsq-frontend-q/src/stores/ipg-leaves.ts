@@ -7,7 +7,10 @@ import { defineStore } from 'pinia';
 
 import {
   applyImpIpgPoints,
+  createImpIpgLoad,
+  deleteImpIpgLoad,
   getImpIpgLoads,
+  updateImpIpgLoad,
   type ImpIpgLoadDto,
   type ImpIpgPointsApplyResultDto
 } from '@/api/imp-ipg-load-api';
@@ -351,6 +354,81 @@ export const useIpgLeavesStore = defineStore('ipgLeaves', () => {
   }
 
   /**
+   * Создать сессию load (§6.12.1).
+   */
+  async function createLoad(input: {
+    name: string;
+    filePath?: string | null;
+    note?: string | null;
+  }): Promise<ImpIpgLoadDto> {
+    const ipgKey = selectedIpgKey.value;
+    if (ipgKey == null) {
+      throw new Error('Выберите инвестпрограмму');
+    }
+    mutating.value = true;
+    error.value = null;
+    try {
+      const created = await createImpIpgLoad({
+        ipgKey,
+        name: input.name,
+        filePath: input.filePath,
+        note: input.note
+      });
+      await fetchLoads(ipgKey);
+      selectedLoadKey.value = created.id;
+      return created;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      mutating.value = false;
+    }
+  }
+
+  /**
+   * Обновить сессию load.
+   */
+  async function updateLoad(
+    id: number,
+    input: { name: string; filePath?: string | null; note?: string | null }
+  ): Promise<ImpIpgLoadDto> {
+    mutating.value = true;
+    error.value = null;
+    try {
+      const updated = await updateImpIpgLoad(id, input);
+      loads.value = loads.value.map((item) => (item.id === id ? updated : item));
+      return updated;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      mutating.value = false;
+    }
+  }
+
+  /**
+   * Удалить сессию load.
+   */
+  async function removeLoad(id: number): Promise<void> {
+    mutating.value = true;
+    error.value = null;
+    try {
+      const ok = await deleteImpIpgLoad(id);
+      if (!ok) {
+        throw new Error('deleteImpIpgLoad вернул false');
+      }
+      if (selectedIpgKey.value != null) {
+        await fetchLoads(selectedIpgKey.value);
+      }
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      mutating.value = false;
+    }
+  }
+
+  /**
    * Apply пунктов из staging (§3.2.8.3): Проверить=dryRun / Загрузить=commit.
    *
    * @param dryRun true — превью без записи
@@ -597,6 +675,9 @@ export const useIpgLeavesStore = defineStore('ipgLeaves', () => {
     selectProgram,
     fetchLoads,
     selectLoad,
+    createLoad,
+    updateLoad,
+    removeLoad,
     applySelectedPoints,
     ensureStructure,
     selectTreeNode,

@@ -27,6 +27,7 @@
     <InvestmentProgramsView v-else-if="connection.activeView === 'investment-programs'" />
     <ReportsCatalog v-else-if="connection.activeView === 'reports'" />
     <AuditsView v-else-if="connection.activeView === 'audits'" />
+    <RaPeriodsView v-else-if="connection.activeView === 'ra-periods'" />
     <SudzPortfolioView v-else-if="connection.activeView === 'sudz-portfolio'" />
     <SudzDebtsView v-else-if="connection.activeView === 'sudz-debts'" />
     <SudzDbtCanonView v-else-if="connection.activeView === 'sudz-dbt-canon'" />
@@ -108,6 +109,7 @@ import CostStructureView from '@/views/cost-structure/CostStructureView.vue';
 import InvestmentProgramsView from '@/views/investment-programs/InvestmentProgramsView.vue';
 import ReportsCatalog from '@/modules/reports/views/ReportsCatalog.vue';
 import AuditsView from '@/views/audits/AuditsView.vue';
+import RaPeriodsView from '@/views/ra-periods/RaPeriodsView.vue';
 import TestGridView from '@/views/TestGridView.vue';
 import type { ActiveView, ConnectionFormValues } from '@/stores/connection';
 import { useConnectionStore } from '@/stores/connection';

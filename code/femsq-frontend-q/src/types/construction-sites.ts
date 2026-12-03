@@ -196,9 +196,44 @@ export interface RaSummCreateRequest {
 
 export type RaSummUpdateRequest = RaSummCreateRequest;
 
+/** Lookup / период ags.ra_period (enriched §7.2). */
 export interface RaPeriodLookupDto {
   key: number;
   p: string;
+  y?: number | null;
+  m?: number | null;
+  rapDatePeriod?: string | null;
+  label?: string | null;
+  yyyy?: number | null;
+  mCs?: string | null;
+}
+
+export type RaPeriodDto = RaPeriodLookupDto;
+
+export interface RaPeriodYearLookupDto {
+  yKey: number;
+  yyyy: number;
+}
+
+export interface RaPeriodMonthLookupDto {
+  mKey: number;
+  mCs: string;
+}
+
+/** Create/update: только y/m/p; дата — computed в БД. */
+export interface RaPeriodWriteRequest {
+  y: number;
+  m: number;
+  p: string;
+}
+
+/** Отправитель периода (distinct og). */
+export interface RaPeriodSenderDto {
+  periodKey: number;
+  ogKey: number;
+  ogNm?: string | null;
+  raCount: number;
+  rcCount: number;
 }
 
 export interface CstAgPnSiteLookupDto {

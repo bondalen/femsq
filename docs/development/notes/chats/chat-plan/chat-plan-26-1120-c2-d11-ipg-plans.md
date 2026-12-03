@@ -1,15 +1,21 @@
 # План: C2 / D1.1 — ввод ИП, цепочек, планов и лимитов в FEMSQ (DEV)
 
 **Дата создания:** 2026-11-20  
-**Последнее обновление:** 2026-12-02  
+**Последнее обновление:** 2026-12-03  
 **Образцы загрузки ИП:** `/mnt/nb-win-share/femsq/excel/2026-1120/ipg-sql-load/` (README там же)  
 **Проект:** FEMSQ  
-**Версия плана:** 0.16.19  
-**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.1 ✅** · **§6.9.2** ☐ ← next · затем хвост §6.9 / §7  
+**Версия плана:** 0.16.35  
+**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.10** ⏸ · **§6.11** контракт ✅ · **§6.12** 🔶 next **6.12.6** accept · **§7 ✅** · §8 после 6.10/6.12  
  
 **§6 LdM note:** [notes/26-1127-c2-o6-ldm-monf.md](./notes/26-1127-c2-o6-ldm-monf.md) · SQL `26-1127-imp-ipg-load-monf/` · staging `26-1202-imp-ipg-load-monf-staging/`  
 **§6.9.1 stCost:** [notes/26-1202-c2-ldm-69-stcost-part.md](./notes/26-1202-c2-ldm-69-stcost-part.md) · DDL `26-1202-imp-ipg-load-monf-stc-filter/`  
 **§6.9.2 UI-smoke A+B:** [notes/26-1202-c2-ldm-692-ui-smoke-ab.md](./notes/26-1202-c2-ldm-692-ui-smoke-ab.md) — LdM + грид «Планы» в Cursor browser  
+**§6.9.3 филиалы:** [notes/26-1203-c2-ldm-branch-alias.md](./notes/26-1203-c2-ldm-branch-alias.md) — `branchColumn` + `ipgLdMOgAlias` UNIQUE(ag, alias)  
+**§6.10 операторский accept UI:** [notes/26-1203-c2-ldm-610-operator-ui-accept.md](./notes/26-1203-c2-ldm-610-operator-ui-accept.md) — ⏸ до §6.12 (accept на новом UI)  
+**§6.11 покрытие Rslt:** [notes/26-1203-c2-ldm-611-coverage-rslt.md](./notes/26-1203-c2-ldm-611-coverage-rslt.md) — вариант A · lazy · зерно+agg · вкладка-заглушка в 6.12  
+**§6.12 раскладка UI LdM + сессии load:** [notes/26-1203-c2-ldm-612-ui-layout.md](./notes/26-1203-c2-ldm-612-ui-layout.md) — Сессии загрузки · полосы · Общая/Ход/Покрытие  
+**`ipgpNum` / формулы Excel:** [notes/26-1203-c2-ipgpnum-formula-cache.md](./notes/26-1203-c2-ipgpnum-formula-cache.md) — фикс парсера + renumber ipg 30 ✅  
+**§7 G5 / 2.1.0:** [notes/26-1203-c2-g5-ra-period-sender.md](./notes/26-1203-c2-g5-ra-period-sender.md) — периоды `ra_period` + отправители (MVP)  
 
 **§6.6.1 блоки:** [ldm-decomp-graph](./notes/26-1130-c2-ldm-decomp-graph.md)  
 **§6.6.2 алгоритм:** [ldm-table-to-db](./notes/26-1202-c2-ldm-table-to-db.md) — design gate ✅  
@@ -132,7 +138,7 @@
 | **G2** | 1.2 | `ipg>LdM_*`, `ipgCh>impNewSumCompare` | Excel → staging Access `ipgLdM*` → `UPDATE ags.ipgPn` / `ags.ipgUtPlP`; сравнение сумм | нет |
 | **G3** | 1.3 | `ipg>Pn_*`, `ipg>UtPl*`, `…UtPlPnLm*`, класс `ipgPnLim` | Помесячные планы (`ipgUtPlP` M01…M12), лимиты по stCost (`ipgUtPlPnLmMn`), `ipgPnLim` | нет (на DEV есть fixture К-12/К-13) |
 | **G4** | 1.4 | `stNet*`, `stCost*`, `stIpg*`, `ipgSt*`, `ipgStRlSh*` | Справочники сетей/статей/связей разделов ИП | **CRUD** stIpg/stCost (+ cstAgPn); `ipgSh` lookup; §5 ✅ |
-| **G5** | 2.1.0 | `yyyy>ra_period*`, `…>sender`, `yyyy_ra_period_f*` | Периоды RA (`ags.ra_period`) и отправители — подготовка к типу 5 | нет |
+| **G5** | 2.1.0 | `yyyy>ra_period*`, `…>sender`, `yyyy_ra_period_f*` | Периоды RA (`ags.ra_period`); sender = distinct `ra_org_sender` | ✅ §7 MVP; period_f → C3 |
 | **G19** | опора | классы `ipg*`, `stCost`, … | Семантика полей при реализации | разбор по касанию |
 
 ---
@@ -449,23 +455,71 @@
 │     │  ├─ 6.9.1.8 Compare PART / ось C                      ✅
 │     │  ├─ 6.9.1.9 UI пресеты ALL/Тройка (+ CUSTOM later)    ✅ MVP
 │     │  └─ 6.9.1.10 Smoke 014/051 + регрессия @212           ✅
-│     └─ 6.9.2 UI-smoke A+B (Cursor browser ≈ оператор)       ☐ ← active
-│           note: [26-1202-…-692-ui-smoke-ab](./notes/26-1202-c2-ldm-692-ui-smoke-ab.md)
-│        ├─ 6.9.2.0 Контракт / DoD A+B / запреты              ✅ 2026-12-02
-│        ├─ 6.9.2.1 Prep: FE→Boot, шара, UI→noM6              ☐
-│        ├─ 6.9.2.2 (опц.) data-test ячейки грида + monf UtPl ☐
-│        ├─ 6.9.2.3 A: LdM 014 TRIPLET полный цикл            ☐
-│        ├─ 6.9.2.4 B: грид «Планы» месяц + откат             ☐
-│        ├─ 6.9.2.5 (опц.) 051 slice                         ☐
-│        └─ 6.9.2.6 Фиксация note + журнал                   ☐
+│     ├─ 6.9.2 UI-smoke A+B (Cursor browser ≈ оператор)       ✅ 2026-12-03
+│     │     note: [26-1202-…-692-ui-smoke-ab](./notes/26-1202-c2-ldm-692-ui-smoke-ab.md)
+│     │  ├─ 6.9.2.0 Контракт / DoD A+B / запреты              ✅ 2026-12-02
+│     │  ├─ 6.9.2.1 Prep: FE→Boot, шара, UI→noM6              ✅
+│     │  ├─ 6.9.2.2 (опц.) data-test ячейки грида + monf UtPl ⏭
+│     │  ├─ 6.9.2.3 A: LdM 014 TRIPLET полный цикл            ✅ T/PART/C 16/48/16
+│     │  ├─ 6.9.2.4 B: грид «Планы» месяц + откат             ✅ 205/14278 м.6
+│     │  ├─ 6.9.2.5 (опц.) 051 slice                         ⏭
+│     │  └─ 6.9.2.6 Фиксация note + журнал                   ✅
+│     └─ 6.9.3 Филиалы LdM: колонка + алиасы (зона агента)   ✅ 2026-12-03
+│           note: [26-1203-…-branch-alias](./notes/26-1203-c2-ldm-branch-alias.md)
+│        ├─ 6.9.3.0 Контракт / UNIQUE(ag, alias) / non-goals  ✅ 2026-12-03
+│        ├─ 6.9.3.1 DDL iilmBranchColumn                     ✅
+│        ├─ 6.9.3.2 DDL ipgLdMOgAlias + UNIQUE               ✅
+│        ├─ 6.9.3.3 GraphQL Monf + CRUD алиасов              ✅
+│        ├─ 6.9.3.4 ProgPrep E: колонка + lookup alias       ✅
+│        ├─ 6.9.3.5 UI поле колонки на Monf                  ✅
+│        ├─ 6.9.3.6 UI справочник алиасов                    ✅
+│        ├─ 6.9.3.7 Unit trim / skip                         ✅
+│        └─ 6.9.3.8 Smoke 051 slice без правки Excel         ✅
+│     ├─ 6.10 Операторский accept UI LdM (три файла)         ⏸ до §6.12
+│           note: [26-1203-…-610-operator-ui-accept](./notes/26-1203-c2-ldm-610-operator-ui-accept.md)
+│           Метод: агент = 1 указание; оператор = Cursor browser; вместе разбор/UI
+│           Откат noM6: utPl 207 / monf 4 / Apply 060 удалены (2026-12-03)
+│           2026-12-03: accept переносится на раскладку §6.12 (замечание оператора)
+│        ├─ 6.10.0 Контракт / метод оператора                ✅ уточнён
+│        ├─ 6.10.1 Prep: Boot, шара, UI→noM6                 ✅ 2026-12-03
+│        ├─ 6.10.2 Фаза A · 014 (пошагово)                   ⏸ (указ.7–8 на старом UI)
+│        ├─ 6.10.3–6.10.10 …                                 ⏸ → после 6.12.6 на новом UI
+│     ├─ 6.11 Покрытие LdM (Rslt) vs Access                   🔶 контракт ✅
+│           note: [26-1203-…-611-coverage-rslt](./notes/26-1203-c2-ldm-611-coverage-rslt.md)
+│           A: все ipgPn vs UtPlP сессии; lazy; зерно+agg; вкладка-stub в 6.12
+│        ├─ 6.11.0 Контракт / A / lazy / grain / non-goals    ✅ 2026-12-03
+│        ├─ 6.11.1 Индексы + план запроса (зерно)            ☐
+│        ├─ 6.11.2 GraphQL query покрытия                    ☐
+│        ├─ 6.11.3 UI панель «Покрытие» + фильтр + lazy      ☐
+│        └─ 6.11.4 Smoke 014/051 + multi-Monf lim TBD        ☐
+│     └─ 6.12 Раскладка UI LdM + «Сессии загрузки»           🔶 ← next
+│           note: [26-1203-…-612-ui-layout](./notes/26-1203-c2-ldm-612-ui-layout.md)
+│        ├─ 6.12.0 Контракт (решения 1–7)                    ✅ 2026-12-03
+│        ├─ 6.12.1 Вкладка «Сессии загрузки» FemsqTable      ✅
+│        ├─ 6.12.2 Shell: rename, полосы, Общая/Ход/Покрытие ✅
+│        ├─ 6.12.3 Общая: поля + CRUD Monf + алиасы         ✅
+│        ├─ 6.12.4 Общая: fSh + справочник ipgSh            ✅
+│        ├─ 6.12.5 Ход: toolbar пайплайна + лог             ✅
+│        └─ 6.12.6 Операторский accept раскладки            ☐ ← next
 │
-├─ 7. P2 2.1.0 — периоды RA и отправители (G5)                 ☐
+├─ 7. P2 2.1.0 — периоды RA и отправители (G5)                 ✅ 2026-12-03
+│     note: [26-1203-…-g5-ra-period-sender](./notes/26-1203-c2-g5-ra-period-sender.md)
+│     MVP: CRUD `ra_period` + read-list отправителей (distinct og);
+│     полный UI `yyyy_ra_period_f` (RA/RC/суммы) → C3, не D1.1
+│  ├─ 7.0 Контракт / DoD / non-goals + рамка В5               ✅ 2026-12-03
+│  ├─ 7.1 Access inventory+VBA+migrate (period*, sender)      ✅ 2026-12-03
+│  ├─ 7.2 GraphQL + service CRUD `ra_period`                  ✅ 2026-12-03
+│  ├─ 7.3 UI список/форма периодов (y/m/p; дата computed)     ✅ 2026-12-03
+│  ├─ 7.4 Отправители периода: distinct og (без CRUD таблицы) ✅ 2026-12-03
+│  ├─ 7.5 Unit + smoke noM6 (period→lookup; senders list)     ✅ 2026-12-03
+│  └─ 7.6 Фиксация note + журнал + business-processes 2.1.0   ✅ 2026-12-03
 │
-└─ 8. Закрытие вехи D1.1                                       ☐
-   ├─ 8.1 business-processes.md (FEMSQ 1.1–1.4, 2.1.0)         ☐
+└─ 8. Закрытие вехи D1.1                                       ☐ (после §6.10; 6.11 → бэклог если не закрыт)
+   ├─ 8.1 business-processes.md (FEMSQ 1.1–1.4; 2.1.0 уже ✅)   ☐
    ├─ 8.2 Журнал + 0081 completed + реестр §5                  ☐
    └─ 8.3 Хвосты → бэклог / C3 (O3 факт) / C5 (O4 отчёты)      ☐
 ```
+
 
 **Сшивка с дорожной картой:** O1–O2 = C2/D1.1 · O3 факт = C3/D1.2 · O4 отчёты = C5 (в D1.3).
 
@@ -524,7 +578,7 @@ ipg (ipgStRlSh = единственный выбор stNet)
 
 | Колонка | Смысл |
 |---------|--------|
-| `nnn` | `ipgpNum` |
+| `nnn` | `ipgpNum` (порядковый № пункта в Excel; формулы A не читать — [note](./notes/26-1203-c2-ipgpnum-formula-cache.md)) |
 | `cstAgPn` / `cstName` | код САК / имя |
 | `ttl`/`work`/`equip`/`others` | `ipgpSmTtl`/`Wrk`/`Equ`/`Oth` |
 | `comissioning` | `ipgpTskCms` |
@@ -702,11 +756,11 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 | # | Вопрос | Статус | Решение |
 |---|--------|--------|---------|
 | В1 | Какие формы ИП/цепей/планов правят данные | ✅ | [migrate 2.3](./notes/26-1120-c2-migrate-1-1.md): P/U/X; эталон полной `ipg`+`stNetIpg`; Access≠качество |
-| В2 | Excel LdM: формат, частота, сравнение сумм | ✅ §6.1–6.9.1 | **6.9.2** UI A+B ☐; хвост facet F/W / … |
+| В2 | Excel LdM: формат, частота, сравнение сумм | ✅ §6.1–6.9.3 | UI A+B ✅; филиалы alias ✅; хвост facet F/W — backlog |
 | В3 | Лимиты/UtPl: вручную или из файла; stCost | ✅ O2 §4 | UI LmMn + G-ip/_2606; Excel LdM → §6; `ipgpSh` из планов → §4.2.x |
 | В15 | Аддитив stCost до O2 | ✅ лим; факт→0094 | лим `ipgPn`+RS ✅; `ag_*` ✅; **факт×stCost в RS** → [fn2-plan](./chat-plan-26-1126-fn2-stcost-fact-rs.md) |
 | В4 | Справочники: ввод или статичны | ✅ для ИПГ | ИПГ-DAG — **P** в FEMSQ; **stCost** — к O2; эталон прода — сверка |
-| В5 | Периоды RA / sender | ☐ блок 7 | В вехе D1.1 после планов |
+| В5 | Периоды RA / sender | ✅ §7 | CRUD `ra_period` (y/m/p; дата computed); отправители = distinct `ra_org_sender` (не таблица); `yyyy_ra_period_f` → C3. [g5](./notes/26-1203-c2-g5-ra-period-sender.md) |
 | В6 | Годовая ИП: парсер/staging/маппинг (§2.0.1) | ✅ блок 3 (O1) | §3.5.1 **B** ✅; C/D ready; B: 20×`801/901/905` — вне скоупа (§6) |
 | В14 | Лог загрузки годовой ИП | ✅ §3.5.4 + UI-smoke §3.5.5 (2026-11-26) | Spans/HTML ≈ «Ход ревизии»; `iilResults`; [контракт](notes/26-1126-c2-ipg-load-log-contract.md); smoke [355](notes/26-1126-c2-o1-ipg-load-log-ui-smoke-355.md). DDL на прод — при выкладке |
 | В7 | `ipgpSh` при загрузке | ✅ 2026-11-26 §3.7 | Prev-IP → else **2** (не 4); дубли→схемы/ERR; истина = план O2; O1 также → `ipgPnLim`←Sm* |
@@ -726,6 +780,7 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 - План «Переключение R1» (создавать перед D1.3, не здесь).
 - Доработка Access; СУДЗ/M6; полный семантический разбор C1.
 - Хвосты R1.0 (hang audits, COMPLETED при ошибке файла) — только если мешают C2.
+- **Полный UI периода RA** (`yyyy_ra_period_f` с деревом RA/RC/сумм) — **C3**, не §7 MVP.
 - **20 кодов Excel load B (`801-*` / `901-*` / `905-*`):** отдельные разделы инвестпрограммы (финвложения / приобретения / вклады в УК), с которыми в FEMSQ практически не работаем. На прод `cstAgPn` их нет → после sync нет и на DEV → `CSTAGPN_NOT_FOUND` при apply. **Оставить в Excel как есть; в cstAgPn / apply / O2 не чинить**, пока владелец явно не расширит скоуп. Список: [acceptance-34 §4](./notes/26-1125-c2-o1-acceptance-34.md).
 
 ---
@@ -734,6 +789,21 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-03 | 0.16.35 | **§6.12** раскладка LdM + «Сессии загрузки»; §6.10 ⏸; next **6.12.1** |
+| 2026-12-03 | 0.16.34 | **§6.11** контракт покрытия Rslt (A/lazy/зерно); **6.10.1** ✅; next **6.10.2** (фаза A · 014) |
+| 2026-12-03 | 0.16.33 | **ipgpNum:** фикс парсера (формулы A) + renumber ipg30 1…663; note formula-cache; next **6.10.1** |
+| 2026-12-03 | 0.16.32 | **§6.10** повтор: откат noM6 (207/4); метод = оператор в browser; next **6.10.1** |
+| 2026-12-03 | 0.16.31 | §6.10 агентский прогон (снят) — откат 0.16.32 |
+| 2026-12-03 | 0.16.30 | **§6.10** WBS операторский accept UI LdM (014/051/060); next **6.10.1** |
+| 2026-12-03 | 0.16.29 | **§7 ✅** (7.6: business-processes 2.1.0 MVP DEV); next был §8 → сдвинут за 6.10 |
+| 2026-12-03 | 0.16.28 | **§7.5 ✅** unit+smoke PASS; fix computed `rap_datePeriod`; next **7.6** |
+| 2026-12-03 | 0.16.27 | **§7.4 ✅** отправители периода (GQL+UI split); next **7.5** smoke |
+| 2026-12-03 | 0.16.26 | **§7.3 ✅** UI Периоды RA (Ревизии→меню); next **7.4** отправители |
+| 2026-12-03 | 0.16.25 | **§7.2 ✅** GraphQL CRUD ra_period + enriched lookup; next **7.3** UI |
+| 2026-12-03 | 0.16.24 | **§7.0–7.1 ✅** контракт В5 + Access migrate (sender=distinct); next **7.2** GraphQL |
+| 2026-12-03 | 0.16.23 | **§7** WBS 7.0–7.6 (G5 MVP периоды+отправители); note g5; В5 🔶; next **7.0** |
+| 2026-12-03 | 0.16.22 | §6.9.2 ✅ UI-smoke A+B; §6.9.3 ✅; money display; next §7 |
+| 2026-12-03 | 0.16.20 | LdM: **6.9.3** филиалы — branchColumn + ipgLdMOgAlias UNIQUE(ag,alias); next реализация |
 | 2026-12-02 | 0.16.19 | LdM: **6.9.2** UI-smoke A (LdM) + B (грид Планы) в Cursor browser; note 692; next **6.9.2.1** |
 | 2026-12-02 | 0.16.18 | LdM: **6.9.1 ✅** compare PART/C + smoke 014/051/ALL; next §6.9 хвост / §7 |
 | 2026-12-02 | 0.16.17 | LdM: **6.9.1** stCost PART+фильтр (1.1–1.7+UI); next **6.9.1.8/.10** smoke |

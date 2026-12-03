@@ -13,6 +13,7 @@ export type ActiveView =
   | 'investment-programs'
   | 'reports'
   | 'audits'
+  | 'ra-periods'
   | 'sudz-portfolio'
   | 'sudz-debts'
   | 'sudz-dbt-canon'

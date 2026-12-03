@@ -74,6 +74,35 @@ class DefaultImpIpgPointsApplyServiceTest {
         assertTrue(ipgDao.created.isEmpty());
     }
 
+    /**
+     * Дубли/null {@code ipgpNum} в черновиках → перенумерация 1…N (кэш формул Excel).
+     */
+    @Test
+    void ensureUniqueSequentialNnn_renumbersDuplicates() {
+        List<IpgPnBulkDraft> drafts = new ArrayList<>();
+        drafts.add(new IpgPnBulkDraft(1, 317, 10, 2, BigDecimal.ONE, null, null, null, null, 1));
+        drafts.add(new IpgPnBulkDraft(2, 317, 11, 2, BigDecimal.ONE, null, null, null, null, 1));
+        drafts.add(new IpgPnBulkDraft(3, null, 12, 2, BigDecimal.ONE, null, null, null, null, 1));
+
+        DefaultImpIpgPointsApplyService.ensureUniqueSequentialNnn(drafts);
+
+        assertEquals(1, drafts.get(0).ipgpNum());
+        assertEquals(2, drafts.get(1).ipgpNum());
+        assertEquals(3, drafts.get(2).ipgpNum());
+    }
+
+    @Test
+    void ensureUniqueSequentialNnn_keepsUnique() {
+        List<IpgPnBulkDraft> drafts = new ArrayList<>();
+        drafts.add(new IpgPnBulkDraft(1, 5, 10, 2, BigDecimal.ONE, null, null, null, null, 1));
+        drafts.add(new IpgPnBulkDraft(2, 7, 11, 2, BigDecimal.ONE, null, null, null, null, 1));
+
+        DefaultImpIpgPointsApplyService.ensureUniqueSequentialNnn(drafts);
+
+        assertEquals(5, drafts.get(0).ipgpNum());
+        assertEquals(7, drafts.get(1).ipgpNum());
+    }
+
     @Test
     void commitWritesOneLeaf() {
         prepareHappyPath();
