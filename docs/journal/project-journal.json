@@ -3,7 +3,7 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-03"
+      "lastUpdated": "2026-12-04"
     },
     "sessions": [
       {
@@ -1171,7 +1171,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-03",
+            "lastUpdated": "2026-12-04",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1202,13 +1202,84 @@
           "entries": [
             {
               "log": {
-                "displayName": "C2 §6.12 раскладка LdM + Сессии загрузки (in-progress). № log-2026-12-03-017",
+                "displayName": "C2 §6.13 UI polish UtPl/LdM (in-progress). № log-2026-12-04-001",
+                "log-attributes": {
+                  "id": "log-2026-12-04-001",
+                  "timestamp": "2026-12-04T11:15:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "in-progress",
+                  "tags": [
+                    "C2",
+                    "§6.13",
+                    "LdM",
+                    "UtPl",
+                    "UI"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1204-c2-ldm-613-ui-polish.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Контракт §6.13 + WBS в план",
+                    "details": "После accept §6.12: лукап UtPl Access-паритет; объединить Планы+Группы (FemsqTable + FemsqTreeList, 2 уровня Access); PART справочник выше файла; раскладка Файл/Покрытие/Настройки; og-lookup алиасов; Заметка-подвкладка; CRUD ipgSh на Общее. План 0.16.36; roadmap 0.2.56.",
+                    "outcome": "Next 6.13.1 enrich лукап UtPl."
+                  },
+                  {
+                    "action": "6.13.1 Enrich лукап UtPl",
+                    "details": "DAO JOIN ogAg/og → ogaCode/agNm; GraphQL; FE formatUtPlLookupLabel; Monf+Планы. Smoke ipg=30. План 0.16.37; roadmap 0.2.57.",
+                    "outcome": "Next 6.13.2 заметка + og-lookup алиасов."
+                  },
+                  {
+                    "action": "6.13.2 Заметка + og-lookup",
+                    "details": "Подвкладка «Заметка»; QSelect филиала (use-input) + колонка FemsqTable `ogKey · ogNm`. План 0.16.38; roadmap 0.2.58.",
+                    "outcome": "Next 6.13.3 раскладка Файл/Покрытие/Настройки + PART."
+                  },
+                  {
+                    "action": "6.13.3 Файл/Покрытие/Настройки + PART",
+                    "details": "DDL ipgLdMStcPart+PartP на noM6; GQL CRUD; FE Настройки + выбор профиля на Monf → CUSTOM:; раскладка outer Файл|Покрытие|Настройки. SQL 26-1204-ipg-ldm-stc-part. План 0.16.39; roadmap 0.2.59.",
+                    "outcome": "Next 6.13.4 Планы+Группы (FemsqTable + FemsqTreeList)."
+                  },
+                  {
+                    "action": "6.13.4 Планы+Группы",
+                    "details": "GQL CRUD ipgUtPlGr/GrP; IpgUtPlPlansPanel: FemsqTable UtPl + FemsqTreeList групп (2 уровня); stub «Группы планов» снят. План 0.16.40; roadmap 0.2.60.",
+                    "outcome": "Next 6.13.5 CRUD ipgSh на Общее ИПГ."
+                  },
+                  {
+                    "action": "6.13.5 CRUD ipgSh",
+                    "details": "GQL create/update/deleteIpgSh; DAO+проверки ссылок ipgPn/MonfSh; FemsqTable на вкладке Общее. План 0.16.41; roadmap 0.2.61.",
+                    "outcome": "Next 6.13.6 операторский accept §6.13."
+                  },
+                  {
+                    "action": "6.13 accept: решение A + диалог плана",
+                    "details": "Под таблицей Планы — подвкладки Лимиты|Группы; диалог «Новый план»: чекбоксы агента + дата. План 0.16.42; FE index-Dt0vxWkR.js.",
+                    "outcome": "Повтор операторского accept §6.13.6."
+                  },
+                  {
+                    "action": "6.13 accept: PART master–detail",
+                    "details": "Шапка профиля отдельно от состава; GQL add/removeIpgLdMStcPartMember; UI Настройки. План 0.16.43.",
+                    "outcome": "Повтор операторского accept §6.13.6."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.12 раскладка LdM + Сессии загрузки (completed). № log-2026-12-03-017",
                 "log-attributes": {
                   "id": "log-2026-12-03-017",
                   "timestamp": "2026-12-03T15:55:00+03:00",
                   "level": "info",
-                  "effort": "2.0h",
-                  "status": "in-progress",
+                  "effort": "2.5h",
+                  "status": "completed",
                   "tags": [
                     "C2",
                     "§6.12",
@@ -1232,6 +1303,11 @@
                     "action": "Контракт 1–7 + каркас UI 6.12.1–.5",
                     "details": "Вкладка «Сессии загрузки» FemsqTable CRUD. «Загрузка помесячных»: полосы load/Monf (выбор), Общая (поля+CRUD+алиасы+fSh/ipgSh), Ход (пайплайн+лог), Покрытие stub. §6.10 ⏸. План 0.16.35; roadmap 0.2.55.",
                     "outcome": "Каркас в коде; next 6.12.6 операторский accept после сборки FE→Boot."
+                  },
+                  {
+                    "action": "6.12.6 accept",
+                    "details": "2026-12-04: раскладка приемлема; замечания → §6.13.",
+                    "outcome": "§6.12 закрыт."
                   }
                 ]
               }

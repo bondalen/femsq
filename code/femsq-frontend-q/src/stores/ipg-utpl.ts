@@ -99,6 +99,7 @@ export const useIpgUtPlStore = defineStore('ipg-utpl', () => {
     ipgKey: number;
     agKey: number;
     name?: string | null;
+    date?: string | null;
   }): Promise<IpgUtPlDto | null> {
     mutating.value = true;
     error.value = null;

@@ -72,7 +72,11 @@ import com.femsq.database.dao.ImpIpgLoadMonfDao;
 import com.femsq.database.dao.ImpIpgLoadMonfRowDao;
 import com.femsq.database.dao.ImpIpgLoadMonfShDao;
 import com.femsq.database.dao.IpgLdMOgAliasDao;
+import com.femsq.database.dao.IpgLdMStcPartDao;
+import com.femsq.database.dao.IpgUtPlGrDao;
 import com.femsq.database.dao.JdbcIpgLdMOgAliasDao;
+import com.femsq.database.dao.JdbcIpgLdMStcPartDao;
+import com.femsq.database.dao.JdbcIpgUtPlGrDao;
 import com.femsq.database.dao.JdbcIpgLeavesDao;
 import com.femsq.database.dao.JdbcIpgUtPlDao;
 import com.femsq.database.dao.JdbcImpIpgLoadDao;
@@ -172,7 +176,11 @@ import com.femsq.database.service.DefaultRaSheetConfService;
 import com.femsq.database.service.DefaultImpIpgLoadMonfService;
 import com.femsq.database.service.DefaultImpIpgLoadMonfStagingService;
 import com.femsq.database.service.DefaultIpgLdMOgAliasService;
+import com.femsq.database.service.DefaultIpgLdMStcPartService;
+import com.femsq.database.service.DefaultIpgUtPlGrService;
 import com.femsq.database.service.IpgLdMOgAliasService;
+import com.femsq.database.service.IpgLdMStcPartService;
+import com.femsq.database.service.IpgUtPlGrService;
 import com.femsq.database.service.DefaultImpIpgLoadService;
 import com.femsq.database.service.DefaultImpIpgPointsApplyService;
 import com.femsq.database.service.DefaultImpIpgPointsGateService;
@@ -686,6 +694,13 @@ public class DatabaseModuleConfiguration {
     }
 
     @Bean
+    public IpgLdMStcPartDao ipgLdMStcPartDao(
+            ConnectionFactory connectionFactory,
+            DatabaseConfigurationService configurationService) {
+        return new JdbcIpgLdMStcPartDao(connectionFactory, configurationService);
+    }
+
+    @Bean
     public ImpIpgLoadMonfShDao impIpgLoadMonfShDao(
             ConnectionFactory connectionFactory,
             DatabaseConfigurationService configurationService) {
@@ -741,6 +756,18 @@ public class DatabaseModuleConfiguration {
     }
 
     @Bean
+    public IpgUtPlGrDao ipgUtPlGrDao(
+            ConnectionFactory connectionFactory,
+            DatabaseConfigurationService configurationService) {
+        return new JdbcIpgUtPlGrDao(connectionFactory, configurationService);
+    }
+
+    @Bean
+    public IpgUtPlGrService ipgUtPlGrService(IpgUtPlGrDao ipgUtPlGrDao, IpgUtPlDao ipgUtPlDao) {
+        return new DefaultIpgUtPlGrService(ipgUtPlGrDao, ipgUtPlDao);
+    }
+
+    @Bean
     public ImpIpgLoadService impIpgLoadService(ImpIpgLoadDao impIpgLoadDao) {
         return new DefaultImpIpgLoadService(impIpgLoadDao);
     }
@@ -755,6 +782,11 @@ public class DatabaseModuleConfiguration {
     @Bean
     public IpgLdMOgAliasService ipgLdMOgAliasService(IpgLdMOgAliasDao ipgLdMOgAliasDao) {
         return new DefaultIpgLdMOgAliasService(ipgLdMOgAliasDao);
+    }
+
+    @Bean
+    public IpgLdMStcPartService ipgLdMStcPartService(IpgLdMStcPartDao ipgLdMStcPartDao) {
+        return new DefaultIpgLdMStcPartService(ipgLdMStcPartDao);
     }
 
     @Bean

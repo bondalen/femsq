@@ -17,14 +17,17 @@ import {
 import {
   addIpgPnStructure,
   createIpgPn,
+  createIpgSh,
   createInvestmentProgram,
   deleteIpgPn,
+  deleteIpgSh,
   getIpgPnStructure,
   getIpgSchemes,
   getInvestmentProgramPoints,
   getInvestmentProgramsFull,
   removeIpgPnStructure,
   updateIpgPn,
+  updateIpgSh,
   updateInvestmentProgram,
   type CreateIpgInput,
   type CreateIpgPnInput,
@@ -529,6 +532,60 @@ export const useIpgLeavesStore = defineStore('ipgLeaves', () => {
     }
   }
 
+  /**
+   * Создать схему реализации (§6.13.5).
+   */
+  async function createScheme(name: string): Promise<IpgShDto | null> {
+    mutating.value = true;
+    error.value = null;
+    try {
+      const created = await createIpgSh(name);
+      await loadSchemes();
+      return created;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      return null;
+    } finally {
+      mutating.value = false;
+    }
+  }
+
+  /**
+   * Переименовать схему.
+   */
+  async function saveScheme(id: number, name: string): Promise<IpgShDto | null> {
+    mutating.value = true;
+    error.value = null;
+    try {
+      const updated = await updateIpgSh(id, name);
+      await loadSchemes();
+      return updated;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      return null;
+    } finally {
+      mutating.value = false;
+    }
+  }
+
+  /**
+   * Удалить схему (ошибка при ссылках из ipgPn / MonfSh).
+   */
+  async function removeScheme(id: number): Promise<boolean> {
+    mutating.value = true;
+    error.value = null;
+    try {
+      const ok = await deleteIpgSh(id);
+      await loadSchemes();
+      return ok;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      return false;
+    } finally {
+      mutating.value = false;
+    }
+  }
+
   async function createProgram(input: CreateIpgInput): Promise<void> {
     mutating.value = true;
     error.value = null;
@@ -682,6 +739,9 @@ export const useIpgLeavesStore = defineStore('ipgLeaves', () => {
     ensureStructure,
     selectTreeNode,
     loadSchemes,
+    createScheme,
+    saveScheme,
+    removeScheme,
     createProgram,
     saveProgram,
     createPoint,

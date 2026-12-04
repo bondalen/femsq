@@ -342,5 +342,35 @@ class DefaultImpIpgShResolveServiceTest {
         public List<IpgSh> findAllSh() {
             return schemes;
         }
+
+        @Override
+        public Optional<IpgSh> findShByKey(int ipgsKey) {
+            return schemes.stream().filter(s -> s.ipgsKey() == ipgsKey).findFirst();
+        }
+
+        @Override
+        public IpgSh insertSh(String name) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public IpgSh updateSh(int ipgsKey, String name) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean deleteSh(int ipgsKey) {
+            return false;
+        }
+
+        @Override
+        public int countPnBySh(int ipgsKey) {
+            return 0;
+        }
+
+        @Override
+        public int countMonfShByScheme(int ipgsKey) {
+            return 0;
+        }
     }
 }

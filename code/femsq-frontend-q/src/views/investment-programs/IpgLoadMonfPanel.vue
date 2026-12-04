@@ -107,17 +107,29 @@
     </div>
 
     <QTabs
-      v-model="ldmTab"
+      v-model="ldmOuterTab"
       dense
       class="text-primary shrink-0"
-      data-test="investment-programs-monf-inner-tabs"
+      data-test="investment-programs-monf-outer-tabs"
     >
-      <QTab name="general" label="Общая" data-test="investment-programs-monf-tab-general" />
-      <QTab name="run" label="Ход" data-test="investment-programs-monf-tab-run" />
+      <QTab name="file" label="Файл" data-test="investment-programs-monf-tab-file" />
       <QTab name="coverage" label="Покрытие" data-test="investment-programs-monf-tab-coverage" />
+      <QTab name="settings" label="Настройки" data-test="investment-programs-monf-tab-settings" />
     </QTabs>
 
-    <QTabPanels v-model="ldmTab" animated class="bg-transparent col column">
+    <QTabPanels v-model="ldmOuterTab" animated class="bg-transparent col column">
+      <!-- Файл: Общая | Ход -->
+      <QTabPanel name="file" class="q-pa-none column fill-pane no-wrap">
+        <QTabs
+          v-model="fileInnerTab"
+          dense
+          class="text-primary shrink-0"
+          data-test="investment-programs-monf-file-tabs"
+        >
+          <QTab name="general" label="Общая" data-test="investment-programs-monf-tab-general" />
+          <QTab name="run" label="Ход" data-test="investment-programs-monf-tab-run" />
+        </QTabs>
+        <QTabPanels v-model="fileInnerTab" animated class="bg-transparent col column">
       <!-- Общая: поля + подвкладки (CRUD Monf — на полосе B) -->
       <QTabPanel name="general" class="q-pa-none column fill-pane no-wrap">
         <template v-if="monfStore.selected">
@@ -189,16 +201,6 @@
                 @update:model-value="onMonfStcFilter"
               />
             </div>
-            <div class="col-12">
-              <QInput
-                v-model="monfForm.note"
-                dense
-                outlined
-                type="textarea"
-                autogrow
-                label="Заметка"
-              />
-            </div>
           </div>
 
           <QTabs
@@ -209,6 +211,7 @@
           >
             <QTab name="aliases" label="Алиасы филиалов" />
             <QTab name="fsh" label="Окна схем" />
+            <QTab name="note" label="Заметка" data-test="investment-programs-monf-tab-note" />
           </QTabs>
           <QTabPanels v-model="generalSubTab" animated class="bg-transparent col column">
             <QTabPanel name="aliases" class="q-pa-none column fill-pane no-wrap">
@@ -217,46 +220,67 @@
                 {{ monfAliasAgKey != null ? monfAliasAgKey : '— (выберите UtPl)' }}
               </div>
               <div class="row q-col-gutter-xs items-end q-mb-xs shrink-0">
-                <div class="col-4">
+                <div class="col-3">
                   <QInput
                     v-model="aliasForm.alias"
                     dense
                     outlined
                     label="Алиас Excel"
                     :disable="monfAliasAgKey == null"
+                    data-test="investment-programs-monf-alias-text"
                   />
                 </div>
-                <div class="col-3">
-                  <QInput
-                    v-model.number="aliasForm.ogKey"
+                <div class="col-4">
+                  <QSelect
+                    v-model="aliasForm.ogKey"
                     dense
                     outlined
-                    type="number"
-                    label="ogKey филиала"
+                    emit-value
+                    map-options
+                    use-input
+                    fill-input
+                    hide-selected
+                    clearable
+                    input-debounce="200"
+                    label="Филиал (og)"
+                    :options="ogFilterOptions"
                     :disable="monfAliasAgKey == null"
+                    data-test="investment-programs-monf-alias-og"
+                    @filter="onFilterOgOptions"
                   />
                 </div>
-                <div class="col-3">
+                <div class="col-2">
                   <QInput
                     v-model="aliasForm.note"
                     dense
                     outlined
                     label="Заметка"
                     :disable="monfAliasAgKey == null"
+                    data-test="investment-programs-monf-alias-note"
                   />
                 </div>
-                <div class="col-2">
+                <div class="col-auto">
                   <QBtn
                     unelevated
                     color="primary"
                     no-caps
                     dense
-                    class="full-width"
-                    label="Добавить"
+                    :label="aliasForm.editId != null ? 'Сохранить' : 'Добавить'"
                     :disable="monfAliasAgKey == null || !aliasForm.alias.trim() || !aliasForm.ogKey"
                     :loading="aliasBusy"
-                    data-test="investment-programs-monf-alias-add"
-                    @click="onAddAlias"
+                    data-test="investment-programs-monf-alias-save"
+                    @click="onSaveAlias"
+                  />
+                </div>
+                <div v-if="aliasForm.editId != null" class="col-auto">
+                  <QBtn
+                    flat
+                    no-caps
+                    dense
+                    label="Отмена"
+                    :disable="aliasBusy"
+                    data-test="investment-programs-monf-alias-cancel"
+                    @click="resetAliasForm"
                   />
                 </div>
               </div>
@@ -280,14 +304,39 @@
                       dense
                       round
                       size="sm"
+                      icon="edit"
+                      color="primary"
+                      :disable="aliasBusy"
+                      data-test="investment-programs-monf-alias-edit"
+                      @click="onEditAlias(props.row)"
+                    />
+                    <QBtn
+                      flat
+                      dense
+                      round
+                      size="sm"
                       icon="delete"
                       color="negative"
                       :disable="aliasBusy"
+                      data-test="investment-programs-monf-alias-delete"
                       @click="onDeleteAlias(props.row.id)"
                     />
                   </QTd>
                 </template>
               </FemsqTable>
+            </QTabPanel>
+
+            <QTabPanel name="note" class="q-pa-none column fill-pane no-wrap">
+              <QInput
+                v-model="monfForm.note"
+                class="col"
+                dense
+                outlined
+                type="textarea"
+                autogrow
+                label="Заметка файла Monf"
+                data-test="investment-programs-monf-note"
+              />
             </QTabPanel>
 
             <QTabPanel name="fsh" class="q-pa-none column fill-pane no-wrap">
@@ -517,10 +566,174 @@
         </div>
       </QTabPanel>
 
+        </QTabPanels>
+      </QTabPanel>
+
       <QTabPanel name="coverage" class="q-pa-md">
         <div class="investment-programs-muted" data-test="investment-programs-monf-coverage-stub">
           Покрытие (Rslt) — §6.11. Заглушка каркаса; реализация после индексов и GraphQL.
         </div>
+      </QTabPanel>
+
+      <QTabPanel name="settings" class="q-pa-none column fill-pane no-wrap">
+        <div class="text-caption q-mb-xs shrink-0 q-px-sm q-pt-sm">
+          Справочник PART: сначала профиль (шапка), затем состав stCost у выбранного профиля.
+        </div>
+        <div class="row q-col-gutter-xs items-end q-mb-xs shrink-0 q-px-sm">
+          <div class="col-4">
+            <QInput
+              v-model="partForm.name"
+              dense
+              outlined
+              label="Наименование профиля"
+              data-test="investment-programs-monf-part-name"
+            />
+          </div>
+          <div class="col-4">
+            <QInput
+              v-model="partForm.note"
+              dense
+              outlined
+              label="Заметка"
+              data-test="investment-programs-monf-part-note"
+            />
+          </div>
+          <div class="col-auto">
+            <QBtn
+              dense
+              unelevated
+              color="primary"
+              no-caps
+              :label="partForm.editId != null ? 'Сохранить шапку' : 'Новый профиль'"
+              :loading="partBusy"
+              :disable="!partForm.name.trim()"
+              data-test="investment-programs-monf-part-save"
+              @click="onSavePartHeader"
+            />
+            <QBtn
+              v-if="partForm.editId != null"
+              dense
+              flat
+              no-caps
+              class="q-ml-xs"
+              label="Отмена"
+              :disable="partBusy"
+              data-test="investment-programs-monf-part-cancel"
+              @click="resetPartForm"
+            />
+          </div>
+        </div>
+        <FemsqTable
+          class="shrink-0"
+          style="max-height: 220px"
+          dense
+          flat
+          bordered
+          row-key="id"
+          :rows="stcParts"
+          :columns="partColumns"
+          :loading="partBusy"
+          selection="single"
+          v-model:selected="selectedPartRows"
+          data-test="investment-programs-monf-part-table"
+        >
+          <template #body-cell-actions="props">
+            <QTd :props="props" auto-width>
+              <QBtn
+                dense
+                flat
+                round
+                icon="edit"
+                size="sm"
+                :disable="partBusy"
+                data-test="investment-programs-monf-part-edit"
+                @click="onEditPart(props.row)"
+              />
+              <QBtn
+                dense
+                flat
+                round
+                icon="delete"
+                size="sm"
+                color="negative"
+                :disable="partBusy"
+                data-test="investment-programs-monf-part-delete"
+                @click="onDeletePart(props.row.id)"
+              />
+            </QTd>
+          </template>
+        </FemsqTable>
+
+        <div class="text-subtitle2 q-mt-sm q-px-sm shrink-0">
+          Состав
+          <span v-if="selectedPart" class="text-weight-regular text-caption">
+            · {{ selectedPart.name }} (#{{ selectedPart.id }})
+          </span>
+        </div>
+        <div v-if="selectedPart" class="row q-col-gutter-xs items-end q-mb-xs shrink-0 q-px-sm">
+          <div class="col-7">
+            <QSelect
+              v-model="memberStcKey"
+              dense
+              outlined
+              emit-value
+              map-options
+              clearable
+              use-input
+              fill-input
+              hide-selected
+              input-debounce="200"
+              label="stCost в состав"
+              :options="memberStcOptions"
+              data-test="investment-programs-monf-part-stc"
+              @filter="onFilterMemberStc"
+            />
+          </div>
+          <div class="col-auto">
+            <QBtn
+              dense
+              outline
+              color="primary"
+              no-caps
+              label="В состав"
+              :loading="partBusy"
+              :disable="memberStcKey == null"
+              data-test="investment-programs-monf-part-add-member"
+              @click="onAddPartMember"
+            />
+          </div>
+        </div>
+        <div v-else class="text-caption text-grey-7 q-px-sm q-mb-xs shrink-0">
+          Выберите профиль в таблице — появится состав stCost.
+        </div>
+        <FemsqTable
+          v-if="selectedPart"
+          class="col"
+          dense
+          flat
+          bordered
+          row-key="stcKey"
+          :rows="selectedPartMembers"
+          :columns="partMemberColumns"
+          :loading="partBusy"
+          data-test="investment-programs-monf-part-members-table"
+        >
+          <template #body-cell-actions="props">
+            <QTd :props="props" auto-width>
+              <QBtn
+                dense
+                flat
+                round
+                icon="delete"
+                size="sm"
+                color="negative"
+                :disable="partBusy"
+                :data-test="`investment-programs-monf-part-remove-member-${props.row.stcKey}`"
+                @click="onRemovePartMember(props.row.stcKey)"
+              />
+            </QTd>
+          </template>
+        </FemsqTable>
       </QTabPanel>
     </QTabPanels>
   </div>
@@ -528,7 +741,7 @@
 
 <script setup lang="ts">
 /**
- * Вкладка «Загрузка помесячных планов» — раскладка §6.12.
+ * Вкладка «Загрузка помесячных планов» — раскладка §6.13.3 (Файл / Покрытие / Настройки).
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import {
@@ -553,26 +766,48 @@ import {
 import { useIpgLeavesStore } from '@/stores/ipg-leaves';
 import { useImpIpgLoadMonfStore } from '@/stores/imp-ipg-load-monf';
 import { useIpgUtPlStore } from '@/stores/ipg-utpl';
+import { formatUtPlLookupLabel } from '@/utils/utpl-lookup-label';
 import {
   createIpgLdMOgAlias,
   deleteIpgLdMOgAlias,
   fetchIpgLdMOgAliases,
+  updateIpgLdMOgAlias,
   type IpgLdMOgAliasDto
 } from '@/api/ipg-ldm-og-alias-api';
+import {
+  addIpgLdMStcPartMember,
+  createIpgLdMStcPart,
+  deleteIpgLdMStcPart,
+  fetchIpgLdMStcParts,
+  fetchMonfLoadableStCosts,
+  parseCustomStcFilter,
+  removeIpgLdMStcPartMember,
+  serializePartStcFilter,
+  updateIpgLdMStcPart,
+  type IpgLdMStcPartDto,
+  type MonfLoadableStcNodeDto
+} from '@/api/ipg-ldm-stc-part-api';
 import {
   createImpIpgLoadMonfSh,
   deleteImpIpgLoadMonfSh,
   fetchImpIpgLoadMonfShs,
   type ImpIpgLoadMonfShDto
 } from '@/api/imp-ipg-load-monf-api';
+import { getOrganizationsLookup } from '@/api/organizations-api';
+import type { OrganizationLookupDto } from '@/types/files';
 
 const store = useIpgLeavesStore();
 const monfStore = useImpIpgLoadMonfStore();
 const utPlStore = useIpgUtPlStore();
 const $q = useQuasar();
 
-const ldmTab = ref<'general' | 'run' | 'coverage'>('general');
-const generalSubTab = ref<'aliases' | 'fsh'>('aliases');
+const ldmOuterTab = ref<'file' | 'coverage' | 'settings'>('file');
+const fileInnerTab = ref<'general' | 'run'>('general');
+const generalSubTab = ref<'aliases' | 'fsh' | 'note'>('aliases');
+
+/** Справочник организаций для лукапа филиала (§6.13.2). */
+const orgLookups = ref<OrganizationLookupDto[]>([]);
+const ogFilterOptions = ref<{ label: string; value: number }[]>([]);
 
 const monfForm = reactive({
   name: '',
@@ -589,6 +824,7 @@ const monfForm = reactive({
 const monfAliases = ref<IpgLdMOgAliasDto[]>([]);
 const aliasBusy = ref(false);
 const aliasForm = reactive({
+  editId: null as number | null,
   alias: '',
   ogKey: null as number | null,
   note: ''
@@ -610,7 +846,7 @@ const selectedLoadKey = computed(
 
 const utPlPlanOptions = computed(() =>
   utPlStore.plans.map((p) => ({
-    label: `${p.iuplKey} · ${p.iuplNm || '—'} · ag=${p.iuplAg}`,
+    label: formatUtPlLookupLabel(p),
     value: p.iuplKey
   }))
 );
@@ -619,10 +855,103 @@ const schemeOptions = computed(() =>
   store.schemes.map((s) => ({ label: `${s.ipgsKey} · ${s.ipgsNm}`, value: s.ipgsKey }))
 );
 
-const monfStcFilterOptions = [
-  { label: 'ALL — все stCost', value: 'ALL' },
-  { label: 'Тройка 195+172+187', value: 'TRIPLET' }
+const stcParts = ref<IpgLdMStcPartDto[]>([]);
+const stcNodes = ref<MonfLoadableStcNodeDto[]>([]);
+const partBusy = ref(false);
+const partForm = reactive({
+  editId: null as number | null,
+  name: '',
+  note: ''
+});
+const selectedPartId = ref<number | null>(null);
+const memberStcKey = ref<number | null>(null);
+const memberStcOptions = ref<{ label: string; value: number }[]>([]);
+
+/** Строка состава для таблицы members. */
+interface PartMemberRow {
+  stcKey: number;
+  label: string;
+}
+
+const selectedPart = computed(() =>
+  selectedPartId.value == null
+    ? null
+    : stcParts.value.find((p) => p.id === selectedPartId.value) ?? null
+);
+
+const selectedPartRows = computed({
+  get: () => {
+    const id = selectedPartId.value;
+    if (id == null) {
+      return [] as IpgLdMStcPartDto[];
+    }
+    return stcParts.value.filter((p) => p.id === id);
+  },
+  set: (rows: IpgLdMStcPartDto[]) => {
+    selectedPartId.value = rows[0]?.id ?? null;
+    memberStcKey.value = null;
+  }
+});
+
+const selectedPartMembers = computed<PartMemberRow[]>(() => {
+  const part = selectedPart.value;
+  if (part == null) {
+    return [];
+  }
+  return part.stcKeys.map((stcKey) => {
+    const node = stcNodes.value.find((n) => n.stcKey === stcKey);
+    return {
+      stcKey,
+      label: node
+        ? `${stcKey}${node.name ? ` · ${node.name}` : ''}${node.triplet ? ' ★' : ''}`
+        : String(stcKey)
+    };
+  });
+});
+
+const partMemberColumns: FemsqTableColumn<PartMemberRow>[] = [
+  { name: 'stcKey', label: 'stcKey', field: 'stcKey', align: 'right' },
+  { name: 'label', label: 'Узел', field: 'label', align: 'left' },
+  actionsColumn<PartMemberRow>()
 ];
+
+/**
+ * Опции stCost для фильтра QSelect состава.
+ */
+function buildMemberStcOptions(): { label: string; value: number }[] {
+  const taken = new Set(selectedPart.value?.stcKeys ?? []);
+  return stcNodes.value
+    .filter((n) => !taken.has(n.stcKey))
+    .map((n) => ({
+      label: `${n.stcKey}${n.name ? ` · ${n.name}` : ''}${n.triplet ? ' ★' : ''}`,
+      value: n.stcKey
+    }));
+}
+
+/**
+ * Фильтр QSelect состава.
+ */
+function onFilterMemberStc(val: string, update: (fn: () => void) => void): void {
+  update(() => {
+    const q = (val || '').trim().toLowerCase();
+    const all = buildMemberStcOptions();
+    memberStcOptions.value = q
+      ? all.filter((o) => o.label.toLowerCase().includes(q))
+      : all;
+  });
+}
+
+const monfStcFilterOptions = computed(() => {
+  const base = [
+    { label: 'ALL — все stCost', value: 'ALL' },
+    { label: 'Тройка 195+172+187', value: 'TRIPLET' }
+  ];
+  const named = stcParts.value.map((p) => ({
+    label: `${p.name} (${p.stcKeys.length ? p.stcKeys.join(',') : 'пусто'})`,
+    value: `PART:${p.id}`
+  }));
+  return [...base, ...named];
+});
 
 const monfStcFilterPreset = computed(() => {
   const raw = monfStore.selected?.stcFilter;
@@ -632,8 +961,86 @@ const monfStcFilterPreset = computed(() => {
   if (raw === 'TRIPLET') {
     return 'TRIPLET';
   }
+  if (raw.startsWith('CUSTOM:')) {
+    const keys = parseCustomStcFilter(raw);
+    const hit = stcParts.value.find((p) => sameStcKeys(p.stcKeys, keys));
+    if (hit) {
+      return `PART:${hit.id}`;
+    }
+  }
   return 'ALL';
 });
+
+const partColumns: FemsqTableColumn<IpgLdMStcPartDto>[] = [
+  { name: 'name', label: 'Профиль', field: 'name', align: 'left' },
+  {
+    name: 'count',
+    label: '#stCost',
+    field: (row) => row.stcKeys?.length ?? 0,
+    align: 'right'
+  },
+  {
+    name: 'stcKeys',
+    label: 'stCost',
+    field: 'stcKeys',
+    align: 'left',
+    format: (val: unknown) => {
+      const keys = val as number[] | null | undefined;
+      return keys && keys.length ? keys.join(', ') : '—';
+    }
+  },
+  { name: 'note', label: 'Заметка', field: 'note', align: 'left' },
+  actionsColumn<IpgLdMStcPartDto>()
+];
+
+/**
+ * Сравнение наборов stcKey без учёта порядка.
+ */
+function sameStcKeys(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  const sa = [...a].sort((x, y) => x - y);
+  const sb = [...b].sort((x, y) => x - y);
+  return sa.every((v, i) => v === sb[i]);
+}
+
+/**
+ * Сброс формы шапки PART.
+ */
+function resetPartForm(): void {
+  partForm.editId = null;
+  partForm.name = '';
+  partForm.note = '';
+}
+
+/**
+ * Загрузка справочника PART + узлов stCost.
+ */
+async function refreshStcParts(): Promise<void> {
+  try {
+    stcParts.value = await fetchIpgLdMStcParts();
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка загрузки профилей PART'
+    });
+  }
+}
+
+/**
+ * Загрузка узлов cost-сети для multi-select.
+ */
+async function refreshStcNodes(): Promise<void> {
+  try {
+    stcNodes.value = await fetchMonfLoadableStCosts();
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка загрузки stCost'
+    });
+  }
+}
 
 const monfAliasAgKey = computed(() => {
   const utPlKey = monfForm.utPlKey;
@@ -663,10 +1070,73 @@ const canAddSh = computed(
 
 const aliasColumns: FemsqTableColumn<IpgLdMOgAliasDto>[] = [
   { name: 'alias', label: 'Алиас', field: 'alias', align: 'left' },
-  { name: 'ogKey', label: 'ogKey', field: 'ogKey', align: 'right' },
+  {
+    name: 'ogKey',
+    label: 'Филиал',
+    field: 'ogKey',
+    align: 'left',
+    format: (val: unknown) => formatOgLookupLabel(val as number)
+  },
   { name: 'note', label: 'Заметка', field: 'note', align: 'left' },
   actionsColumn<IpgLdMOgAliasDto>()
 ];
+
+/**
+ * Подпись организации: `ogKey · ogNm`.
+ */
+function formatOgLookupLabel(ogKey: number | null | undefined): string {
+  if (ogKey == null) {
+    return '—';
+  }
+  const hit = orgLookups.value.find((o) => o.ogKey === ogKey);
+  return hit ? `${hit.ogKey} · ${hit.ogNm}` : String(ogKey);
+}
+
+/**
+ * Опции QSelect филиала (полный список), сортировка по имени.
+ */
+function buildOgOptions(): { label: string; value: number }[] {
+  return [...orgLookups.value]
+    .sort((a, b) => a.ogNm.localeCompare(b.ogNm, 'ru', { sensitivity: 'base' }))
+    .map((o) => ({
+      label: `${o.ogKey} · ${o.ogNm}`,
+      value: o.ogKey
+    }));
+}
+
+/**
+ * Фильтр QSelect филиала по подстроке.
+ */
+function onFilterOgOptions(
+  val: string,
+  update: (fn: () => void) => void
+): void {
+  update(() => {
+    const q = (val ?? '').trim().toLowerCase();
+    const all = buildOgOptions();
+    ogFilterOptions.value = q
+      ? all.filter((o) => o.label.toLowerCase().includes(q))
+      : all;
+  });
+}
+
+/**
+ * Загрузка справочника организаций (один раз).
+ */
+async function ensureOrgLookups(): Promise<void> {
+  if (orgLookups.value.length > 0) {
+    return;
+  }
+  try {
+    orgLookups.value = await getOrganizationsLookup();
+    ogFilterOptions.value = buildOgOptions();
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка справочника организаций'
+    });
+  }
+}
 
 const shColumns: FemsqTableColumn<ImpIpgLoadMonfShDto>[] = [
   { name: 'id', label: 'id', field: 'id', align: 'right' },
@@ -794,7 +1264,8 @@ async function openCreateMonf(): Promise<void> {
       limColumn: 'лимит'
     });
     syncMonfForm();
-    ldmTab.value = 'general';
+    ldmOuterTab.value = 'file';
+    fileInnerTab.value = 'general';
     $q.notify({ type: 'positive', message: `Monf ${created.id} создан` });
   } catch {
     $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка создания Monf' });
@@ -846,36 +1317,187 @@ async function onMonfStcFilter(value: string | null): Promise<void> {
   if (monfStore.selectedId == null) {
     return;
   }
+  let stcFilter = 'ALL';
+  if (value === 'TRIPLET') {
+    stcFilter = 'TRIPLET';
+  } else if (value != null && value.startsWith('PART:')) {
+    const id = Number(value.slice('PART:'.length));
+    const part = stcParts.value.find((p) => p.id === id);
+    stcFilter = part ? serializePartStcFilter(part.stcKeys) : 'ALL';
+  }
   try {
-    await monfStore.setStcFilter(value === 'ALL' || value == null ? 'ALL' : value);
-    $q.notify({ type: 'positive', message: `Фильтр PART: ${value || 'ALL'}` });
+    await monfStore.setStcFilter(stcFilter);
+    $q.notify({ type: 'positive', message: `Фильтр PART: ${stcFilter}` });
   } catch {
     $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка фильтра PART' });
   }
 }
 
-async function onAddAlias(): Promise<void> {
+/**
+ * Создать / сохранить шапку профиля PART (без состава).
+ */
+async function onSavePartHeader(): Promise<void> {
+  if (!partForm.name.trim()) {
+    return;
+  }
+  partBusy.value = true;
+  try {
+    const input = {
+      name: partForm.name.trim(),
+      note: partForm.note || null
+    };
+    if (partForm.editId != null) {
+      await updateIpgLdMStcPart(partForm.editId, input);
+      $q.notify({ type: 'positive', message: 'Шапка профиля сохранена' });
+      selectedPartId.value = partForm.editId;
+    } else {
+      const created = await createIpgLdMStcPart(input);
+      $q.notify({ type: 'positive', message: `Профиль «${created.name}» создан` });
+      selectedPartId.value = created.id;
+    }
+    resetPartForm();
+    await refreshStcParts();
+    memberStcOptions.value = buildMemberStcOptions();
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка сохранения профиля PART'
+    });
+  } finally {
+    partBusy.value = false;
+  }
+}
+
+/**
+ * Редактировать шапку профиля в форме.
+ */
+function onEditPart(row: IpgLdMStcPartDto): void {
+  partForm.editId = row.id;
+  partForm.name = row.name;
+  partForm.note = row.note ?? '';
+  selectedPartId.value = row.id;
+}
+
+/**
+ * Добавить stcKey в выбранный профиль.
+ */
+async function onAddPartMember(): Promise<void> {
+  if (selectedPartId.value == null || memberStcKey.value == null) {
+    return;
+  }
+  partBusy.value = true;
+  try {
+    await addIpgLdMStcPartMember(selectedPartId.value, memberStcKey.value);
+    memberStcKey.value = null;
+    await refreshStcParts();
+    memberStcOptions.value = buildMemberStcOptions();
+    $q.notify({ type: 'positive', message: 'stCost добавлен в состав' });
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка добавления stCost'
+    });
+  } finally {
+    partBusy.value = false;
+  }
+}
+
+/**
+ * Убрать stcKey из выбранного профиля.
+ */
+async function onRemovePartMember(stcKey: number): Promise<void> {
+  if (selectedPartId.value == null) {
+    return;
+  }
+  partBusy.value = true;
+  try {
+    await removeIpgLdMStcPartMember(selectedPartId.value, stcKey);
+    await refreshStcParts();
+    memberStcOptions.value = buildMemberStcOptions();
+    $q.notify({ type: 'positive', message: `stCost ${stcKey} убран` });
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка удаления stCost'
+    });
+  } finally {
+    partBusy.value = false;
+  }
+}
+
+/**
+ * Удалить профиль PART.
+ */
+async function onDeletePart(id: number): Promise<void> {
+  partBusy.value = true;
+  try {
+    await deleteIpgLdMStcPart(id);
+    if (partForm.editId === id) {
+      resetPartForm();
+    }
+    if (selectedPartId.value === id) {
+      selectedPartId.value = null;
+    }
+    await refreshStcParts();
+    $q.notify({ type: 'positive', message: 'Профиль PART удалён' });
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка удаления профиля PART'
+    });
+  } finally {
+    partBusy.value = false;
+  }
+}
+
+/**
+ * Сброс формы алиаса (создание).
+ */
+function resetAliasForm(): void {
+  aliasForm.editId = null;
+  aliasForm.alias = '';
+  aliasForm.ogKey = null;
+  aliasForm.note = '';
+}
+
+/**
+ * Заполнить форму для правки строки.
+ */
+function onEditAlias(row: IpgLdMOgAliasDto): void {
+  aliasForm.editId = row.id;
+  aliasForm.alias = row.alias;
+  aliasForm.ogKey = row.ogKey;
+  aliasForm.note = row.note ?? '';
+}
+
+/**
+ * Создать или обновить алиас (GraphQL create / update).
+ */
+async function onSaveAlias(): Promise<void> {
   const agKey = monfAliasAgKey.value;
   if (agKey == null || !aliasForm.alias.trim() || !aliasForm.ogKey) {
     return;
   }
   aliasBusy.value = true;
   try {
-    await createIpgLdMOgAlias({
-      agKey,
+    const input = {
       alias: aliasForm.alias.trim(),
       ogKey: Number(aliasForm.ogKey),
       note: aliasForm.note || null
-    });
-    aliasForm.alias = '';
-    aliasForm.ogKey = null;
-    aliasForm.note = '';
+    };
+    if (aliasForm.editId != null) {
+      await updateIpgLdMOgAlias(aliasForm.editId, input);
+      $q.notify({ type: 'positive', message: 'Алиас сохранён' });
+    } else {
+      await createIpgLdMOgAlias({ agKey, ...input });
+      $q.notify({ type: 'positive', message: 'Алиас добавлен' });
+    }
+    resetAliasForm();
     await refreshAliases();
-    $q.notify({ type: 'positive', message: 'Алиас добавлен' });
   } catch (err) {
     $q.notify({
       type: 'negative',
-      message: err instanceof Error ? err.message : 'Ошибка создания алиаса'
+      message: err instanceof Error ? err.message : 'Ошибка сохранения алиаса'
     });
   } finally {
     aliasBusy.value = false;
@@ -886,6 +1508,9 @@ async function onDeleteAlias(id: number): Promise<void> {
   aliasBusy.value = true;
   try {
     await deleteIpgLdMOgAlias(id);
+    if (aliasForm.editId === id) {
+      resetAliasForm();
+    }
     await refreshAliases();
     $q.notify({ type: 'positive', message: 'Алиас удалён' });
   } catch (err) {
@@ -1087,6 +1712,9 @@ watch(
 );
 
 onMounted(async () => {
+  await ensureOrgLookups();
+  void refreshStcParts();
+  void refreshStcNodes();
   if (store.schemes.length === 0) {
     await store.loadSchemes();
   }

@@ -96,11 +96,6 @@
             label="Сессии загрузки"
             data-test="investment-programs-tab-load-sessions"
           />
-          <QTab
-            name="plan-groups"
-            label="Группы планов"
-            data-test="investment-programs-tab-plan-groups"
-          />
           <QTab name="plans" label="Планы" data-test="investment-programs-tab-plans" />
           <QTab
             name="load-utpl"
@@ -190,6 +185,78 @@
                   @click="onSaveHeader"
                 />
               </div>
+            </div>
+
+            <div class="q-mt-md column no-wrap" data-test="investment-programs-schemes">
+              <div class="row items-center q-gutter-xs q-mb-xs">
+                <div class="text-subtitle2">Схемы реализации (ipgSh)</div>
+                <QSpace />
+                <QInput
+                  v-model="schemeForm.name"
+                  dense
+                  outlined
+                  label="Наименование (≤15)"
+                  maxlength="15"
+                  counter
+                  style="min-width: 200px"
+                  data-test="investment-programs-scheme-name"
+                />
+                <QBtn
+                  dense
+                  unelevated
+                  color="primary"
+                  no-caps
+                  :label="schemeForm.editId != null ? 'Сохранить' : 'Добавить'"
+                  :loading="store.mutating"
+                  :disable="!schemeForm.name.trim()"
+                  data-test="investment-programs-scheme-save"
+                  @click="onSaveScheme"
+                />
+                <QBtn
+                  v-if="schemeForm.editId != null"
+                  dense
+                  flat
+                  no-caps
+                  label="Отмена"
+                  :disable="store.mutating"
+                  @click="resetSchemeForm"
+                />
+              </div>
+              <FemsqTable
+                dense
+                flat
+                bordered
+                row-key="ipgsKey"
+                :rows="store.schemes"
+                :columns="schemeColumns"
+                :loading="store.mutating"
+                :show-filter="false"
+                data-test="investment-programs-schemes-table"
+              >
+                <template #body-cell-actions="props">
+                  <QTd :props="props" auto-width>
+                    <QBtn
+                      dense
+                      flat
+                      round
+                      size="sm"
+                      icon="edit"
+                      :disable="store.mutating"
+                      @click="onEditScheme(props.row)"
+                    />
+                    <QBtn
+                      dense
+                      flat
+                      round
+                      size="sm"
+                      icon="delete"
+                      color="negative"
+                      :disable="store.mutating"
+                      @click="onDeleteScheme(props.row.ipgsKey)"
+                    />
+                  </QTd>
+                </template>
+              </FemsqTable>
             </div>
           </QTabPanel>
 
@@ -611,127 +678,12 @@
             <IpgLoadSessionsPanel />
           </QTabPanel>
 
-          <QTabPanel name="plan-groups" class="q-pa-md">
-            <div class="text-subtitle2 q-mb-sm">Группы планов</div>
-            <div class="investment-programs-muted">{{ STUB_O2 }}</div>
-          </QTabPanel>
-
-          <QTabPanel name="plans" class="q-pa-md column q-gutter-sm" data-test="investment-programs-plans-panel">
-            <div class="row items-center q-gutter-sm">
-              <div class="text-subtitle2">Планы (UtPl @ stCost)</div>
-              <QSpace />
-              <QBadge
-                v-if="utPlStore.grid"
-                :color="utPlStore.grid.gAggOk ? 'positive' : 'negative'"
-                :label="utPlStore.grid.gAggOk ? 'G-agg OK' : 'G-agg FAIL'"
-              />
-              <QBtn
-                dense
-                flat
-                no-caps
-                icon="refresh"
-                label="Обновить"
-                :loading="utPlStore.loading"
-                data-test="investment-programs-plans-refresh"
-                @click="onRefreshUtPl"
-              />
-              <QBtn
-                dense
-                unelevated
-                color="primary"
-                no-caps
-                label="Новый план"
-                data-test="investment-programs-plans-create"
-                @click="createUtPlOpen = true"
-              />
-            </div>
-            <div class="row q-col-gutter-sm">
-              <div class="col-5">
-                <QSelect
-                  :model-value="utPlStore.selectedPlKey"
-                  dense
-                  outlined
-                  emit-value
-                  map-options
-                  clearable
-                  :options="utPlPlanOptions"
-                  label="План агента (iuplIpg=текущая)"
-                  data-test="investment-programs-plans-select"
-                  @update:model-value="onSelectUtPl"
-                />
-              </div>
-              <div class="col-7">
-                <QSelect
-                  :model-value="utPlStore.selectedIpgpKey"
-                  dense
-                  outlined
-                  emit-value
-                  map-options
-                  clearable
-                  :options="utPlPointOptions"
-                  label="Пункт ИП"
-                  data-test="investment-programs-plans-point"
-                  @update:model-value="onSelectUtPlPoint"
-                />
-              </div>
-            </div>
-            <div v-if="utPlStore.error" class="text-negative text-body2">{{ utPlStore.error }}</div>
-            <div
-              v-if="utPlStore.grid"
-              class="text-caption text-grey-7"
-            >
-              UtPlP={{ utPlStore.grid.plPnKey }} · limYear(212)={{
-                formatMlnOrDash(utPlStore.grid.limYear)
-              }}
-            </div>
-            <div v-if="utPlStore.grid" class="col scroll">
-              <table class="utpl-lmmn-table" data-test="investment-programs-plans-grid">
-                <thead>
-                  <tr>
-                    <th>М</th>
-                    <th>212</th>
-                    <th>195</th>
-                    <th>172</th>
-                    <th>187</th>
-                    <th>agg</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="row in utPlEditRows" :key="row.month">
-                    <td>{{ row.month }}</td>
-                    <td>
-                      <FemsqMoneyInput v-model="row.lim212" unit="mln" />
-                    </td>
-                    <td>
-                      <FemsqMoneyInput v-model="row.lim195" unit="mln" />
-                    </td>
-                    <td>
-                      <FemsqMoneyInput v-model="row.lim172" unit="mln" />
-                    </td>
-                    <td>
-                      <FemsqMoneyInput v-model="row.lim187" unit="mln" />
-                    </td>
-                    <td class="text-caption">{{ row.aggCode }}</td>
-                    <td>
-                      <QBtn
-                        dense
-                        flat
-                        no-caps
-                        color="primary"
-                        label="Сохранить"
-                        :loading="utPlStore.mutating"
-                        :data-test="`investment-programs-plans-save-m${row.month}`"
-                        @click="onSaveUtPlMonth(row)"
-                      />
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div v-else class="investment-programs-muted">
-              Выберите план агента и пункт — откроется грид месяц × stCost.
-            </div>
+          <QTabPanel
+            name="plans"
+            class="q-pa-none column fill-pane no-wrap"
+            data-test="investment-programs-plans-host"
+          >
+            <IpgUtPlPlansPanel />
           </QTabPanel>
 
           <QTabPanel
@@ -860,38 +812,6 @@
       </QCard>
     </QDialog>
 
-    <QDialog v-model="createUtPlOpen" persistent>
-      <QCard style="min-width: 360px">
-        <QCardSection class="text-h6">Новый план агента</QCardSection>
-        <QCardSection class="row q-col-gutter-sm">
-          <div class="col-6">
-            <QInput
-              v-model.number="createUtPlForm.agKey"
-              dense
-              outlined
-              type="number"
-              label="agKey (ogAg)"
-              autofocus
-            />
-          </div>
-          <div class="col-12">
-            <QInput v-model="createUtPlForm.name" dense outlined label="Наименование" />
-          </div>
-        </QCardSection>
-        <QCardActions align="right">
-          <QBtn flat no-caps label="Отмена" v-close-popup :disable="utPlStore.mutating" />
-          <QBtn
-            color="primary"
-            unelevated
-            no-caps
-            label="Создать"
-            :loading="utPlStore.mutating"
-            data-test="investment-programs-plans-create-submit"
-            @click="submitCreateUtPl"
-          />
-        </QCardActions>
-      </QCard>
-    </QDialog>
   </QPage>
 </template>
 
@@ -901,7 +821,6 @@
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import {
-  QBadge,
   QBanner,
   QBtn,
   QCard,
@@ -920,19 +839,25 @@ import {
   QTabPanel,
   QTabPanels,
   QTabs,
+  QTd,
   QTooltip,
   useQuasar
 } from 'quasar';
 import {
   FemsqCardStrip,
+  FemsqTable,
   FemsqTreeList,
+  actionsColumn,
   formatMlnOrDash,
+  type FemsqTableColumn,
   type FemsqTreeListColumnSet
 } from 'fequlib';
+import type { IpgShDto } from '@/api/ipg-leaves-api';
 
 import FemsqMoneyInput from '@/components/FemsqMoneyInput.vue';
 import IpgLoadSessionsPanel from '@/views/investment-programs/IpgLoadSessionsPanel.vue';
 import IpgLoadMonfPanel from '@/views/investment-programs/IpgLoadMonfPanel.vue';
+import IpgUtPlPlansPanel from '@/views/investment-programs/IpgUtPlPlansPanel.vue';
 
 import { getStIpgNetworks } from '@/api/st-ipg-structure-api';
 import {
@@ -941,31 +866,12 @@ import {
 } from '@/stores/ipg-leaves';
 import { useIpgUtPlStore } from '@/stores/ipg-utpl';
 
-const STUB_O2 = 'Заглушка до O2 (блок 4): группы планов (UtPlGr) — вторичный экран.';
-
 const store = useIpgLeavesStore();
 const utPlStore = useIpgUtPlStore();
 const $q = useQuasar();
-const createUtPlOpen = ref(false);
-const createUtPlForm = reactive({
-  agKey: 1,
-  name: ''
-});
-/** Локальные редактируемые строки грида (не мутировать store напрямую). */
-const utPlEditRows = ref<
-  {
-    month: number;
-    lim212: number | null;
-    lim195: number | null;
-    lim172: number | null;
-    lim187: number | null;
-    aggCode: string;
-  }[]
->([]);
-
-/** Вкладка master: general | points | load-points | stubs. */
+/** Вкладка master: general | points | load-* | plans. */
 const mainTab = ref<
-  'general' | 'points' | 'load-points' | 'load-sessions' | 'plan-groups' | 'plans' | 'load-utpl'
+  'general' | 'points' | 'load-points' | 'load-sessions' | 'plans' | 'load-utpl'
 >('points');
 const expandedKeys = ref<string[]>([]);
 /** §3.2.9.3: фильтр в FemsqTreeList (не host QInput). */
@@ -976,6 +882,15 @@ const bindStiKey = ref<number | null>(null);
 const createProgramOpen = ref(false);
 const createPointOpen = ref(false);
 const stNetOptions = ref<{ label: string; value: number }[]>([]);
+const schemeForm = reactive({
+  editId: null as number | null,
+  name: ''
+});
+const schemeColumns: FemsqTableColumn<IpgShDto>[] = [
+  { name: 'ipgsKey', label: '#', field: 'ipgsKey', align: 'right' },
+  { name: 'ipgsNm', label: 'Наименование', field: 'ipgsNm', align: 'left' },
+  actionsColumn<IpgShDto>()
+];
 
 const headerForm = reactive({
   ipgNm: '',
@@ -1264,96 +1179,6 @@ function syncPointForm(): void {
   pointForm.ipgpSmReserv = p.ipgpSmReserv;
 }
 
-const utPlPlanOptions = computed(() =>
-  utPlStore.plans.map((p) => ({
-    label: `${p.iuplKey} · ${p.iuplNm || '—'} · ag=${p.iuplAg}`,
-    value: p.iuplKey
-  }))
-);
-
-const utPlPointOptions = computed(() =>
-  store.points.map((p) => ({
-    label: `${p.ipgpKey} · №${p.ipgpNum ?? '—'} · ${p.cstAgPnCode || p.cstAgPnCstName || '—'}`,
-    value: p.ipgpKey
-  }))
-);
-
-function syncUtPlEditRows(): void {
-  const months = utPlStore.grid?.months ?? [];
-  utPlEditRows.value = months.map((m) => ({
-    month: m.month,
-    lim212: m.lim212,
-    lim195: m.lim195,
-    lim172: m.lim172,
-    lim187: m.lim187,
-    aggCode: m.aggCode
-  }));
-}
-
-async function onRefreshUtPl(): Promise<void> {
-  if (store.selectedIpgKey == null) {
-    return;
-  }
-  await utPlStore.loadPlans(store.selectedIpgKey);
-  if (utPlStore.selectedPlKey != null && utPlStore.selectedIpgpKey != null) {
-    await utPlStore.loadGrid();
-  }
-}
-
-async function onSelectUtPl(plKey: number | null): Promise<void> {
-  utPlStore.selectPlan(plKey);
-  if (plKey != null && utPlStore.selectedIpgpKey != null) {
-    await utPlStore.loadGrid();
-  }
-}
-
-async function onSelectUtPlPoint(ipgpKey: number | null): Promise<void> {
-  await utPlStore.selectPoint(ipgpKey);
-}
-
-async function onSaveUtPlMonth(row: {
-  month: number;
-  lim212: number | null;
-  lim195: number | null;
-  lim172: number | null;
-  lim187: number | null;
-  aggCode: string;
-}): Promise<void> {
-  const ok = await utPlStore.saveMonth({
-    plPnKey: utPlStore.grid?.plPnKey ?? 0,
-    month: row.month,
-    lim212: row.lim212,
-    lim195: row.lim195,
-    lim172: row.lim172,
-    lim187: row.lim187,
-    aggCode: row.aggCode
-  });
-  if (ok) {
-    $q.notify({ type: 'positive', message: `Месяц ${row.month} сохранён` });
-  } else if (utPlStore.error) {
-    $q.notify({ type: 'negative', message: utPlStore.error });
-  }
-}
-
-async function submitCreateUtPl(): Promise<void> {
-  if (store.selectedIpgKey == null || !createUtPlForm.agKey) {
-    $q.notify({ type: 'warning', message: 'Нужны ИП и agKey' });
-    return;
-  }
-  const created = await utPlStore.createPlan({
-    ipgKey: store.selectedIpgKey,
-    agKey: Number(createUtPlForm.agKey),
-    name: createUtPlForm.name.trim() || null
-  });
-  if (created) {
-    createUtPlOpen.value = false;
-    createUtPlForm.name = '';
-    $q.notify({ type: 'positive', message: `План ${created.iuplKey} создан` });
-  } else if (utPlStore.error) {
-    $q.notify({ type: 'negative', message: utPlStore.error });
-  }
-}
-
 watch(
   () => store.selectedProgram,
   async (program) => {
@@ -1369,15 +1194,7 @@ watch(
   { immediate: true }
 );
 
-watch(
-  () => utPlStore.grid,
-  () => syncUtPlEditRows()
-);
-
 watch(mainTab, async (tab) => {
-  if (tab === 'plans' && store.selectedIpgKey != null && utPlStore.plans.length === 0) {
-    await utPlStore.loadPlans(store.selectedIpgKey);
-  }
   if (
     (tab === 'load-points' || tab === 'load-sessions' || tab === 'load-utpl') &&
     store.selectedIpgKey != null &&
@@ -1575,6 +1392,64 @@ async function submitCreatePoint(): Promise<void> {
     $q.notify({ type: 'positive', message: 'Пункт создан' });
   } catch (err) {
     $q.notify({ type: 'negative', message: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/**
+ * Сброс формы схемы ipgSh.
+ */
+function resetSchemeForm(): void {
+  schemeForm.editId = null;
+  schemeForm.name = '';
+}
+
+/**
+ * Редактировать схему в форме.
+ */
+function onEditScheme(row: IpgShDto): void {
+  schemeForm.editId = row.ipgsKey;
+  schemeForm.name = row.ipgsNm;
+}
+
+/**
+ * Создать / сохранить схему.
+ */
+async function onSaveScheme(): Promise<void> {
+  const name = schemeForm.name.trim();
+  if (!name) {
+    return;
+  }
+  if (schemeForm.editId != null) {
+    const updated = await store.saveScheme(schemeForm.editId, name);
+    if (updated) {
+      resetSchemeForm();
+      $q.notify({ type: 'positive', message: `Схема ${updated.ipgsKey} сохранена` });
+    } else if (store.error) {
+      $q.notify({ type: 'negative', message: store.error });
+    }
+    return;
+  }
+  const created = await store.createScheme(name);
+  if (created) {
+    resetSchemeForm();
+    $q.notify({ type: 'positive', message: `Схема ${created.ipgsKey} создана` });
+  } else if (store.error) {
+    $q.notify({ type: 'negative', message: store.error });
+  }
+}
+
+/**
+ * Удалить схему (блок при ссылках).
+ */
+async function onDeleteScheme(id: number): Promise<void> {
+  const ok = await store.removeScheme(id);
+  if (ok) {
+    if (schemeForm.editId === id) {
+      resetSchemeForm();
+    }
+    $q.notify({ type: 'positive', message: `Схема ${id} удалена` });
+  } else if (store.error) {
+    $q.notify({ type: 'negative', message: store.error });
   }
 }
 

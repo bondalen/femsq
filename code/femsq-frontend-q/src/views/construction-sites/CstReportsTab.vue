@@ -393,6 +393,7 @@ const orgOptions = computed(() => {
   const q = orgFilter.value.trim().toLowerCase();
   return store.organizationLookups
     .filter((item) => !q || item.ogNm.toLowerCase().includes(q))
+    .sort((a, b) => a.ogNm.localeCompare(b.ogNm, 'ru', { sensitivity: 'base' }))
     .slice(0, 80)
     .map((item) => ({ label: item.ogNm, value: item.ogKey }));
 });

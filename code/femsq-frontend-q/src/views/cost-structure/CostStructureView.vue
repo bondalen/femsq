@@ -294,6 +294,10 @@ import {
   touchesCostCanon
 } from '@/domain/cost-structure-canon';
 import {
+  findStructureNodeByKey,
+  findStructureNodeBySti
+} from '@/stores/st-ipg-structure';
+import {
   useStCostStructureStore,
   type StCostStructureTreeNode
 } from '@/stores/st-cost-structure';
@@ -304,7 +308,7 @@ const $q = useQuasar();
 const treeColumns: FemsqTreeListColumn<StCostStructureTreeNode>[] = [
   { name: 'label', label: 'Раздел', field: 'label' },
   { name: 'stNum', label: '№', field: 'stNum', width: '140px' },
-  { name: 'stc', label: 'stc', field: 'key', width: '72px', align: 'right' },
+  { name: 'stc', label: 'stc', field: 'stiKey', width: '72px', align: 'right' },
   { name: 'parent', label: 'parent', field: 'parentKey', width: '72px', align: 'right' },
   { name: 'stpnN', label: 'stpnN', field: 'stpnNum', width: '64px', align: 'right' },
   { name: 'pnL', label: 'ур.', field: 'pnLevel', width: '56px', align: 'right' }
@@ -371,13 +375,19 @@ function filterNodeOptions(val: string, update: (fn: () => void) => void): void 
 }
 
 const selectedKeyModel = computed({
-  get: () => store.selectedNodeKey,
+  get: () => {
+    if (store.selectedNodeKey == null) {
+      return null;
+    }
+    return findStructureNodeBySti(store.treeNodes, store.selectedNodeKey)?.key ?? null;
+  },
   set: (value: FemsqTreeKey | null) => {
     if (value == null) {
       store.selectNode(null);
       return;
     }
-    store.selectNode(Number(value));
+    const node = findStructureNodeByKey(store.treeNodes, Number(value));
+    store.selectNode(node?.stiKey ?? Number(value));
   }
 });
 

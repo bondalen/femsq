@@ -113,4 +113,34 @@ public interface IpgLeavesDao {
     List<IpgStPn> setStPn(int ipgpKey, List<Integer> stiKeys);
 
     List<IpgSh> findAllSh();
+
+    /**
+     * Схема по ключу.
+     */
+    Optional<IpgSh> findShByKey(int ipgsKey);
+
+    /**
+     * Создать схему реализации.
+     */
+    IpgSh insertSh(String name);
+
+    /**
+     * Переименовать схему.
+     */
+    IpgSh updateSh(int ipgsKey, String name);
+
+    /**
+     * Удалить схему (вызывающий обязан проверить ссылки).
+     */
+    boolean deleteSh(int ipgsKey);
+
+    /**
+     * Число пунктов с этой схемой.
+     */
+    int countPnBySh(int ipgsKey);
+
+    /**
+     * Число окон Monf с этой схемой.
+     */
+    int countMonfShByScheme(int ipgsKey);
 }

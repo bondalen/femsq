@@ -7,15 +7,20 @@ import { defineStore } from 'pinia';
 
 import {
   createImpIpgLoad,
+  deleteImpIpgLoad,
   getImpIpgLoads,
   mapImpIpgRowSti,
   parseImpIpgLoad,
   reconcileImpIpgStructure,
+  updateImpIpgLoad,
   type ImpIpgLoadDto,
   type ImpIpgReconcileResultDto,
   type ImpIpgReconcileRowDto
 } from '@/api/imp-ipg-load-api';
-import { getInvestmentProgramsLookup, type InvestmentProgramLookupDto } from '@/api/lookups-api';
+import {
+  getInvestmentProgramsFull,
+  type IpgFullDto
+} from '@/api/ipg-leaves-api';
 import {
   addStIpgNodeName,
   attachStIpgEdge,
@@ -35,9 +40,20 @@ import {
   type StIpgTreeNodeDto
 } from '@/api/st-ipg-structure-api';
 
+/** Сессия load, обогащённая именем ИП для таблицы Structure. */
+export interface StructureLoadRow extends ImpIpgLoadDto {
+  ipgNm: string;
+}
+
 /** Узел FemsqTree / FemsqTreeList, собранный из плоского fnSt. */
 export interface StIpgStructureTreeNode {
+  /**
+   * Уникальный ключ строки дерева для FemsqTreeList.
+   * `stRelKey` (ребро) или `childKey` у корня — иначе коллизии при DAG/дублях fnSt.
+   */
   key: number;
+  /** Доменный sti/stc (`childKey`) для CRUD и выбора. */
+  stiKey: number;
   label: string;
   stNum: string | null;
   parentKey: number | null;
@@ -50,15 +66,49 @@ export interface StIpgStructureTreeNode {
 }
 
 /**
+ * Идентификатор ребра fnSt для дедупликации.
+ */
+function edgeId(row: StIpgTreeNodeDto): string {
+  if (row.stRelKey != null) {
+    return `rel:${row.stRelKey}`;
+  }
+  return `p:${row.parentKey ?? 'null'}:c:${row.childKey}`;
+}
+
+/**
+ * Уникальный key узла в UI-дереве (не путать с stiKey).
+ */
+function treeNodeKey(row: StIpgTreeNodeDto): number {
+  return row.stRelKey ?? row.childKey;
+}
+
+/**
  * Строит вложенное дерево из плоских строк fnSt.
+ * Дедуп рёбер; узел с одним sti под несколькими родителями — отдельные клоны
+ * (уникальный `key` = stRelKey), иначе FemsqTreeList падает на коллизии key.
  *
  * @param flat строки обхода
  */
 export function buildStructureTree(flat: StIpgTreeNodeDto[]): StIpgStructureTreeNode[] {
-  const byKey = new Map<number, StIpgStructureTreeNode>();
+  const seenEdges = new Set<string>();
+  const rows: StIpgTreeNodeDto[] = [];
   for (const row of flat) {
-    byKey.set(row.childKey, {
-      key: row.childKey,
+    const id = edgeId(row);
+    if (seenEdges.has(id)) {
+      continue;
+    }
+    seenEdges.add(id);
+    rows.push(row);
+  }
+
+  /** Первый узел каждого sti — точка привязки детей (parentKey ссылается на sti). */
+  const parentTargetBySti = new Map<number, StIpgStructureTreeNode>();
+  const roots: StIpgStructureTreeNode[] = [];
+
+  for (const row of rows) {
+    const node: StIpgStructureTreeNode = {
+      key: treeNodeKey(row),
+      stiKey: row.childKey,
       label: row.name?.trim() || `узел ${row.childKey}`,
       stNum: row.stNum,
       parentKey: row.parentKey,
@@ -67,21 +117,17 @@ export function buildStructureTree(flat: StIpgTreeNodeDto[]): StIpgStructureTree
       stRelKey: row.stRelKey,
       stNetPnKey: row.stNetPnKey,
       children: []
-    });
-  }
-  const roots: StIpgStructureTreeNode[] = [];
-  for (const row of flat) {
-    const node = byKey.get(row.childKey);
-    if (!node) {
-      continue;
-    }
-    if (row.parentKey == null || !byKey.has(row.parentKey)) {
+    };
+    if (row.parentKey == null || !parentTargetBySti.has(row.parentKey)) {
       roots.push(node);
-      continue;
+    } else {
+      parentTargetBySti.get(row.parentKey)?.children?.push(node);
     }
-    const parent = byKey.get(row.parentKey);
-    parent?.children?.push(node);
+    if (!parentTargetBySti.has(row.childKey)) {
+      parentTargetBySti.set(row.childKey, node);
+    }
   }
+
   const markLeaves = (nodes: StIpgStructureTreeNode[]): void => {
     for (const node of nodes) {
       const kids = node.children ?? [];
@@ -98,6 +144,48 @@ export function buildStructureTree(flat: StIpgTreeNodeDto[]): StIpgStructureTree
   return roots;
 }
 
+/**
+ * Найти узел дерева по UI-key (`stRelKey` / корень).
+ */
+export function findStructureNodeByKey(
+  nodes: StIpgStructureTreeNode[],
+  key: number
+): StIpgStructureTreeNode | null {
+  for (const node of nodes) {
+    if (node.key === key) {
+      return node;
+    }
+    if (node.children?.length) {
+      const hit = findStructureNodeByKey(node.children, key);
+      if (hit) {
+        return hit;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Найти узел дерева по доменному sti/stc (первый в обходе).
+ */
+export function findStructureNodeBySti(
+  nodes: StIpgStructureTreeNode[],
+  stiKey: number
+): StIpgStructureTreeNode | null {
+  for (const node of nodes) {
+    if (node.stiKey === stiKey) {
+      return node;
+    }
+    if (node.children?.length) {
+      const hit = findStructureNodeBySti(node.children, stiKey);
+      if (hit) {
+        return hit;
+      }
+    }
+  }
+  return null;
+}
+
 export const useStIpgStructureStore = defineStore('stIpgStructure', () => {
   const networks = ref<StIpgNetworkDto[]>([]);
   const selectedNetworkKey = ref<number | null>(null);
@@ -110,10 +198,11 @@ export const useStIpgStructureStore = defineStore('stIpgStructure', () => {
   const mutating = ref(false);
   const error = ref<string | null>(null);
 
-  /** Сверка Excel / ПТСФ (§3.1.6.3). */
-  const ipgOptions = ref<InvestmentProgramLookupDto[]>([]);
+  /** ИП, привязанные к текущей схеме (ipgStRlSh = stNetKey). */
+  const structureIpgs = ref<IpgFullDto[]>([]);
+  /** Сверка Excel / ПТСФ (§3.1.6.3): сессии всех ИП схемы. */
   const selectedIpgKey = ref<number | null>(null);
-  const loads = ref<ImpIpgLoadDto[]>([]);
+  const loads = ref<StructureLoadRow[]>([]);
   const selectedLoadKey = ref<number | null>(null);
   const excelFilePath = ref('');
   const reconcileResult = ref<ImpIpgReconcileResultDto | null>(null);
@@ -181,9 +270,11 @@ export const useStIpgStructureStore = defineStore('stIpgStructure', () => {
         selectedNetworkKey.value = null;
         flatTree.value = [];
         selectedNodeKey.value = null;
+        clearLoadSelection();
       }
       if (selectedNetworkKey.value != null) {
         await fetchTree(selectedNetworkKey.value);
+        await fetchStructureLoads();
       }
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err);
@@ -218,12 +309,26 @@ export const useStIpgStructureStore = defineStore('stIpgStructure', () => {
   }
 
   /**
-   * Выбрать схему и загрузить дерево.
+   * Сбросить выбор сессии / сверки при смене схемы.
+   */
+  function clearLoadSelection(): void {
+    selectedIpgKey.value = null;
+    selectedLoadKey.value = null;
+    loads.value = [];
+    structureIpgs.value = [];
+    excelFilePath.value = '';
+    reconcileResult.value = null;
+  }
+
+  /**
+   * Выбрать схему, загрузить дерево и сессии Excel связанных ИП.
    */
   async function selectNetwork(stNetKey: number): Promise<void> {
     selectedNetworkKey.value = stNetKey;
     selectedNodeKey.value = null;
+    clearLoadSelection();
     await fetchTree(stNetKey);
+    await fetchStructureLoads();
   }
 
   function selectNode(key: number | null): void {
@@ -428,66 +533,173 @@ export const useStIpgStructureStore = defineStore('stIpgStructure', () => {
     }
   }
 
-  async function fetchIpgOptions(): Promise<void> {
-    try {
-      ipgOptions.value = await getInvestmentProgramsLookup();
-    } catch (err) {
-      console.error('[st-ipg-structure] fetchIpgOptions failed', err);
-      ipgOptions.value = [];
-    }
-  }
-
-  async function selectIpg(ipgKey: number | null): Promise<void> {
-    selectedIpgKey.value = ipgKey;
-    selectedLoadKey.value = null;
-    loads.value = [];
-    reconcileResult.value = null;
-    if (ipgKey == null) {
+  /**
+   * Загрузить ИП схемы (ipgStRlSh) и их сессии impIpgLoad — единый реестр §6.12.1.
+   */
+  async function fetchStructureLoads(): Promise<void> {
+    const stNetKey = selectedNetworkKey.value;
+    if (stNetKey == null) {
+      clearLoadSelection();
       return;
     }
     loadingLoads.value = true;
+    error.value = null;
     try {
-      loads.value = await getImpIpgLoads(ipgKey);
-      if (loads.value.length > 0) {
-        selectedLoadKey.value = loads.value[0].id;
-        excelFilePath.value = loads.value[0].filePath ?? '';
+      console.info('[st-ipg-structure] fetchStructureLoads', stNetKey);
+      const allIpgs = await getInvestmentProgramsFull();
+      structureIpgs.value = allIpgs.filter((ipg) => ipg.ipgStRlSh === stNetKey);
+      const nameByIpg = new Map(
+        structureIpgs.value.map((ipg) => [ipg.ipgKey, ipg.ipgNm?.trim() || `ИП ${ipg.ipgKey}`])
+      );
+      const aggregated: StructureLoadRow[] = [];
+      await Promise.all(
+        structureIpgs.value.map(async (ipg) => {
+          const rows = await getImpIpgLoads(ipg.ipgKey);
+          for (const row of rows) {
+            aggregated.push({
+              ...row,
+              ipgNm: nameByIpg.get(row.ipgKey) ?? `ИП ${row.ipgKey}`
+            });
+          }
+        })
+      );
+      aggregated.sort((a, b) => {
+        const ca = a.created ?? '';
+        const cb = b.created ?? '';
+        if (ca !== cb) {
+          return cb.localeCompare(ca);
+        }
+        return b.id - a.id;
+      });
+      loads.value = aggregated;
+      if (
+        selectedLoadKey.value != null &&
+        !loads.value.some((item) => item.id === selectedLoadKey.value)
+      ) {
+        selectedLoadKey.value = null;
+        selectedIpgKey.value = null;
+        reconcileResult.value = null;
+      } else if (selectedLoadKey.value != null) {
+        const current = loads.value.find((item) => item.id === selectedLoadKey.value);
+        if (current) {
+          selectedIpgKey.value = current.ipgKey;
+          if (current.filePath) {
+            excelFilePath.value = current.filePath;
+          }
+        }
       }
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err);
-      throw err;
+      console.error('[st-ipg-structure] fetchStructureLoads failed', err);
+      loads.value = [];
+      structureIpgs.value = [];
     } finally {
       loadingLoads.value = false;
     }
   }
 
+  /**
+   * Выбрать сессию из таблицы Structure (задаёт ИП + load + путь Excel).
+   */
   function selectLoad(loadKey: number | null): void {
     selectedLoadKey.value = loadKey;
     reconcileResult.value = null;
+    if (loadKey == null) {
+      selectedIpgKey.value = null;
+      return;
+    }
     const load = loads.value.find((item) => item.id === loadKey);
-    if (load?.filePath) {
-      excelFilePath.value = load.filePath;
+    if (load == null) {
+      selectedIpgKey.value = null;
+      return;
+    }
+    selectedIpgKey.value = load.ipgKey;
+    excelFilePath.value = load.filePath ?? '';
+  }
+
+  /**
+   * Создать сессию загрузки под ИП схемы (тот же API, что §6.12.1).
+   */
+  async function createStructureLoad(input: {
+    ipgKey: number;
+    name: string;
+    filePath?: string | null;
+    note?: string | null;
+  }): Promise<StructureLoadRow> {
+    if (!structureIpgs.value.some((ipg) => ipg.ipgKey === input.ipgKey)) {
+      throw new Error('ИП не привязана к выбранной схеме');
+    }
+    mutating.value = true;
+    error.value = null;
+    try {
+      const created = await createImpIpgLoad({
+        ipgKey: input.ipgKey,
+        name: input.name,
+        filePath: input.filePath ?? null,
+        note: input.note ?? null
+      });
+      await fetchStructureLoads();
+      selectedIpgKey.value = created.ipgKey;
+      selectedLoadKey.value = created.id;
+      excelFilePath.value = created.filePath ?? input.filePath ?? '';
+      const row = loads.value.find((item) => item.id === created.id);
+      return (
+        row ?? {
+          ...created,
+          ipgNm:
+            structureIpgs.value.find((ipg) => ipg.ipgKey === created.ipgKey)?.ipgNm?.trim() ||
+            `ИП ${created.ipgKey}`
+        }
+      );
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      mutating.value = false;
     }
   }
 
   /**
-   * Создать сессию загрузки под выбранной ИП.
+   * Обновить сессию (имя / путь / заметка) — общий реестр §6.12.1.
    */
-  async function ensureLoad(name: string): Promise<ImpIpgLoadDto> {
-    const ipgKey = selectedIpgKey.value;
-    if (ipgKey == null) {
-      throw new Error('Выберите ИП');
-    }
+  async function updateStructureLoad(
+    id: number,
+    input: { name: string; filePath?: string | null; note?: string | null }
+  ): Promise<void> {
     mutating.value = true;
+    error.value = null;
     try {
-      const created = await createImpIpgLoad({
-        ipgKey,
-        name,
-        filePath: excelFilePath.value || null,
-        note: null
-      });
-      loads.value = await getImpIpgLoads(ipgKey);
-      selectedLoadKey.value = created.id;
-      return created;
+      await updateImpIpgLoad(id, input);
+      await fetchStructureLoads();
+      if (selectedLoadKey.value === id) {
+        excelFilePath.value = input.filePath ?? '';
+      }
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      mutating.value = false;
+    }
+  }
+
+  /**
+   * Удалить сессию загрузки.
+   */
+  async function deleteStructureLoad(id: number): Promise<void> {
+    mutating.value = true;
+    error.value = null;
+    try {
+      await deleteImpIpgLoad(id);
+      if (selectedLoadKey.value === id) {
+        selectedLoadKey.value = null;
+        selectedIpgKey.value = null;
+        excelFilePath.value = '';
+        reconcileResult.value = null;
+      }
+      await fetchStructureLoads();
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
     } finally {
       mutating.value = false;
     }
@@ -497,10 +709,12 @@ export const useStIpgStructureStore = defineStore('stIpgStructure', () => {
    * Разобрать Excel в staging выбранной сессии.
    */
   async function parseSelectedLoad(): Promise<void> {
-    let loadKey = selectedLoadKey.value;
+    const loadKey = selectedLoadKey.value;
     if (loadKey == null) {
-      const created = await ensureLoad(`Загрузка ${new Date().toISOString().slice(0, 16)}`);
-      loadKey = created.id;
+      throw new Error('Выберите сессию загрузки');
+    }
+    if (!excelFilePath.value.trim()) {
+      throw new Error('Укажите путь к Excel');
     }
     mutating.value = true;
     reconciling.value = true;
@@ -508,9 +722,7 @@ export const useStIpgStructureStore = defineStore('stIpgStructure', () => {
     try {
       const parsed = await parseImpIpgLoad(loadKey, excelFilePath.value || null);
       console.info('[st-ipg-structure] parse', parsed);
-      if (selectedIpgKey.value != null) {
-        loads.value = await getImpIpgLoads(selectedIpgKey.value);
-      }
+      await fetchStructureLoads();
       applyLoadLog(loadKey, parsed.logHtml);
       reconcileResult.value = null;
     } catch (err) {
@@ -613,7 +825,7 @@ export const useStIpgStructureStore = defineStore('stIpgStructure', () => {
     moveSelectedToParent,
     detachSelectedEdge,
     deleteSelectedNode,
-    ipgOptions,
+    structureIpgs,
     selectedIpgKey,
     loads,
     selectedLoadKey,
@@ -625,10 +837,11 @@ export const useStIpgStructureStore = defineStore('stIpgStructure', () => {
     closedStiKeys,
     loadingLoads,
     reconciling,
-    fetchIpgOptions,
-    selectIpg,
+    fetchStructureLoads,
     selectLoad,
-    ensureLoad,
+    createStructureLoad,
+    updateStructureLoad,
+    deleteStructureLoad,
     parseSelectedLoad,
     reconcileSelected,
     mapUnmatchedRow,

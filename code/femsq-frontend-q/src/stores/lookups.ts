@@ -46,10 +46,12 @@ export const useLookupsStore = defineStore('lookups', () => {
   })
 
   const organizationsOptions = computed(() => {
-    return organizations.value.map(org => ({
-      value: org.ogKey,
-      label: org.ogNm
-    }))
+    return [...organizations.value]
+      .sort((a, b) => a.ogNm.localeCompare(b.ogNm, 'ru', { sensitivity: 'base' }))
+      .map(org => ({
+        value: org.ogKey,
+        label: org.ogNm
+      }))
   })
 
   // Actions

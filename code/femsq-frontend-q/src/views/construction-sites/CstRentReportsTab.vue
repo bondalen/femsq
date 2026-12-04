@@ -372,6 +372,7 @@ const orgOptions = computed(() => {
       }
       return row.ogNm.toLowerCase().includes(orgFilter.value.toLowerCase());
     })
+    .sort((a, b) => a.ogNm.localeCompare(b.ogNm, 'ru', { sensitivity: 'base' }))
     .map((row) => ({ label: row.ogNm, value: row.ogKey }));
 
   // Если ключ не в справочнике организаций (часто это onfKey из ogNmF) — подпись из карточки/списка

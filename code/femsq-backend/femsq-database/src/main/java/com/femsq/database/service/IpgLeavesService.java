@@ -83,4 +83,19 @@ public interface IpgLeavesService {
     List<IpgStPn> setStPn(int ipgpKey, List<Integer> stiKeys);
 
     List<IpgSh> listSh();
+
+    /**
+     * Создать схему реализации (§6.13.5).
+     */
+    IpgSh createSh(String name);
+
+    /**
+     * Переименовать схему.
+     */
+    IpgSh updateSh(int ipgsKey, String name);
+
+    /**
+     * Удалить схему (запрещено при ссылках из ipgPn / MonfSh).
+     */
+    boolean deleteSh(int ipgsKey);
 }

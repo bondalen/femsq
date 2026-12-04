@@ -183,6 +183,30 @@ const GET_IPG_SCHEMES = gql`
   }
 `;
 
+const CREATE_IPG_SH = gql`
+  mutation CreateIpgSh($name: String!) {
+    createIpgSh(name: $name) {
+      ipgsKey
+      ipgsNm
+    }
+  }
+`;
+
+const UPDATE_IPG_SH = gql`
+  mutation UpdateIpgSh($id: Int!, $name: String!) {
+    updateIpgSh(id: $id, name: $name) {
+      ipgsKey
+      ipgsNm
+    }
+  }
+`;
+
+const DELETE_IPG_SH = gql`
+  mutation DeleteIpgSh($id: Int!) {
+    deleteIpgSh(id: $id)
+  }
+`;
+
 const CREATE_INVESTMENT_PROGRAM = gql`
   mutation CreateInvestmentProgram($input: CreateIpgInput!) {
     createInvestmentProgram(input: $input) {
@@ -327,6 +351,45 @@ export async function getIpgSchemes(): Promise<IpgShDto[]> {
     return result.data.ipgSchemes ?? [];
   } catch (error) {
     throw wrapApolloError(error, 'GetIpgSchemes');
+  }
+}
+
+/** Создать схему реализации (§6.13.5). */
+export async function createIpgSh(name: string): Promise<IpgShDto> {
+  try {
+    const result = await apolloClient.mutate<{ createIpgSh: IpgShDto }>({
+      mutation: CREATE_IPG_SH,
+      variables: { name }
+    });
+    return result.data!.createIpgSh;
+  } catch (error) {
+    throw wrapApolloError(error, 'CreateIpgSh');
+  }
+}
+
+/** Переименовать схему. */
+export async function updateIpgSh(id: number, name: string): Promise<IpgShDto> {
+  try {
+    const result = await apolloClient.mutate<{ updateIpgSh: IpgShDto }>({
+      mutation: UPDATE_IPG_SH,
+      variables: { id, name }
+    });
+    return result.data!.updateIpgSh;
+  } catch (error) {
+    throw wrapApolloError(error, 'UpdateIpgSh');
+  }
+}
+
+/** Удалить схему. */
+export async function deleteIpgSh(id: number): Promise<boolean> {
+  try {
+    const result = await apolloClient.mutate<{ deleteIpgSh: boolean }>({
+      mutation: DELETE_IPG_SH,
+      variables: { id }
+    });
+    return Boolean(result.data?.deleteIpgSh);
+  } catch (error) {
+    throw wrapApolloError(error, 'DeleteIpgSh');
   }
 }
 

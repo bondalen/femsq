@@ -79,8 +79,9 @@ public class JdbcOgDao implements OgDao {
 
     @Override
     public List<Og> findAll() {
+        // Лукапы/комбобоксы: по имени (не по ключу) — иначе выбор в длинном списке невозможен.
         String sql = "SELECT ogKey, ogNm, ogNmOf, ogNmFl, ogTxt, ogINN, ogKPP, ogOGRN, ogOKPO, ogOE, ogRgTaxType FROM "
-                + getTableName() + " ORDER BY ogKey";
+                + getTableName() + " ORDER BY ogNm, ogKey";
         log.fine("Executing findAll for og");
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql);

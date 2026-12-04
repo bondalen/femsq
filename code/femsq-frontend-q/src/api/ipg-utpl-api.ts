@@ -9,13 +9,17 @@ import { gql } from '@apollo/client/core';
 import { apolloClient } from '@/plugins/apollo';
 import { RequestError } from './http';
 
-/** План агента на ИП. */
+/** План агента на ИП (enrich §6.13.1). */
 export interface IpgUtPlDto {
   iuplKey: number;
   iuplNm: string | null;
   iuplDate: string | null;
   iuplAg: number;
   iuplIpg: number;
+  /** Код агента (ogAg.ogaCode). */
+  ogaCode?: string | null;
+  /** Наименование организации агента (og.ogNm). */
+  agNm?: string | null;
 }
 
 /** Заголовок UtPlP. */
@@ -52,6 +56,8 @@ const UTPL_FIELDS = `
   iuplDate
   iuplAg
   iuplIpg
+  ogaCode
+  agNm
 `;
 
 const GRID_FIELDS = `

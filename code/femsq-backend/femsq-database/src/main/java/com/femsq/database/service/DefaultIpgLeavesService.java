@@ -1,6 +1,7 @@
 package com.femsq.database.service;
 
 import com.femsq.database.dao.IpgLeavesDao;
+import com.femsq.database.exception.DaoException;
 import com.femsq.database.model.IpgFull;
 import com.femsq.database.model.IpgPn;
 import com.femsq.database.model.IpgSh;
@@ -181,5 +182,48 @@ public class DefaultIpgLeavesService implements IpgLeavesService {
     @Override
     public List<IpgSh> listSh() {
         return leavesDao.findAllSh();
+    }
+
+    @Override
+    public IpgSh createSh(String name) {
+        String trimmed = requireShName(name);
+        log.info(() -> "createIpgSh name=" + trimmed);
+        return leavesDao.insertSh(trimmed);
+    }
+
+    @Override
+    public IpgSh updateSh(int ipgsKey, String name) {
+        String trimmed = requireShName(name);
+        if (leavesDao.findShByKey(ipgsKey).isEmpty()) {
+            throw new DaoException("ipgSh не найден: " + ipgsKey);
+        }
+        return leavesDao.updateSh(ipgsKey, trimmed);
+    }
+
+    @Override
+    public boolean deleteSh(int ipgsKey) {
+        if (leavesDao.findShByKey(ipgsKey).isEmpty()) {
+            return false;
+        }
+        int pnRefs = leavesDao.countPnBySh(ipgsKey);
+        int monfRefs = leavesDao.countMonfShByScheme(ipgsKey);
+        if (pnRefs > 0 || monfRefs > 0) {
+            throw new DaoException(
+                    "ipgSh=" + ipgsKey + " используется: ipgPn=" + pnRefs
+                            + ", MonfSh=" + monfRefs);
+        }
+        log.info(() -> "deleteIpgSh ipgsKey=" + ipgsKey);
+        return leavesDao.deleteSh(ipgsKey);
+    }
+
+    private static String requireShName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new DaoException("Наименование схемы обязательно");
+        }
+        String trimmed = name.trim();
+        if (trimmed.length() > 15) {
+            throw new DaoException("Наименование схемы не длиннее 15 символов");
+        }
+        return trimmed;
     }
 }

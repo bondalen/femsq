@@ -68,6 +68,31 @@ public class IpgLeavesGraphqlController {
         return leavesService.listSh().stream().map(this::toShDto).collect(Collectors.toList());
     }
 
+    /**
+     * Создать схему реализации (§6.13.5).
+     */
+    @MutationMapping
+    public IpgShDto createIpgSh(@Argument("name") String name) {
+        log.info(() -> "createIpgSh name=" + name);
+        return toShDto(leavesService.createSh(name));
+    }
+
+    /**
+     * Переименовать схему.
+     */
+    @MutationMapping
+    public IpgShDto updateIpgSh(@Argument("id") int id, @Argument("name") String name) {
+        return toShDto(leavesService.updateSh(id, name));
+    }
+
+    /**
+     * Удалить схему (запрещено при ссылках).
+     */
+    @MutationMapping
+    public Boolean deleteIpgSh(@Argument("id") int id) {
+        return leavesService.deleteSh(id);
+    }
+
     @MutationMapping
     public IpgFullDto createInvestmentProgram(@Argument("input") CreateIpgInput input) {
         log.info(() -> "createInvestmentProgram og=" + input.ipgOg());

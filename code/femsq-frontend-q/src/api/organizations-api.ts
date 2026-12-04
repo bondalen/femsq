@@ -516,10 +516,12 @@ export async function getOrganizationsLookup(): Promise<OrganizationLookupDto[]>
       query: GET_ORGANIZATIONS_LOOKUP,
       fetchPolicy: 'network-only'
     });
-    return result.data.organizations.map((org) => ({
-      ogKey: org.ogKey,
-      ogNm: org.ogName
-    }));
+    return result.data.organizations
+      .map((org) => ({
+        ogKey: org.ogKey,
+        ogNm: org.ogName
+      }))
+      .sort((a, b) => a.ogNm.localeCompare(b.ogNm, 'ru', { sensitivity: 'base' }));
   } catch (error) {
     throw wrapApolloError(error, 'GetOrganizationsLookup');
   }

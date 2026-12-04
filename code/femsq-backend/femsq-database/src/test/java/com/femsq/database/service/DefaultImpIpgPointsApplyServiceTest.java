@@ -525,5 +525,35 @@ class DefaultImpIpgPointsApplyServiceTest {
         public List<IpgSh> findAllSh() {
             return List.of();
         }
+
+        @Override
+        public Optional<IpgSh> findShByKey(int ipgsKey) {
+            return Optional.empty();
+        }
+
+        @Override
+        public IpgSh insertSh(String name) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public IpgSh updateSh(int ipgsKey, String name) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean deleteSh(int ipgsKey) {
+            return false;
+        }
+
+        @Override
+        public int countPnBySh(int ipgsKey) {
+            return 0;
+        }
+
+        @Override
+        public int countMonfShByScheme(int ipgsKey) {
+            return 0;
+        }
     }
 }

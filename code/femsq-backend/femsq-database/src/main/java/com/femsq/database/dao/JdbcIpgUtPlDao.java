@@ -57,10 +57,20 @@ public class JdbcIpgUtPlDao implements IpgUtPlDao {
         return schema() + "." + table;
     }
 
+    /**
+     * SELECT плана с кодом/именем агента (Access-лукап §6.13.1).
+     */
+    private String utPlSelectSql() {
+        return "SELECT u.iuplKey, u.iuplNm, u.iuplDate, u.iuplAg, u.iuplIpg,"
+                + " a.ogaCode, o.ogNm AS agNm"
+                + " FROM " + q("ipgUtPl") + " u"
+                + " LEFT JOIN " + q("ogAg") + " a ON a.ogaKey = u.iuplAg"
+                + " LEFT JOIN " + q("og") + " o ON o.ogKey = a.ogaOg";
+    }
+
     @Override
     public List<IpgUtPl> findUtPlByIpg(int ipgKey) {
-        String sql = "SELECT iuplKey, iuplNm, iuplDate, iuplAg, iuplIpg FROM " + q("ipgUtPl")
-                + " WHERE iuplIpg = ? ORDER BY iuplNm, iuplKey";
+        String sql = utPlSelectSql() + " WHERE u.iuplIpg = ? ORDER BY u.iuplNm, u.iuplKey";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, ipgKey);
@@ -78,8 +88,7 @@ public class JdbcIpgUtPlDao implements IpgUtPlDao {
 
     @Override
     public Optional<IpgUtPl> findUtPlByKey(int iuplKey) {
-        String sql = "SELECT iuplKey, iuplNm, iuplDate, iuplAg, iuplIpg FROM " + q("ipgUtPl")
-                + " WHERE iuplKey = ?";
+        String sql = utPlSelectSql() + " WHERE u.iuplKey = ?";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, iuplKey);
@@ -317,7 +326,17 @@ public class JdbcIpgUtPlDao implements IpgUtPlDao {
                 rs.getNString("iuplNm"),
                 date == null ? null : date.toLocalDate(),
                 rs.getInt("iuplAg"),
-                rs.getInt("iuplIpg"));
+                rs.getInt("iuplIpg"),
+                trimToNull(rs.getNString("ogaCode")),
+                trimToNull(rs.getNString("agNm")));
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private static IpgUtPlP mapUtPlP(ResultSet rs) throws SQLException {

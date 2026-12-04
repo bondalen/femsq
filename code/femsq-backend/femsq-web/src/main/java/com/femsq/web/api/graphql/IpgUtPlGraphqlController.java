@@ -94,7 +94,9 @@ public class IpgUtPlGraphqlController {
                 model.iuplNm(),
                 model.iuplDate(),
                 model.iuplAg(),
-                model.iuplIpg());
+                model.iuplIpg(),
+                model.ogaCode(),
+                model.agNm());
     }
 
     private IpgUtPlPDto toUtPlPDto(IpgUtPlP model) {

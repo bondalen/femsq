@@ -56,6 +56,9 @@ type Query {
   """§6.9.3: алиасы филиалов LdM в зоне агента (ogAg.ogaKey)."""
   ipgLdMOgAliases(agKey: Int!): [IpgLdMOgAlias!]!
   ipgLdMOgAlias(id: Int!): IpgLdMOgAlias
+  """§6.13.3: справочник профилей PART stCost (выше файла Monf)."""
+  ipgLdMStcParts: [IpgLdMStcPart!]!
+  ipgLdMStcPart(id: Int!): IpgLdMStcPart
   """Диапазоны схем Monf (ags.impIpgLoadMonfSh). C2 §6.6.3."""
   impIpgLoadMonfShs(monfKey: Int!): [ImpIpgLoadMonfSh!]!
   impIpgLoadMonfSh(id: Int!): ImpIpgLoadMonfSh
@@ -75,6 +78,9 @@ type Query {
   impIpgShResolve(loadKey: Int!, previousIpgKey: Int): ImpIpgShResolveResult!
   """Планы агента текущей ИП (ags.ipgUtPl WHERE iuplIpg). C2 O2 §4.2."""
   ipgUtPlByIpg(ipgKey: Int!): [IpgUtPl!]!
+  """§6.13.4: группы планов ИП (ipgUtPlGr + состав GrP)."""
+  ipgUtPlGrByIpg(ipgKey: Int!): [IpgUtPlGr!]!
+  ipgUtPlGr(id: Int!): IpgUtPlGr
   """Заголовки UtPlP плана."""
   ipgUtPlPByPlan(plKey: Int!): [IpgUtPlP!]!
   """Грид LmMn (месяц×stCost) для плана+пункта; создаёт UtPlP при отсутствии."""
@@ -110,6 +116,10 @@ type Mutation {
   """Leaves: карточка ИП / пункты / привязка к stiKey."""
   createInvestmentProgram(input: CreateIpgInput!): IpgFull!
   updateInvestmentProgram(id: Int!, input: UpdateIpgInput!): IpgFull!
+  """§6.13.5: CRUD справочника схем реализации (ags.ipgSh)."""
+  createIpgSh(name: String!): IpgSh!
+  updateIpgSh(id: Int!, name: String!): IpgSh!
+  deleteIpgSh(id: Int!): Boolean!
   createIpgPn(input: CreateIpgPnInput!): IpgPn!
   updateIpgPn(id: Int!, input: UpdateIpgPnInput!): IpgPn!
   """Удаление пункта: cascade ipgStPn; forbid при UtPl/Lim."""
@@ -146,6 +156,14 @@ type Mutation {
   createIpgLdMOgAlias(input: CreateIpgLdMOgAliasInput!): IpgLdMOgAlias!
   updateIpgLdMOgAlias(id: Int!, input: UpdateIpgLdMOgAliasInput!): IpgLdMOgAlias!
   deleteIpgLdMOgAlias(id: Int!): Boolean!
+  """§6.13.3: CRUD профилей PART stCost (шапка + состав по отдельности)."""
+  createIpgLdMStcPart(input: CreateIpgLdMStcPartInput!): IpgLdMStcPart!
+  updateIpgLdMStcPart(id: Int!, input: UpdateIpgLdMStcPartInput!): IpgLdMStcPart!
+  """Добавить stcKey в состав профиля."""
+  addIpgLdMStcPartMember(partId: Int!, stcKey: Int!): IpgLdMStcPart!
+  """Убрать stcKey из состава профиля."""
+  removeIpgLdMStcPartMember(partId: Int!, stcKey: Int!): IpgLdMStcPart!
+  deleteIpgLdMStcPart(id: Int!): Boolean!
   """§6.6.3: CRUD staging Sh/Row (тонкий каркас до ProgPrep)."""
   createImpIpgLoadMonfSh(input: CreateImpIpgLoadMonfShInput!): ImpIpgLoadMonfSh!
   updateImpIpgLoadMonfSh(id: Int!, input: UpdateImpIpgLoadMonfShInput!): ImpIpgLoadMonfSh!
@@ -169,6 +187,12 @@ type Mutation {
   applyImpIpgPoints(loadKey: Int!, previousIpgKey: Int, dryRun: Boolean): ImpIpgPointsApplyResult!
   """UtPl: создать план агента на текущей ИП. C2 O2 §4.2."""
   createIpgUtPl(input: CreateIpgUtPlInput!): IpgUtPl!
+  """§6.13.4: CRUD групп планов + состав."""
+  createIpgUtPlGr(input: CreateIpgUtPlGrInput!): IpgUtPlGr!
+  updateIpgUtPlGr(id: Int!, input: UpdateIpgUtPlGrInput!): IpgUtPlGr!
+  deleteIpgUtPlGr(id: Int!): Boolean!
+  addIpgUtPlGrMember(groupKey: Int!, plKey: Int!): IpgUtPlGrMember!
+  removeIpgUtPlGrMember(id: Int!): Boolean!
   """Найти или создать заголовок UtPlP (pl, pn)."""
   ensureIpgUtPlP(plKey: Int!, ipgpKey: Int!): IpgUtPlP!
   """Upsert оси C месяца (212/195/172/187) + sync Mxx/Lim + G-agg."""
@@ -440,6 +464,7 @@ type IpgStPn {
   stName: String
 }
 
+"""Схема реализации пункта (ags.ipgSh). C2 §6.13.5."""
 type IpgSh {
   ipgsKey: Int!
   ipgsNm: String!
@@ -567,6 +592,29 @@ input CreateIpgLdMOgAliasInput {
 input UpdateIpgLdMOgAliasInput {
   alias: String!
   ogKey: Int!
+  note: String
+}
+
+"""Профиль PART stCost (ags.ipgLdMStcPart + PartP). C2 §6.13.3."""
+type IpgLdMStcPart {
+  id: Int!
+  name: String!
+  note: String
+  created: String
+  """Состав stcKey профиля."""
+  stcKeys: [Int!]!
+}
+
+input CreateIpgLdMStcPartInput {
+  name: String!
+  note: String
+  """Опционально; обычно пусто — состав добавляют отдельно."""
+  stcKeys: [Int!]
+}
+
+"""Обновление шапки профиля (состав — add/remove member)."""
+input UpdateIpgLdMStcPartInput {
+  name: String!
   note: String
 }
 
@@ -983,13 +1031,42 @@ type ImpIpgShResolveResult {
   problemLeaves: [ImpIpgShResolveLeaf!]!
 }
 
-"""План агента на ИП (ags.ipgUtPl). C2 O2 §4.2."""
+"""План агента на ИП (ags.ipgUtPl). C2 O2 §4.2 · enrich §6.13.1."""
 type IpgUtPl {
   iuplKey: Int!
   iuplNm: String
   iuplDate: Date
   iuplAg: Int!
   iuplIpg: Int!
+  """Код агента (ogAg.ogaCode) для Access-лукапа."""
+  ogaCode: String
+  """Наименование организации агента (og.ogNm)."""
+  agNm: String
+}
+
+"""Группа планов (ags.ipgUtPlGr). C2 §6.13.4."""
+type IpgUtPlGr {
+  id: Int!
+  ipgKey: Int!
+  name: String!
+  members: [IpgUtPlGrMember!]!
+}
+
+"""Членство плана в группе (ags.ipgUtPlGrP)."""
+type IpgUtPlGrMember {
+  id: Int!
+  groupKey: Int!
+  plKey: Int!
+  plan: IpgUtPl
+}
+
+input CreateIpgUtPlGrInput {
+  ipgKey: Int!
+  name: String!
+}
+
+input UpdateIpgUtPlGrInput {
+  name: String!
 }
 
 """Заголовок уточнённого плана по пункту (ags.ipgUtPlP)."""

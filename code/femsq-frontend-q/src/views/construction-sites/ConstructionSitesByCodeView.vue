@@ -533,7 +533,9 @@ function openBranchDialog(row?: CstAgPnBranchDto, parentCstapKey?: number): void
   branchDialog.cstapbBranch = row?.cstapbBranch ?? null;
   branchDialog.cstapbStart = row?.cstapbStart ?? '';
   branchDialog.cstapbEnd = row?.cstapbEnd ?? '';
-  orgOptions.value = store.organizationLookups.map((item) => ({ label: item.ogNm, value: item.ogKey }));
+  orgOptions.value = [...store.organizationLookups]
+    .sort((a, b) => a.ogNm.localeCompare(b.ogNm, 'ru', { sensitivity: 'base' }))
+    .map((item) => ({ label: item.ogNm, value: item.ogKey }));
   branchDialog.open = true;
 }
 
@@ -542,6 +544,7 @@ function filterOrgs(val: string, update: (fn: () => void) => void): void {
     const needle = val.toLowerCase();
     orgOptions.value = store.organizationLookups
       .filter((item) => item.ogNm.toLowerCase().includes(needle))
+      .sort((a, b) => a.ogNm.localeCompare(b.ogNm, 'ru', { sensitivity: 'base' }))
       .map((item) => ({ label: item.ogNm, value: item.ogKey }));
   });
 }

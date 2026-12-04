@@ -127,3 +127,9 @@ code/femsq-backend/femsq-web/temp/
 
 # Резервные копии JSON документации перед массовой правкой
 docs/**/*.bak-*
+
+# local FE overlay build (agent)
+code/.fe-build-md/
+
+# local m2 overlay
+code/.m2-local/

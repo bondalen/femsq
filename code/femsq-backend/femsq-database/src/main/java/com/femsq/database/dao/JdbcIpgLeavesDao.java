@@ -666,6 +666,118 @@ public class JdbcIpgLeavesDao implements IpgLeavesDao {
         }
     }
 
+    @Override
+    public Optional<IpgSh> findShByKey(int ipgsKey) {
+        String sql = "SELECT ipgsKey, ipgsNm FROM " + q("ipgSh") + " WHERE ipgsKey = ?";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, ipgsKey);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new IpgSh(
+                        resultSet.getInt("ipgsKey"), resultSet.getNString("ipgsNm")));
+            }
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException("Не удалось прочитать ipgSh=" + ipgsKey, exception);
+        }
+    }
+
+    @Override
+    public IpgSh insertSh(String name) {
+        String sql = "INSERT INTO " + q("ipgSh") + " (ipgsNm) VALUES (?)";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement =
+                     connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            statement.setNString(1, name);
+            statement.executeUpdate();
+            int key;
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                if (!keys.next()) {
+                    throw new DaoException("IDENTITY key ipgSh не получен");
+                }
+                key = keys.getInt(1);
+            }
+            log.info(() -> "insertIpgSh ipgsKey=" + key + " name=" + name);
+            return findShByKey(key)
+                    .orElseThrow(() -> new DaoException("ipgSh не найден после insert: " + key));
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException("Не удалось создать ipgSh name=" + name, exception);
+        }
+    }
+
+    @Override
+    public IpgSh updateSh(int ipgsKey, String name) {
+        String sql = "UPDATE " + q("ipgSh") + " SET ipgsNm = ? WHERE ipgsKey = ?";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setNString(1, name);
+            statement.setInt(2, ipgsKey);
+            int updated = statement.executeUpdate();
+            if (updated == 0) {
+                throw new DaoException("ipgSh не найден: " + ipgsKey);
+            }
+            return findShByKey(ipgsKey)
+                    .orElseThrow(() -> new DaoException("ipgSh пропал после update: " + ipgsKey));
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException("Не удалось обновить ipgSh=" + ipgsKey, exception);
+        }
+    }
+
+    @Override
+    public boolean deleteSh(int ipgsKey) {
+        String sql = "DELETE FROM " + q("ipgSh") + " WHERE ipgsKey = ?";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, ipgsKey);
+            int deleted = statement.executeUpdate();
+            log.info(() -> "deleteIpgSh ipgsKey=" + ipgsKey + " deleted=" + deleted);
+            return deleted > 0;
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            if (exception.getErrorCode() == 547) {
+                throw new DaoException(
+                        "ipgSh=" + ipgsKey + " используется (ipgPn / MonfSh)", exception);
+            }
+            throw new DaoException("Не удалось удалить ipgSh=" + ipgsKey, exception);
+        }
+    }
+
+    @Override
+    public int countPnBySh(int ipgsKey) {
+        String sql = "SELECT COUNT(*) FROM " + q("ipgPn") + " WHERE ipgpSh = ?";
+        return countByInt(sql, ipgsKey, "ipgPn по ipgpSh=" + ipgsKey);
+    }
+
+    @Override
+    public int countMonfShByScheme(int ipgsKey) {
+        String sql = "SELECT COUNT(*) FROM " + q("impIpgLoadMonfSh") + " WHERE iilmsScheme = ?";
+        return countByInt(sql, ipgsKey, "impIpgLoadMonfSh по scheme=" + ipgsKey);
+    }
+
+    private int countByInt(String sql, int key, String context) {
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, key);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getInt(1);
+            }
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException("Не удалось посчитать " + context, exception);
+        }
+    }
+
     private void bindPnParams(
             PreparedStatement statement,
             int ipgpIpg,
