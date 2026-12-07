@@ -311,12 +311,15 @@ public class ImpIpgLoadLogContext {
                         || "MONF_ERROR".equals(code));
     }
 
-    /** LOAD и FILE раскрыты по умолчанию (как AUDIT/FILE у ревизий). */
+    /**
+     * Корень этапа (LOAD) раскрыт; вложенные L1 свёрнуты — оператор раскрывает по необходимости.
+     * WARN/ERROR внутри всё равно открывают span через {@code containsWarningOrError}.
+     */
     private static boolean isOpenByDefault(ImpIpgLoadLogEntry anchor) {
         if (anchor == null) {
             return true;
         }
-        return anchor.scope() == ImpIpgLoadLogScope.LOAD || anchor.scope() == ImpIpgLoadLogScope.FILE;
+        return anchor.scope() == ImpIpgLoadLogScope.LOAD;
     }
 
     private static String levelClass(ImpIpgLoadLogLevel level) {

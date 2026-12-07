@@ -430,126 +430,119 @@
         </div>
       </QTabPanel>
 
-      <!-- Ход: пайплайн + лог -->
+      <!-- Ход: контекст → пайплайн → лог последнего шага -->
       <QTabPanel name="run" class="q-pa-none column fill-pane no-wrap">
         <div
-          class="row items-center q-gutter-xs no-wrap shrink-0 q-mb-xs investment-programs-load-toolbar"
+          class="row items-center no-wrap q-mb-xs shrink-0 investment-programs-monf-run-meta"
+          data-test="investment-programs-monf-run-meta"
+        >
+          <div
+            class="col ellipsis text-body2 investment-programs-apply-summary"
+            data-test="investment-programs-monf-run-header"
+            :title="monfRunHeader"
+          >
+            {{ monfRunHeader }}
+          </div>
+          <div
+            class="col-auto q-ml-sm text-body2 text-right investment-programs-apply-summary"
+            :class="monfSummaryToneClass"
+            data-test="investment-programs-monf-summary"
+          >
+            {{ monfRunFooter }}
+          </div>
+        </div>
+        <div
+          class="row items-stretch q-gutter-xs no-wrap shrink-0 q-mb-xs full-width investment-programs-load-toolbar investment-programs-monf-toolbar"
           data-test="investment-programs-monf-toolbar"
         >
           <QBtn
+            class="col investment-programs-monf-toolbar__stage"
             unelevated
             color="secondary"
             no-caps
-            dense
-            label="Разобрать"
             :loading="monfStore.parsing"
             :disable="!monfStore.selected || !monfForm.filePath || monfStore.busy"
             data-test="investment-programs-monf-parse"
             @click="onParseMonf"
-          />
+          >
+            <div class="column items-center justify-center no-wrap">
+              <div class="text-weight-medium">Разобрать</div>
+              <div class="investment-programs-monf-toolbar__hint">Excel → строки</div>
+            </div>
+          </QBtn>
           <QBtn
+            class="col investment-programs-monf-toolbar__stage"
             outline
             color="secondary"
             no-caps
-            dense
-            label="ProgPrep"
             :loading="monfStore.progPrepping"
             :disable="!monfStore.selected || !monfForm.filePath || monfStore.busy"
             data-test="investment-programs-monf-progprep"
             @click="onProgPrepMonf"
-          />
+          >
+            <div class="column items-center justify-center no-wrap">
+              <div class="text-weight-medium">Подготовить</div>
+              <div class="investment-programs-monf-toolbar__hint">коды, суммы, ROOT</div>
+            </div>
+          </QBtn>
+          <div
+            class="col column no-wrap investment-programs-monf-toolbar__write"
+            data-test="investment-programs-monf-write-stack"
+          >
+            <QBtn
+              class="col investment-programs-monf-toolbar__write-btn"
+              outline
+              color="secondary"
+              no-caps
+              dense
+              :loading="monfStore.applying"
+              :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
+              data-test="investment-programs-monf-apply-dry"
+              @click="onApplyMonfDry"
+            >
+              <div class="column items-center justify-center no-wrap">
+                <div class="text-weight-medium">Проверить</div>
+                <div class="investment-programs-monf-toolbar__hint">без записи</div>
+              </div>
+            </QBtn>
+            <QBtn
+              class="col investment-programs-monf-toolbar__write-btn"
+              unelevated
+              color="warning"
+              text-color="white"
+              no-caps
+              dense
+              :loading="monfStore.applying"
+              :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
+              data-test="investment-programs-monf-apply"
+              @click="onApplyMonf"
+            >
+              <div class="column items-center justify-center no-wrap">
+                <div class="text-weight-medium">Применить</div>
+                <div class="investment-programs-monf-toolbar__hint">запись в план</div>
+              </div>
+            </QBtn>
+          </div>
           <QBtn
-            outline
-            color="secondary"
-            no-caps
-            dense
-            label="Проверить"
-            :loading="monfStore.applying"
-            :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
-            data-test="investment-programs-monf-apply-dry"
-            @click="onApplyMonfDry"
-          />
-          <QBtn
-            unelevated
-            color="secondary"
-            no-caps
-            dense
-            label="Применить"
-            :loading="monfStore.applying"
-            :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
-            data-test="investment-programs-monf-apply"
-            @click="onApplyMonf"
-          />
-          <QBtn
+            class="col investment-programs-monf-toolbar__stage"
             outline
             color="primary"
             no-caps
-            dense
-            label="Сравнить"
             :loading="monfStore.comparing"
             :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
             data-test="investment-programs-monf-compare"
             @click="onCompareMonf"
-          />
-        </div>
-        <div
-          class="text-caption shrink-0 ellipsis investment-programs-apply-summary"
-          :class="monfSummaryToneClass"
-          data-test="investment-programs-monf-summary"
-        >
-          <template v-if="monfStore.parseResult">
-            parse: hits={{ monfStore.parseResult.codeHits }} · loaded={{
-              monfStore.parseResult.loadedCount
-            }}
-            · skipped={{ monfStore.parseResult.skippedCount }}
-          </template>
-          <template v-if="monfStore.progPrepResult">
-            <span v-if="monfStore.parseResult"> · </span>
-            prep: ROOT={{ monfStore.progPrepResult.rootCount }} · H fixed={{
-              monfStore.progPrepResult.hFixed
-            }}
-            · blocked={{ monfStore.progPrepResult.hBlocked }}
-          </template>
-          <template v-if="monfStore.applyResult">
-            <span v-if="monfStore.parseResult || monfStore.progPrepResult"> · </span>
-            apply{{ monfStore.applyResult.dryRun ? ' (dry)' : '' }}:
-            {{ monfStore.applyResult.appliedCount }}/{{ monfStore.applyResult.parsedCount }}
-            · err={{ monfStore.applyResult.errorCount }}
-          </template>
-          <template v-if="monfStore.compareResult">
-            <span
-              v-if="
-                monfStore.parseResult || monfStore.progPrepResult || monfStore.applyResult
-              "
-            >
-              ·
-            </span>
-            compare: T={{ monfStore.compareResult.axisTOkCount }}/{{
-              monfStore.compareResult.rowCount
-            }}
-            · Ex={{ monfStore.compareResult.excelOkCount }} · G-ip={{
-              monfStore.compareResult.gipOkCount
-            }}
-            · PART={{ monfStore.compareResult.partOkCount }}/{{
-              monfStore.compareResult.partCount
-            }}
-          </template>
-          <template
-            v-if="
-              !monfStore.parseResult &&
-              !monfStore.progPrepResult &&
-              !monfStore.applyResult &&
-              !monfStore.compareResult
-            "
           >
-            Настройте Monf на «Общей», затем запустите шаг пайплайна.
-          </template>
+            <div class="column items-center justify-center no-wrap">
+              <div class="text-weight-medium">Сравнить</div>
+              <div class="investment-programs-monf-toolbar__hint">Excel ↔ UtPl</div>
+            </div>
+          </QBtn>
         </div>
         <div
-          class="col column no-wrap q-mt-xs investment-programs-load-log-wrap"
+          class="col column no-wrap investment-programs-load-log-wrap"
           data-test="investment-programs-monf-log"
         >
-          <div class="text-subtitle2 q-mb-xs shrink-0">Ход загрузки</div>
           <div class="col scroll investment-programs-load-log">
             <div class="audit-log-surface">
               <div
@@ -558,8 +551,7 @@
                 v-html="monfStore.logHtml"
               />
               <div v-else class="audit-log-empty text-body2">
-                Журнал появится после «Разобрать» / ProgPrep / «Проверить» / «Применить» /
-                «Сравнить».
+                Журнал появится после нажатия этапа. Каждый этап заменяет журнал целиком.
               </div>
             </div>
           </div>
@@ -1058,6 +1050,52 @@ const monfSummaryToneClass = computed(() => {
     return 'text-positive';
   }
   return 'investment-programs-muted';
+});
+
+/** Шапка прогона над логом (без тех. кодов). */
+const monfRunHeader = computed(() => {
+  const name = (monfForm.name || monfStore.selected?.name || 'файл').trim();
+  const planRow = utPlStore.plans.find((p) => p.iuplKey === monfForm.utPlKey);
+  const plan =
+    monfForm.utPlKey == null
+      ? 'план не выбран'
+      : planRow
+        ? formatUtPlLookupLabel(planRow)
+        : `план #${monfForm.utPlKey}`;
+  return `Загрузка · ${name} · ${plan}`;
+});
+
+/** Итог только последнего шага (журнал тоже только от него). */
+const monfRunFooter = computed(() => {
+  const parse = monfStore.parseResult;
+  if (parse) {
+    return `Итог: разобрано ${parse.loadedCount} (из ${parse.codeHits})`;
+  }
+  const prep = monfStore.progPrepResult;
+  if (prep) {
+    return (
+      `Итог: подготовлено строек ${prep.rootCount}` +
+      (prep.hFixed > 0 ? `, сумм±${prep.hFixed}` : '') +
+      (prep.hBlocked > 0 ? `, блок ${prep.hBlocked}` : '')
+    );
+  }
+  const apply = monfStore.applyResult;
+  if (apply) {
+    return (
+      `Итог: ` +
+      (apply.dryRun ? 'проверка ' : 'записано ') +
+      `${apply.appliedCount}/${apply.parsedCount}` +
+      (apply.errorCount > 0 ? `, ошибок ${apply.errorCount}` : '')
+    );
+  }
+  const cmp = monfStore.compareResult;
+  if (cmp) {
+    return (
+      `Итог: сверка лимит ${cmp.excelOkCount}/${cmp.rowCount}` +
+      (cmp.partCount > 0 ? `, PART ${cmp.partOkCount}/${cmp.partCount}` : '')
+    );
+  }
+  return 'Итог: —';
 });
 
 const canAddSh = computed(
@@ -1620,11 +1658,11 @@ async function onProgPrepMonf(): Promise<void> {
     if (result) {
       $q.notify({
         type: result.hBlocked > 0 || result.problems.length > 0 ? 'warning' : 'positive',
-        message: `ProgPrep: ROOT=${result.rootCount}, H fixed=${result.hFixed}, blocked=${result.hBlocked}`
+        message: `Подготовка: строек ${result.rootCount}, сумм±${result.hFixed}, блок ${result.hBlocked}`
       });
     }
   } catch {
-    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка ProgPrep Monf' });
+    $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка подготовки Monf' });
   }
 }
 
@@ -1733,3 +1771,50 @@ onMounted(async () => {
   }
 });
 </script>
+
+<style scoped>
+.investment-programs-monf-run-meta {
+  min-height: 1.5rem;
+  gap: 8px;
+}
+
+/* Четыре слота на всю ширину вкладки; подпись + краткая подсказка. */
+.investment-programs-monf-toolbar {
+  --monf-stage-h: 48px;
+  width: 100%;
+  min-height: var(--monf-stage-h);
+  align-items: stretch;
+}
+
+.investment-programs-monf-toolbar__stage {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--monf-stage-h);
+  height: var(--monf-stage-h);
+  padding: 2px 8px;
+}
+
+.investment-programs-monf-toolbar__write {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--monf-stage-h);
+  height: var(--monf-stage-h);
+  gap: 2px;
+}
+
+.investment-programs-monf-toolbar__write-btn {
+  min-height: 0;
+  height: calc((var(--monf-stage-h) - 2px) / 2);
+  padding: 0 6px;
+}
+
+.investment-programs-monf-toolbar__hint {
+  font-size: 0.68rem;
+  line-height: 1.1;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+</style>

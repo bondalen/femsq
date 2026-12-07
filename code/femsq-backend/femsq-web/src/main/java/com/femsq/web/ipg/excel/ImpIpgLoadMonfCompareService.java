@@ -4,7 +4,7 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.COMPARE_END;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.COMPARE_START;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.COMPARE_STATS;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_END;
-import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_START;
+import static com.femsq.web.ipg.excel.ImpIpgMonfStageLog.Stage;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.INFO;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.SUCCESS;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.WARNING;
@@ -173,22 +173,16 @@ public class ImpIpgLoadMonfCompareService {
             }
         }
 
-        String previousHtml = monf.iilmResults();
         ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
-        String root = logCtx.beginSpan(INFO, LOAD, MONF_START,
-                "LdM / Monf <b>compare §6.7/§6.9.1.8</b> · monf=" + monfKey
-                        + " · utPl=" + utPlKey
-                        + " · ipg=" + ipgKey
-                        + " · filter=" + ImpIpgLoadLogContext.esc(
-                        monf.iilmStcFilter() == null ? "ALL" : monf.iilmStcFilter()));
-        String cmpSpan = logCtx.beginSpan(INFO, COMPARE, COMPARE_START, "Сверка сумм");
+        String root = ImpIpgMonfStageLog.begin(logCtx, Stage.COMPARE, monfLabel(monf), false);
+        String cmpSpan = logCtx.beginSpan(INFO, COMPARE, COMPARE_START, "Сверка сумм с годовым планом");
         logCtx.append(SUCCESS, COMPARE, COMPARE_STATS,
-                "rows=" + rows.size()
-                        + " · axisT_ok=" + axisTOk
-                        + " · excel_ok=" + excelOk
-                        + " · gip_ok=" + gipOk
+                "пунктов=" + rows.size()
+                        + " · ось T ok=" + axisTOk
+                        + " · лимит Excel ok=" + excelOk
+                        + " · G-ip ok=" + gipOk
                         + " · PART " + partOk + "/" + parts.writers().size()
-                        + " · axisC " + axisCOk + "/" + axisCChecked);
+                        + " · ось C " + axisCOk + "/" + axisCChecked);
         logCtx.append(INFO, COMPARE, COMPARE_STATS, compareTableHtml(rows));
         if (!partLog.isEmpty()) {
             logCtx.append(WARNING, COMPARE, COMPARE_STATS,
@@ -204,14 +198,19 @@ public class ImpIpgLoadMonfCompareService {
                 logCtx.append(WARNING, COMPARE, COMPARE_STATS, ImpIpgLoadLogContext.esc(line));
             }
         }
-        logCtx.endSpan(cmpSpan, SUCCESS, COMPARE, COMPARE_END, "Compare завершён");
-        logCtx.endSpan(root, SUCCESS, LOAD, MONF_END,
-                "Compare T/Ex " + axisTOk + "/" + excelOk
+        logCtx.endSpan(cmpSpan, SUCCESS, COMPARE, COMPARE_END, "Сверка сумм завершена");
+        ImpIpgMonfStageLog.endActive(
+                logCtx,
+                root,
+                SUCCESS,
+                MONF_END,
+                "Сверка: по лимиту " + excelOk + "/" + rows.size()
                         + " · PART " + partOk + "/" + parts.writers().size()
-                        + " · C " + axisCOk + "/" + axisCChecked);
+                        + (axisCChecked > 0 ? " · ось C " + axisCOk + "/" + axisCChecked : ""),
+                Stage.COMPARE);
 
         String logHtml = ImpIpgLoadLogSupport.finishAndPersist(
-                logCtx, previousHtml, true, monfService::updateResults, monfKey, log);
+                logCtx, null, true, monfService::updateResults, monfKey, log);
 
         final int axisFinal = axisTOk;
         final int excelFinal = excelOk;
@@ -240,6 +239,15 @@ public class ImpIpgLoadMonfCompareService {
                 axisCCheckedFinal,
                 List.copyOf(rows),
                 logHtml);
+    }
+
+    /** Подпись файла для шапки этапа лога. */
+    private static String monfLabel(ImpIpgLoadMonf monf) {
+        String nm = monf.iilmNm();
+        if (nm != null && !nm.isBlank()) {
+            return ImpIpgLoadLogContext.esc(nm.trim());
+        }
+        return "#" + monf.iilmKey();
     }
 
     private static String compareTableHtml(List<ImpIpgMonfCompareRow> rows) {

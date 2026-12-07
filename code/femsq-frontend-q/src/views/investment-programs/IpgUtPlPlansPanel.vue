@@ -72,8 +72,8 @@
           </QTabs>
           <QTabPanels v-model="plansSubTab" animated class="bg-transparent col column q-pt-xs">
             <QTabPanel name="limits" class="q-pa-none column fill-pane no-wrap">
-              <div class="row q-col-gutter-sm items-end shrink-0">
-                <div class="col-7">
+              <div class="row items-center q-col-gutter-sm no-wrap shrink-0">
+                <div class="col">
                   <QSelect
                     :model-value="utPlStore.selectedIpgpKey"
                     dense
@@ -81,61 +81,54 @@
                     emit-value
                     map-options
                     clearable
-                    :options="utPlPointOptions"
+                    :options="filteredUtPlPointOptions"
                     label="Пункт ИП (для LmMn)"
                     data-test="investment-programs-plans-point"
                     @update:model-value="onSelectUtPlPoint"
                   />
                 </div>
-                <div v-if="utPlStore.error" class="col-12 text-negative text-body2">
-                  {{ utPlStore.error }}
+                <div class="col-auto" style="width: 220px; max-width: 40%">
+                  <QInput
+                    v-model="pointComboFilter"
+                    dense
+                    outlined
+                    clearable
+                    label="Фильтр"
+                    data-test="investment-programs-plans-point-filter"
+                  />
                 </div>
-                <div v-if="utPlStore.grid" class="col-12 text-caption text-grey-7">
-                  UtPlP={{ utPlStore.grid.plPnKey }} · limYear(212)={{
-                    formatMlnOrDash(utPlStore.grid.limYear)
-                  }}
-                </div>
+              </div>
+              <div v-if="utPlStore.error" class="text-negative text-body2 shrink-0 q-mt-xs">
+                {{ utPlStore.error }}
+              </div>
+              <div v-if="utPlStore.grid" class="text-caption text-grey-7 shrink-0 q-mt-xs">
+                UtPlP={{ utPlStore.grid.plPnKey }} · limYear(212)={{
+                  formatMlnOrDash(utPlStore.grid.limYear)
+                }}
               </div>
 
-              <div v-if="utPlStore.grid" class="q-mt-xs col scroll">
-                <table class="utpl-lmmn-table" data-test="investment-programs-plans-grid">
-                  <thead>
-                    <tr>
-                      <th>М</th>
-                      <th>212</th>
-                      <th>195</th>
-                      <th>172</th>
-                      <th>187</th>
-                      <th>agg</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in utPlEditRows" :key="row.month">
-                      <td>{{ row.month }}</td>
-                      <td><FemsqMoneyInput v-model="row.lim212" unit="mln" /></td>
-                      <td><FemsqMoneyInput v-model="row.lim195" unit="mln" /></td>
-                      <td><FemsqMoneyInput v-model="row.lim172" unit="mln" /></td>
-                      <td><FemsqMoneyInput v-model="row.lim187" unit="mln" /></td>
-                      <td class="text-caption">{{ row.aggCode }}</td>
-                      <td>
-                        <QBtn
-                          dense
-                          flat
-                          no-caps
-                          color="primary"
-                          label="Сохранить"
-                          :loading="utPlStore.mutating"
-                          :data-test="`investment-programs-plans-save-m${row.month}`"
-                          @click="onSaveUtPlMonth(row)"
-                        />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <FemsqTreeList
+                v-if="utPlStore.grid"
+                class="col q-mt-xs"
+                fill
+                title="Лимиты LmMn (stCost × месяц)"
+                :nodes="limitsTreeNodes"
+                node-key="key"
+                children-key="children"
+                leaf-key="leaf"
+                :columns="limitsTreeColumns"
+                :show-filter="false"
+                :show-column-filters="false"
+                expand-on-click
+                row-edit="record"
+                v-model:expanded-keys="limitsExpandedKeys"
+                data-test="investment-programs-plans-grid"
+                @row-edit-save="onLimitsRowEditSave"
+              >
+                <template #empty>Нет месяцев в гриде</template>
+              </FemsqTreeList>
               <div v-else class="investment-programs-muted text-caption q-mt-xs shrink-0">
-                Выберите план в таблице и пункт — откроется грид месяц × stCost.
+                Выберите план в таблице и пункт — откроется грид stCost × месяцы.
               </div>
             </QTabPanel>
 
@@ -374,12 +367,13 @@ import {
   FemsqTable,
   FemsqTreeList,
   formatMlnOrDash,
+  mlnTreeListColumn,
   type FemsqTableColumn,
   type FemsqTreeKey,
-  type FemsqTreeListColumn
+  type FemsqTreeListColumn,
+  type FemsqTreeListRowEditSavePayload
 } from 'fequlib';
 
-import FemsqMoneyInput from '@/components/FemsqMoneyInput.vue';
 import { getOgAgCsLookups } from '@/api/construction-sites-api';
 import {
   addIpgUtPlGrMember,
@@ -405,6 +399,45 @@ interface PlanGroupTreeNode {
   leaf?: boolean;
   children?: PlanGroupTreeNode[];
 }
+
+/** Канон оси C для LmMn. */
+type LmMnStcKey = 212 | 195 | 172 | 187;
+
+/** Узел TreeList лимитов: stCost × M1…M12. */
+interface LimitsTreeNode {
+  key: string;
+  kind: 'folder' | 'record';
+  label: string;
+  stcKey: LmMnStcKey;
+  leaf?: boolean;
+  children?: LimitsTreeNode[];
+  m1?: number | null;
+  m2?: number | null;
+  m3?: number | null;
+  m4?: number | null;
+  m5?: number | null;
+  m6?: number | null;
+  m7?: number | null;
+  m8?: number | null;
+  m9?: number | null;
+  m10?: number | null;
+  m11?: number | null;
+  m12?: number | null;
+}
+
+const STC_PART_LABELS: Record<LmMnStcKey, string> = {
+  212: '212 · Итого',
+  195: '195 · СМР',
+  172: '172 · Оборудование',
+  187: '187 · Прочее'
+};
+
+const STC_LIM_FIELD: Record<LmMnStcKey, 'lim212' | 'lim195' | 'lim172' | 'lim187'> = {
+  212: 'lim212',
+  195: 'lim195',
+  172: 'lim172',
+  187: 'lim187'
+};
 
 const store = useIpgLeavesStore();
 const utPlStore = useIpgUtPlStore();
@@ -446,16 +479,11 @@ const memberForm = reactive({
 });
 const selectedGroupNodeKey = ref<FemsqTreeKey | null>(null);
 
-const utPlEditRows = ref<
-  {
-    month: number;
-    lim212: number | null;
-    lim195: number | null;
-    lim172: number | null;
-    lim187: number | null;
-    aggCode: string;
-  }[]
->([]);
+/** Фильтр options пункта ИП (справа от QSelect). */
+const pointComboFilter = ref('');
+
+/** Раскрытие папки 212 в гриде лимитов. */
+const limitsExpandedKeys = ref<FemsqTreeKey[]>(['stc:212']);
 
 const planColumns: FemsqTableColumn<IpgUtPlDto>[] = [
   {
@@ -476,6 +504,18 @@ const planColumns: FemsqTableColumn<IpgUtPlDto>[] = [
 
 const groupTreeColumns: FemsqTreeListColumn<PlanGroupTreeNode>[] = [
   { name: 'label', label: 'Группа / план', field: 'label', align: 'left' }
+];
+
+const limitsTreeColumns: FemsqTreeListColumn<LimitsTreeNode>[] = [
+  { name: 'label', label: 'stCost', field: 'label', align: 'left' },
+  ...([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const).map((month) =>
+    mlnTreeListColumn<LimitsTreeNode>({
+      name: `m${month}`,
+      label: `M${month}`,
+      field: `m${month}`,
+      width: '112px'
+    })
+  )
 ];
 
 const selectedGroupActions = computed(() => {
@@ -514,12 +554,81 @@ const utPlPlanOptions = computed(() =>
   }))
 );
 
+/**
+ * Options пункта: код · имя стройки · №; сортировка по cstAgPnCode.
+ */
 const utPlPointOptions = computed(() =>
-  store.points.map((p) => ({
-    label: `${p.ipgpKey} · №${p.ipgpNum ?? '—'} · ${p.cstAgPnCode || p.cstAgPnCstName || '—'}`,
-    value: p.ipgpKey
-  }))
+  [...store.points]
+    .map((p) => {
+      const code = (p.cstAgPnCode || '').trim();
+      const name = (p.cstAgPnCstName || '').trim();
+      const num = p.ipgpNum ?? '—';
+      const label = [code || `ipgp=${p.ipgpKey}`, name || '—', `№${num}`].join(' · ');
+      return {
+        label,
+        value: p.ipgpKey,
+        sortCode: code || String(p.ipgpKey).padStart(12, '0'),
+        search: label.toLowerCase()
+      };
+    })
+    .sort((a, b) => a.sortCode.localeCompare(b.sortCode, 'ru', { numeric: true }))
 );
+
+/** Options после фильтра справа от комбобокса. */
+const filteredUtPlPointOptions = computed(() => {
+  const q = pointComboFilter.value.trim().toLowerCase();
+  if (!q) {
+    return utPlPointOptions.value;
+  }
+  return utPlPointOptions.value.filter((o) => o.search.includes(q));
+});
+
+/**
+ * Дерево лимитов: папка 212 + части 195/172/187; поля m1…m12.
+ */
+const limitsTreeNodes = computed<LimitsTreeNode[]>(() => {
+  const months = utPlStore.grid?.months ?? [];
+  if (months.length === 0) {
+    return [];
+  }
+  const byMonth = new Map(months.map((m) => [m.month, m]));
+
+  function monthValues(stcKey: LmMnStcKey): Pick<
+    LimitsTreeNode,
+    'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6' | 'm7' | 'm8' | 'm9' | 'm10' | 'm11' | 'm12'
+  > {
+    const field = STC_LIM_FIELD[stcKey];
+    const values: Record<string, number | null> = {};
+    for (let month = 1; month <= 12; month += 1) {
+      const row = byMonth.get(month);
+      values[`m${month}`] = row ? row[field] : null;
+    }
+    return values as Pick<
+      LimitsTreeNode,
+      'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6' | 'm7' | 'm8' | 'm9' | 'm10' | 'm11' | 'm12'
+    >;
+  }
+
+  const parts: LmMnStcKey[] = [195, 172, 187];
+  return [
+    {
+      key: 'stc:212',
+      kind: 'folder',
+      label: STC_PART_LABELS[212],
+      stcKey: 212,
+      leaf: false,
+      ...monthValues(212),
+      children: parts.map((stcKey) => ({
+        key: `stc:${stcKey}`,
+        kind: 'record' as const,
+        label: STC_PART_LABELS[stcKey],
+        stcKey,
+        leaf: true,
+        ...monthValues(stcKey)
+      }))
+    }
+  ];
+});
 
 const groupSelectOptions = computed(() =>
   groups.value.map((g) => ({
@@ -546,21 +655,6 @@ const groupTreeNodes = computed<PlanGroupTreeNode[]>(() =>
     }))
   }))
 );
-
-/**
- * Синхронизация строк редактора LmMn.
- */
-function syncUtPlEditRows(): void {
-  const months = utPlStore.grid?.months ?? [];
-  utPlEditRows.value = months.map((m) => ({
-    month: m.month,
-    lim212: m.lim212,
-    lim195: m.lim195,
-    lim172: m.lim172,
-    lim187: m.lim187,
-    aggCode: m.aggCode
-  }));
-}
 
 /**
  * Загрузка групп ИП.
@@ -615,27 +709,58 @@ async function onSelectUtPlPoint(ipgpKey: number | null): Promise<void> {
   await utPlStore.selectPoint(ipgpKey);
 }
 
-async function onSaveUtPlMonth(row: {
-  month: number;
-  lim212: number | null;
-  lim195: number | null;
-  lim172: number | null;
-  lim187: number | null;
-  aggCode: string;
-}): Promise<void> {
-  const ok = await utPlStore.saveMonth({
-    plPnKey: utPlStore.grid?.plPnKey ?? 0,
-    month: row.month,
-    lim212: row.lim212,
-    lim195: row.lim195,
-    lim172: row.lim172,
-    lim187: row.lim187,
-    aggCode: row.aggCode
-  });
-  if (ok) {
-    $q.notify({ type: 'positive', message: `Месяц ${row.month} сохранён` });
-  } else if (utPlStore.error) {
-    $q.notify({ type: 'negative', message: utPlStore.error });
+/**
+ * Сохранение строки stCost из rowEdit-модалки: upsert месяцев с новым lim*.
+ * После каждого save берём актуальный grid (AggAxis мог поправить 212).
+ */
+async function onLimitsRowEditSave(
+  payload: FemsqTreeListRowEditSavePayload<LimitsTreeNode>
+): Promise<void> {
+  if (!utPlStore.grid) {
+    return;
+  }
+  const stcKey = payload.node.stcKey;
+  const limField = STC_LIM_FIELD[stcKey];
+  let saved = 0;
+  let failed = 0;
+  for (let month = 1; month <= 12; month += 1) {
+    const grid = utPlStore.grid;
+    if (!grid) {
+      failed += 1;
+      break;
+    }
+    const existing = grid.months.find((m) => m.month === month);
+    const draft = payload.values[`m${month}`];
+    const nextLim =
+      draft === undefined
+        ? (existing?.[limField] ?? null)
+        : ((draft as number | null) ?? null);
+    const ok = await utPlStore.saveMonth({
+      plPnKey: grid.plPnKey,
+      month,
+      lim212: limField === 'lim212' ? nextLim : (existing?.lim212 ?? null),
+      lim195: limField === 'lim195' ? nextLim : (existing?.lim195 ?? null),
+      lim172: limField === 'lim172' ? nextLim : (existing?.lim172 ?? null),
+      lim187: limField === 'lim187' ? nextLim : (existing?.lim187 ?? null),
+      aggCode: existing?.aggCode ?? 'Q'
+    });
+    if (ok) {
+      saved += 1;
+    } else {
+      failed += 1;
+      break;
+    }
+  }
+  if (failed > 0) {
+    $q.notify({
+      type: 'negative',
+      message: utPlStore.error || `Ошибка сохранения ${STC_PART_LABELS[stcKey]}`
+    });
+  } else {
+    $q.notify({
+      type: 'positive',
+      message: `${STC_PART_LABELS[stcKey]}: сохранено месяцев ${saved}`
+    });
   }
 }
 
@@ -789,11 +914,6 @@ async function onRemoveMember(memberKey: number): Promise<void> {
 }
 
 watch(
-  () => utPlStore.grid,
-  () => syncUtPlEditRows()
-);
-
-watch(
   ipgKey,
   async (key) => {
     if (key != null) {
@@ -869,21 +989,6 @@ watch(selectedGroupNodeKey, async (key) => {
   background: var(--q-primary);
 }
 
-.utpl-lmmn-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-.utpl-lmmn-table th,
-.utpl-lmmn-table td {
-  border: 1px solid #ddd;
-  padding: 2px 4px;
-  text-align: right;
-}
-.utpl-lmmn-table th:first-child,
-.utpl-lmmn-table td:first-child {
-  text-align: center;
-}
 :deep(.q-tab-panels) {
   flex: 1 1 auto;
   min-height: 0;

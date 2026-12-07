@@ -5,13 +5,13 @@
 **Образцы загрузки ИП:** `/mnt/nb-win-share/femsq/excel/2026-1120/ipg-sql-load/` (README там же)  
 **Проект:** FEMSQ  
 **Версия плана:** 0.16.43
-**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.10** ⏸ · **§6.11** контракт ✅ · **§6.12 ✅** · **§6.13** 🔶 next **6.13.6** · **§7 ✅** · §8 после 6.10/6.13
+**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.10** 🔶 next **6.10.2** · **§6.11** контракт ✅ · **§6.12 ✅** · **§6.13 ✅** · **§7 ✅** · §8 после 6.10
  
 **§6 LdM note:** [notes/26-1127-c2-o6-ldm-monf.md](./notes/26-1127-c2-o6-ldm-monf.md) · SQL `26-1127-imp-ipg-load-monf/` · staging `26-1202-imp-ipg-load-monf-staging/`  
 **§6.9.1 stCost:** [notes/26-1202-c2-ldm-69-stcost-part.md](./notes/26-1202-c2-ldm-69-stcost-part.md) · DDL `26-1202-imp-ipg-load-monf-stc-filter/`  
 **§6.9.2 UI-smoke A+B:** [notes/26-1202-c2-ldm-692-ui-smoke-ab.md](./notes/26-1202-c2-ldm-692-ui-smoke-ab.md) — LdM + грид «Планы» в Cursor browser  
 **§6.9.3 филиалы:** [notes/26-1203-c2-ldm-branch-alias.md](./notes/26-1203-c2-ldm-branch-alias.md) — `branchColumn` + `ipgLdMOgAlias` UNIQUE(ag, alias)  
-**§6.10 операторский accept UI:** [notes/26-1203-c2-ldm-610-operator-ui-accept.md](./notes/26-1203-c2-ldm-610-operator-ui-accept.md) — ⏸ до §6.13 на новом UI  
+**§6.10 операторский accept UI:** [notes/26-1203-c2-ldm-610-operator-ui-accept.md](./notes/26-1203-c2-ldm-610-operator-ui-accept.md) — 🔶 next **6.10.2** (после §6.13 ✅)  
 **§6.11 покрытие Rslt:** [notes/26-1203-c2-ldm-611-coverage-rslt.md](./notes/26-1203-c2-ldm-611-coverage-rslt.md) — вариант A · lazy · зерно+agg · вкладка в 6.13.3  
 **§6.12 раскладка UI LdM + сессии load:** [notes/26-1203-c2-ldm-612-ui-layout.md](./notes/26-1203-c2-ldm-612-ui-layout.md) — ✅ accept 2026-12-04 → хвост **§6.13**  
 **§6.13 UI polish UtPl/LdM:** [notes/26-1204-c2-ldm-613-ui-polish.md](./notes/26-1204-c2-ldm-613-ui-polish.md) — лукап UtPl · Планы+подвкладки Лимиты|Группы (A) · PART · Файл/Покрытие/Настройки · og-lookup · ipgSh CRUD  
@@ -476,15 +476,15 @@
 │        ├─ 6.9.3.6 UI справочник алиасов                    ✅
 │        ├─ 6.9.3.7 Unit trim / skip                         ✅
 │        └─ 6.9.3.8 Smoke 051 slice без правки Excel         ✅
-│     ├─ 6.10 Операторский accept UI LdM (три файла)         ⏸ до §6.12
+│     ├─ 6.10 Операторский accept UI LdM (три файла)         🔶 ← next
 │           note: [26-1203-…-610-operator-ui-accept](./notes/26-1203-c2-ldm-610-operator-ui-accept.md)
 │           Метод: агент = 1 указание; оператор = Cursor browser; вместе разбор/UI
 │           Откат noM6: utPl 207 / monf 4 / Apply 060 удалены (2026-12-03)
-│           2026-12-03: accept переносится на раскладку §6.12 (замечание оператора)
+│           2026-12-07: возобновлён после §6.13 ✅ на новом UI
 │        ├─ 6.10.0 Контракт / метод оператора                ✅ уточнён
 │        ├─ 6.10.1 Prep: Boot, шара, UI→noM6                 ✅ 2026-12-03
-│        ├─ 6.10.2 Фаза A · 014 (пошагово)                   ⏸ (указ.7–8 на старом UI)
-│        ├─ 6.10.3–6.10.10 …                                 ⏸ → после 6.12.6 на новом UI
+│        ├─ 6.10.2 Фаза A · 014 (пошагово)                   ☐ ← next
+│        ├─ 6.10.3–6.10.10 …                                 ☐
 │     ├─ 6.11 Покрытие LdM (Rslt) vs Access                   🔶 контракт ✅
 │           note: [26-1203-…-611-coverage-rslt](./notes/26-1203-c2-ldm-611-coverage-rslt.md)
 │           A: все ipgPn vs UtPlP сессии; lazy; зерно+agg; вкладка-stub в 6.12
@@ -502,7 +502,7 @@
 │        ├─ 6.12.4 Общая: fSh + справочник ipgSh            ✅
 │        ├─ 6.12.5 Ход: toolbar пайплайна + лог             ✅
 │        └─ 6.12.6 Операторский accept (с замечаниями→6.13) ✅ 2026-12-04
-│     └─ 6.13 UI polish UtPl/LdM после accept                🔶 ← next
+│     └─ 6.13 UI polish UtPl/LdM после accept                ✅ 2026-12-07
 │           note: [26-1204-…-613-ui-polish](./notes/26-1204-c2-ldm-613-ui-polish.md)
 │           Access группы: 2 уровня (группа → вложенные планы) → FemsqTreeList
 │        ├─ 6.13.0 Контракт / решения 1–7                    ✅ 2026-12-04
@@ -512,7 +512,7 @@
 │        ├─ 6.13.4 Объединить «Планы»+«Группы» (Table+Tree) ✅ 2026-12-04
 │        ├─ 6.13.5 CRUD ipgSh на Общее ИПГ                  ✅ 2026-12-04
 │        │     2026-12-04 accept: решение A — подвкладки Лимиты|Группы
-│        └─ 6.13.6 Операторский accept §6.13                ☐ ← next
+│        └─ 6.13.6 Операторский accept §6.13                ✅ 2026-12-07
 │
 ├─ 7. P2 2.1.0 — периоды RA и отправители (G5)                 ✅ 2026-12-03
 │     note: [26-1203-…-g5-ra-period-sender](./notes/26-1203-c2-g5-ra-period-sender.md)
@@ -801,6 +801,7 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-07 | 0.16.45 | **§6.13 ✅** (6.13.6 accept); Лимиты B′/rowEdit; next **§6.10.2** фаза A · 014 |
 | 2026-12-04 | 0.16.44 | Structure A: вкладки Дерево\|Сверка + FemsqTable сессий схемы; next **6.13.6** accept |
 | 2026-12-04 | 0.16.43 | **§6.13** PART master–detail (шапка / add·remove stCost); next **6.13.6** accept |
 | 2026-12-04 | 0.16.42 | **§6.13** решение **A**: под таблицей Планы — подвкладки **Лимиты** \| **Группы**; next **6.13.6** accept |

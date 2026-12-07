@@ -10,7 +10,7 @@ import com.femsq.database.ipglog.ImpIpgLoadLogSupport;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.FILE_RESOLVE_OK;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_END;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_ERROR;
-import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_START;
+import static com.femsq.web.ipg.excel.ImpIpgMonfStageLog.Stage;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PROGPREP_END;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PROGPREP_START;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PROGPREP_STATS;
@@ -114,16 +114,14 @@ public class ImpIpgLoadMonfProgPrepService {
         ImpIpgLoad load = loadService.getLoad(monf.iilmLoad())
                 .orElseThrow(() -> new DaoException("impIpgLoad не найден: " + monf.iilmLoad()));
         int ipgKey = load.iilIpg();
-        String previousHtml = monf.iilmResults();
         ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
-        String root = logCtx.beginSpan(INFO, LOAD, MONF_START,
-                "LdM / Monf <b>ProgPrep A–H</b> · monf=" + monfKey + " · ipg=" + ipgKey);
+        String root = ImpIpgMonfStageLog.begin(logCtx, Stage.PROGPREP, monfLabel(monf), false);
         List<String> problems = new ArrayList<>();
 
         log.info(() -> "progPrep monf=" + monfKey + " ipg=" + ipgKey);
 
         try {
-            String prepSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "ProgPrep A–H");
+            String prepSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "Подготовка таблицы импорта");
             List<ImpIpgLoadMonfSh> schemes = ensureSchemes(monfKey, logCtx);
             CostPool costPool = loadCostPool();
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
@@ -216,12 +214,19 @@ public class ImpIpgLoadMonfProgPrepService {
                 logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
                         "… ещё " + (problems.size() - shown) + " проблем");
             }
-            logCtx.endSpan(prepSpan, SUCCESS, PROGPREP, PROGPREP_END, "ProgPrep завершён");
-            logCtx.endSpan(root, SUCCESS, LOAD, MONF_END,
-                    "ProgPrep ok · ROOT=" + persistStats.root() + " · H fixed=" + hResult.fixed());
+            logCtx.endSpan(prepSpan, SUCCESS, PROGPREP, PROGPREP_END, "Подготовка завершена");
+            ImpIpgMonfStageLog.endActive(
+                    logCtx,
+                    root,
+                    SUCCESS,
+                    MONF_END,
+                    "Подготовка завершена · строек " + persistStats.root()
+                            + " · сумм±" + hResult.fixed()
+                            + (hResult.blocked() > 0 ? " · блок " + hResult.blocked() : ""),
+                    Stage.PROGPREP);
 
             String logHtml = ImpIpgLoadLogSupport.finishAndPersist(
-                    logCtx, previousHtml, true, monfService::updateResults, monfKey, log);
+                    logCtx, null, true, monfService::updateResults, monfKey, log);
 
             return new ImpIpgMonfProgPrepResult(
                     monfKey,
@@ -247,11 +252,21 @@ public class ImpIpgLoadMonfProgPrepService {
         } catch (RuntimeException ex) {
             logCtx.append(ERROR, PROGPREP, MONF_ERROR,
                     ImpIpgLoadLogContext.esc(String.valueOf(ex.getMessage())));
-            logCtx.endSpan(root, ERROR, LOAD, MONF_ERROR, "ProgPrep прерван");
+            ImpIpgMonfStageLog.endActive(
+                    logCtx, root, ERROR, MONF_ERROR, "Подготовка прервана", Stage.PROGPREP);
             ImpIpgLoadLogSupport.finishAndPersist(
-                    logCtx, previousHtml, true, monfService::updateResults, monfKey, log);
+                    logCtx, null, true, monfService::updateResults, monfKey, log);
             throw ex;
         }
+    }
+
+    /** Подпись файла для шапки этапа лога. */
+    private static String monfLabel(ImpIpgLoadMonf monf) {
+        String nm = monf.iilmNm();
+        if (nm != null && !nm.isBlank()) {
+            return ImpIpgLoadLogContext.esc(nm.trim());
+        }
+        return "#" + monf.iilmKey();
     }
 
     private List<ImpIpgLoadMonfSh> ensureSchemes(int monfKey, ImpIpgLoadLogContext logCtx) {

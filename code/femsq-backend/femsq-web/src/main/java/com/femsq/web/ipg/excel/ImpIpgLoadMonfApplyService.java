@@ -5,7 +5,7 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MERGE_ROW_ERR;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MERGE_START;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MERGE_STATS;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_END;
-import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_START;
+import static com.femsq.web.ipg.excel.ImpIpgMonfStageLog.Stage;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.ERROR;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.INFO;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.SUCCESS;
@@ -38,7 +38,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>Читает строки после ProgPrep G+H (не re-parse Excel). Кандидаты — через
  * {@link MonfStagingWriteSelector}; запись — {@link IpgUtPlService#applyTotalMonths212}.
- * Dry-run: {@code logHtml} возвращается накопительно, в {@code iilmResults} не пишется.
+ * Журнал каждого вызова (в т.ч. dry-run) <strong>перезаписывает</strong> {@code iilmResults}.
  */
 @Service
 public class ImpIpgLoadMonfApplyService {
@@ -85,26 +85,25 @@ public class ImpIpgLoadMonfApplyService {
                     "Staging Monf=" + monfKey + " пуст — сначала progPrepImpIpgLoadMonf");
         }
 
-        String previousHtml = monf.iilmResults();
         ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
-        String root = logCtx.beginSpan(INFO, LOAD, MONF_START,
-                "LdM / Monf <b>MERGE §6.6.7</b> · monf=" + monfKey
-                        + " · utPl=" + utPlKey
-                        + " · ipg=" + ipgKey
-                        + " · stagingRows=" + staging.size()
-                        + (dryRun ? " · <i>dryRun</i>" : ""));
+        String root = ImpIpgMonfStageLog.begin(
+                logCtx,
+                Stage.APPLY,
+                monfLabel(monf) + " · строк " + staging.size(),
+                dryRun);
 
         log.info(() -> "mergeMonf monf=" + monfKey + " utPl=" + utPlKey
                 + " ipg=" + ipgKey + " staging=" + staging.size() + " dryRun=" + dryRun);
 
-        String mergeSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, "Отбор writers");
+        String mergeSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START,
+                dryRun ? "Отбор строк к записи" : "Запись строк плана");
         MonfStagingWriteSelector.Result selected = MonfStagingWriteSelector.select(staging);
         logCtx.append(INFO, MERGE, MERGE_STATS,
-                "select: candidates=" + selected.candidateCount()
-                        + " · writers=" + selected.writers().size()
-                        + " · blocked=" + selected.blockedCount()
-                        + " · mergedSkip=" + selected.mergedSkipCount()
-                        + " · dualSkip=" + selected.duplicateSkipCount());
+                "кандидаты=" + selected.candidateCount()
+                        + " · к записи=" + selected.writers().size()
+                        + " · блок=" + selected.blockedCount()
+                        + " · пропуск (слияние)=" + selected.mergedSkipCount()
+                        + " · пропуск (дубль)=" + selected.duplicateSkipCount());
 
         int applied = 0;
         int errors = 0;
@@ -196,13 +195,20 @@ public class ImpIpgLoadMonfApplyService {
                     "… ещё " + (problems.size() - shown) + " строк");
         }
         logCtx.endSpan(mergeSpan, endLevel, MERGE, MERGE_END,
-                dryRun ? "Проверка завершена" : "MERGE завершён");
-        logCtx.endSpan(root, endLevel, LOAD, MONF_END,
-                "MERGE " + (dryRun ? "dry " : "") + applied + "/" + selected.candidateCount());
+                dryRun ? "Проверка завершена" : "Запись строк завершена");
+        ImpIpgMonfStageLog.endActive(
+                logCtx,
+                root,
+                endLevel,
+                MONF_END,
+                (dryRun ? "Проверка: к записи " : "Записано ")
+                        + applied + " из " + selected.candidateCount()
+                        + (errors > 0 ? " · ошибок " + errors : ""),
+                Stage.APPLY);
 
-        boolean persist = !dryRun;
+        // Журнал всегда перезаписываем (включая dry-run), чтобы не смешивать этапы.
         String logHtml = ImpIpgLoadLogSupport.finishAndPersist(
-                logCtx, previousHtml, persist, monfService::updateResults, monfKey, log);
+                logCtx, null, true, monfService::updateResults, monfKey, log);
 
         return new ImpIpgMonfApplyResult(
                 monfKey,
@@ -216,6 +222,15 @@ public class ImpIpgLoadMonfApplyService {
                 errors,
                 List.copyOf(problems),
                 logHtml);
+    }
+
+    /** Подпись файла для шапки этапа лога. */
+    private static String monfLabel(ImpIpgLoadMonf monf) {
+        String nm = monf.iilmNm();
+        if (nm != null && !nm.isBlank()) {
+            return ImpIpgLoadLogContext.esc(nm.trim());
+        }
+        return "#" + monf.iilmKey();
     }
 
     private static List<BigDecimal> monthsOf(ImpIpgLoadMonfRow row) {

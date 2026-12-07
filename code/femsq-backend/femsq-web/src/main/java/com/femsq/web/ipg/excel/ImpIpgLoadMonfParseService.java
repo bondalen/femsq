@@ -4,7 +4,7 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.FILE_MISSING;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.FILE_RESOLVE_OK;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_END;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_ERROR;
-import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_START;
+import static com.femsq.web.ipg.excel.ImpIpgMonfStageLog.Stage;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PARSE_END;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PARSE_SHEET;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PARSE_START;
@@ -41,7 +41,8 @@ import java.util.logging.Logger;
 import org.springframework.stereotype.Service;
 
 /**
- * Оркестрация parse skeleton Monf → staging в ответе + накопительный {@code iilmResults} (C2 §6.5 · §6.8).
+ * Оркестрация parse skeleton Monf → staging в ответе + журнал {@code iilmResults}
+ * (C2 §6.5 · §6.8). Каждый этап <strong>перезаписывает</strong> журнал целиком.
  */
 @Service
 public class ImpIpgLoadMonfParseService {
@@ -66,7 +67,7 @@ public class ImpIpgLoadMonfParseService {
     }
 
     /**
-     * Разбирает Excel Monf; пишет накопительный HTML в {@code iilmResults}; staging только в ответе.
+     * Разбирает Excel Monf; перезаписывает HTML в {@code iilmResults}; staging только в ответе.
      *
      * @param monfKey  ключ строки Monf
      * @param filePath путь или null → {@code iilmFilePath}
@@ -74,10 +75,8 @@ public class ImpIpgLoadMonfParseService {
     public ImpIpgMonfParseResult parse(int monfKey, String filePath) {
         ImpIpgLoadMonf monf = monfService.get(monfKey)
                 .orElseThrow(() -> new DaoException("impIpgLoadMonf не найден: " + monfKey));
-        String previousHtml = monf.iilmResults();
         ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
-        String root = logCtx.beginSpan(INFO, LOAD, MONF_START,
-                "LdM / Monf <b>parse</b> · monf=" + monfKey);
+        String root = ImpIpgMonfStageLog.begin(logCtx, Stage.PARSE, monfLabel(monf), false);
 
         String resolvedPath = (filePath != null && !filePath.isBlank())
                 ? filePath.trim()
@@ -85,8 +84,8 @@ public class ImpIpgLoadMonfParseService {
         try {
             if (resolvedPath == null || resolvedPath.isBlank()) {
                 logCtx.append(ERROR, FILE, FILE_MISSING, "Не задан путь к Excel (filePath / iilmFilePath)");
-                logCtx.endSpan(root, ERROR, LOAD, MONF_ERROR, "Parse прерван");
-                persistLog(monfKey, logCtx, previousHtml, true);
+                ImpIpgMonfStageLog.endActive(logCtx, root, ERROR, MONF_ERROR, "Разбор прерван", Stage.PARSE);
+                persistLog(monfKey, logCtx, true);
                 throw new IpgMonfExcelException("Не задан путь к Excel (filePath / iilmFilePath)");
             }
             Path path = Path.of(resolvedPath);
@@ -96,8 +95,8 @@ public class ImpIpgLoadMonfParseService {
                 logCtx.append(ERROR, FILE, FILE_MISSING,
                         "Файл не найден: <code>" + ImpIpgLoadLogContext.esc(resolvedPath) + "</code>");
                 logCtx.endSpan(fileSpan, ERROR, FILE, FILE_MISSING, "Файл недоступен");
-                logCtx.endSpan(root, ERROR, LOAD, MONF_ERROR, "Parse прерван");
-                persistLog(monfKey, logCtx, previousHtml, true);
+                ImpIpgMonfStageLog.endActive(logCtx, root, ERROR, MONF_ERROR, "Разбор прерван", Stage.PARSE);
+                persistLog(monfKey, logCtx, true);
                 throw new IpgMonfExcelException("Файл не найден: " + resolvedPath);
             }
             logCtx.endSpan(fileSpan, SUCCESS, FILE, FILE_RESOLVE_OK, "Файл найден");
@@ -109,11 +108,12 @@ public class ImpIpgLoadMonfParseService {
             int sumFirst = monf.iilmSumFirst() != null ? monf.iilmSumFirst() : 1;
             boolean quarter = monf.iilmQuarter();
 
-            String parseSpan = logCtx.beginSpan(INFO, PARSE, PARSE_START, "Разбор Excel");
+            String parseSpan = logCtx.beginSpan(INFO, PARSE, PARSE_START, "Чтение листа Excel");
             logCtx.append(INFO, PARSE, PARSE_SHEET,
                     "Лист: " + ImpIpgLoadLogContext.esc(nullToDash(monf.iilmSheet()))
-                            + " · limColumn=«" + ImpIpgLoadLogContext.esc(limColumn)
-                            + "» · quarter=" + quarter + " · sumFirst=" + sumFirst);
+                            + " · колонка лимита «" + ImpIpgLoadLogContext.esc(limColumn)
+                            + "» · " + (quarter ? "кварталы+месяцы" : "12 месяцев")
+                            + " · SumFirst=" + sumFirst);
 
             Set<String> costNames = loadCostItsNames();
             logCtx.append(INFO, PARSE, PARSE_STATS,
@@ -138,7 +138,7 @@ public class ImpIpgLoadMonfParseService {
                             + " · loaded=" + outcome.loadedCount()
                             + " · skipped=" + outcome.skippedCount());
             logCtx.append(INFO, PARSE, PARSE_STATS, sampleTableHtml(outcome.rows()));
-            logCtx.endSpan(parseSpan, SUCCESS, PARSE, PARSE_END, "Разбор завершён");
+            logCtx.endSpan(parseSpan, SUCCESS, PARSE, PARSE_END, "Лист прочитан");
 
             if (filePath != null && !filePath.isBlank()
                     && (monf.iilmFilePath() == null || !resolvedPath.equals(monf.iilmFilePath()))) {
@@ -155,9 +155,15 @@ public class ImpIpgLoadMonfParseService {
                         monf.iilmBranchColumn());
             }
 
-            logCtx.endSpan(root, SUCCESS, LOAD, MONF_END,
-                    "Parse ok · loaded=" + outcome.loadedCount());
-            String logHtml = persistLog(monfKey, logCtx, previousHtml, true);
+            ImpIpgMonfStageLog.endActive(
+                    logCtx,
+                    root,
+                    SUCCESS,
+                    MONF_END,
+                    "Разбор завершён · загружено " + outcome.loadedCount()
+                            + " из " + outcome.codeHits() + " совпадений",
+                    Stage.PARSE);
+            String logHtml = persistLog(monfKey, logCtx, true);
             return new ImpIpgMonfParseResult(
                     monfKey,
                     outcome.sheetName(),
@@ -175,18 +181,27 @@ public class ImpIpgLoadMonfParseService {
             if (!logCtx.hasErrors()) {
                 logCtx.append(ERROR, PARSE, MONF_ERROR,
                         ImpIpgLoadLogContext.esc(String.valueOf(ex.getMessage())));
-                logCtx.endSpan(root, ERROR, LOAD, MONF_ERROR, "Parse прерван");
-                persistLog(monfKey, logCtx, previousHtml, true);
+                ImpIpgMonfStageLog.endActive(logCtx, root, ERROR, MONF_ERROR, "Разбор прерван", Stage.PARSE);
+                persistLog(monfKey, logCtx, true);
             }
             throw ex;
         }
     }
 
-    private String persistLog(
-            int monfKey, ImpIpgLoadLogContext logCtx, String previousHtml, boolean persist) {
+    /** Подпись файла для шапки этапа лога. */
+    private static String monfLabel(ImpIpgLoadMonf monf) {
+        String nm = monf.iilmNm();
+        if (nm != null && !nm.isBlank()) {
+            return ImpIpgLoadLogContext.esc(nm.trim());
+        }
+        return "#" + monf.iilmKey();
+    }
+
+    /** Перезапись журнала (без накопления предыдущих этапов). */
+    private String persistLog(int monfKey, ImpIpgLoadLogContext logCtx, boolean persist) {
         return ImpIpgLoadLogSupport.finishAndPersist(
                 logCtx,
-                previousHtml,
+                null,
                 persist,
                 monfService::updateResults,
                 monfKey,

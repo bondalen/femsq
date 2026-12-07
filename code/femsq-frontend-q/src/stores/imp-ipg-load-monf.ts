@@ -176,6 +176,22 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     }
   }
 
+  /** Сброс итогов других этапов: журнал = только последний шаг. */
+  function clearSiblingStageResults(keep: 'parse' | 'progPrep' | 'apply' | 'compare'): void {
+    if (keep !== 'parse') {
+      parseResult.value = null;
+    }
+    if (keep !== 'progPrep') {
+      progPrepResult.value = null;
+    }
+    if (keep !== 'apply') {
+      applyResult.value = null;
+    }
+    if (keep !== 'compare') {
+      compareResult.value = null;
+    }
+  }
+
   /**
    * Parse skeleton выбранной строки Monf.
    */
@@ -188,6 +204,7 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     error.value = null;
     try {
       const result = await parseImpIpgLoadMonf(selectedId.value, filePath);
+      clearSiblingStageResults('parse');
       parseResult.value = result;
       patchSelectedLog(result.logHtml);
       return result;
@@ -211,6 +228,7 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     error.value = null;
     try {
       const result = await progPrepImpIpgLoadMonf(selectedId.value);
+      clearSiblingStageResults('progPrep');
       progPrepResult.value = result;
       patchSelectedLog(result.logHtml);
       return result;
@@ -234,8 +252,9 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     error.value = null;
     try {
       const result = await applyImpIpgLoadMonf(selectedId.value, dryRun);
+      clearSiblingStageResults('apply');
       applyResult.value = result;
-      // dryRun: лог только в ответе — показываем в selected без записи в БД
+      // Журнал перезаписывается целиком (в т.ч. dry-run пишет iilmResults на backend).
       patchSelectedLog(result.logHtml);
       return result;
     } catch (err) {
@@ -280,6 +299,7 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     error.value = null;
     try {
       const result = await compareImpIpgLoadMonf(selectedId.value);
+      clearSiblingStageResults('compare');
       compareResult.value = result;
       patchSelectedLog(result.logHtml);
       return result;
