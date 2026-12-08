@@ -2,9 +2,13 @@ package com.femsq.database.service;
 
 import com.femsq.database.dao.ImpIpgLoadMonfDao;
 import com.femsq.database.dao.ImpIpgLoadMonfRowDao;
+import com.femsq.database.dao.ImpIpgLoadMonfRowRevDao;
 import com.femsq.database.dao.ImpIpgLoadMonfShDao;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
+import com.femsq.database.model.ImpIpgLoadMonfRowInsert;
+import com.femsq.database.model.ImpIpgLoadMonfRowRev;
+import com.femsq.database.model.ImpIpgLoadMonfRowRevInsert;
 import com.femsq.database.model.ImpIpgLoadMonfSh;
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,14 +26,17 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
     private final ImpIpgLoadMonfDao monfDao;
     private final ImpIpgLoadMonfShDao shDao;
     private final ImpIpgLoadMonfRowDao rowDao;
+    private final ImpIpgLoadMonfRowRevDao rowRevDao;
 
     public DefaultImpIpgLoadMonfStagingService(
             ImpIpgLoadMonfDao monfDao,
             ImpIpgLoadMonfShDao shDao,
-            ImpIpgLoadMonfRowDao rowDao) {
+            ImpIpgLoadMonfRowDao rowDao,
+            ImpIpgLoadMonfRowRevDao rowRevDao) {
         this.monfDao = Objects.requireNonNull(monfDao, "monfDao");
         this.shDao = Objects.requireNonNull(shDao, "shDao");
         this.rowDao = Objects.requireNonNull(rowDao, "rowDao");
+        this.rowRevDao = Objects.requireNonNull(rowRevDao, "rowRevDao");
     }
 
     @Override
@@ -60,6 +67,7 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
 
     @Override
     public boolean deleteSh(int iilmsKey) {
+        rowRevDao.deleteBySh(iilmsKey);
         rowDao.deleteBySh(iilmsKey);
         return shDao.delete(iilmsKey);
     }
@@ -99,6 +107,15 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
     }
 
     @Override
+    public int createRowsBatch(List<ImpIpgLoadMonfRowInsert> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        requireMonf(rows.get(0).monfKey());
+        return rowDao.insertBatch(rows);
+    }
+
+    @Override
     public ImpIpgLoadMonfRow updateRow(ImpIpgLoadMonfRow row) {
         return rowDao.update(row);
     }
@@ -112,6 +129,50 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
     public int clearRowsByMonf(int monfKey) {
         requireMonf(monfKey);
         return rowDao.deleteByMonf(monfKey);
+    }
+
+    @Override
+    public List<ImpIpgLoadMonfRowRev> listRowRevsByMonf(int monfKey) {
+        requireMonf(monfKey);
+        return rowRevDao.findByMonf(monfKey);
+    }
+
+    @Override
+    public List<ImpIpgLoadMonfRowRev> listRowRevsBySh(int shKey) {
+        return rowRevDao.findBySh(shKey);
+    }
+
+    @Override
+    public ImpIpgLoadMonfRowRev createRowRev(
+            int monfKey,
+            int shKey,
+            int excelRow,
+            String code,
+            String name,
+            BigDecimal limYear,
+            BigDecimal[] quarters,
+            BigDecimal[] months,
+            String reason,
+            String note) {
+        requireMonf(monfKey);
+        shDao.findByKey(shKey)
+                .orElseThrow(() -> new DaoException("impIpgLoadMonfSh не найден: " + shKey));
+        return rowRevDao.insert(monfKey, shKey, excelRow, code, name, limYear, quarters, months, reason, note);
+    }
+
+    @Override
+    public int createRowRevsBatch(List<ImpIpgLoadMonfRowRevInsert> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        requireMonf(rows.get(0).monfKey());
+        return rowRevDao.insertBatch(rows);
+    }
+
+    @Override
+    public int clearRowRevsByMonf(int monfKey) {
+        requireMonf(monfKey);
+        return rowRevDao.deleteByMonf(monfKey);
     }
 
     private void requireMonf(int monfKey) {

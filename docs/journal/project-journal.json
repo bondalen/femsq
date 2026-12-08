@@ -1171,7 +1171,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-04",
+            "lastUpdated": "2026-12-08",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1200,6 +1200,123 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 §6.10.6.1.3 Parse Row/RowRev + вкладки (completed). № log-2026-12-08-003",
+                "log-attributes": {
+                  "id": "log-2026-12-08-003",
+                  "timestamp": "2026-12-08T14:45:00+03:00",
+                  "level": "info",
+                  "effort": "2h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.10",
+                    "LdM",
+                    "Parse",
+                    "UI"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-610-operator-ui-accept.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Реализовать 6.10.6.1.3",
+                    "details": "Parse: gate fSh, parseStaging, persist Row+RowRev, без costIts/auto-Sh; ProgPrep читает staging; вкладки Промежуточная/На проверку; unit IpgMonfExcelParserStagingTest. План 0.16.55.",
+                    "outcome": "Next 6.10.6.1.4 операторский accept «Разобрать»."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.10.6.1.2b RowRev + отсев Parse (completed). № log-2026-12-08-002",
+                "log-attributes": {
+                  "id": "log-2026-12-08-002",
+                  "timestamp": "2026-12-08T14:20:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.10",
+                    "LdM",
+                    "Parse",
+                    "DDL"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-610-operator-ui-accept.md",
+                      "docs/development/notes/sql/26-1208-imp-ipg-load-monf-row-rev/README.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "DDL impIpgLoadMonfRowRev + §4.5 отсев",
+                    "details": "Отдельная таблица хвоста lim≠0 / не MASK; основная Row без costIts-drop и без lim=0/OBJ. Применено на FishEye_prod_noM6. План 0.16.54.",
+                    "outcome": "OBJECT_ID RowRev=1485221783; DAO/UI — в 6.10.6.1.3.",
+                    "references": [
+                      "docs/development/notes/sql/26-1208-imp-ipg-load-monf-row-rev/"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.10.6.1.2a рамка кнопки Разобрать (completed). № log-2026-12-08-001",
+                "log-attributes": {
+                  "id": "log-2026-12-08-001",
+                  "timestamp": "2026-12-08T12:55:00+03:00",
+                  "level": "info",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.10",
+                    "LdM",
+                    "Parse",
+                    "fSh"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-610-operator-ui-accept.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Зафиксировать рамку «Разобрать»",
+                    "details": "Окна схем только оператор; Parse: gate fSh → иначе стоп; конец = persist staging + вкладка «Промежуточная»; запрет auto 1…50000; sample не в «Ход»; ProgPrep без persist/fSh. Середина алгоритма — 6.10.6.1.2b.",
+                    "outcome": "Note §4.4 + правки §4.3; o6 §6.5 to-be; план 0.16.53; next обсуждение середины.",
+                    "references": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-610-operator-ui-accept.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1127-c2-o6-ldm-monf.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ]
+                  }
+                ]
+              }
+            },
             {
               "log": {
                 "displayName": "C2 §6.13 UI polish UtPl/LdM (in-progress). № log-2026-12-04-001",

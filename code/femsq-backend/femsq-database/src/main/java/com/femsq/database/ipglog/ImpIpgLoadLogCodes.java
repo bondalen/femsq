@@ -20,6 +20,8 @@ public final class ImpIpgLoadLogCodes {
     public static final String PARSE_START = "PARSE_START";
     public static final String PARSE_SHEET = "PARSE_SHEET";
     public static final String PARSE_STATS = "PARSE_STATS";
+    /** Живой пульс «Чтение / разбор» (одна строка, перезаписывается). */
+    public static final String PARSE_PROGRESS = "PARSE_PROGRESS";
     public static final String PARSE_STAGING_WRITTEN = "PARSE_STAGING_WRITTEN";
     public static final String PARSE_END = "PARSE_END";
 

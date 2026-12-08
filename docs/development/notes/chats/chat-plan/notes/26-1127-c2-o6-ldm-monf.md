@@ -93,10 +93,14 @@ SQL: `docs/development/notes/sql/26-1127-imp-ipg-load-monf/`
 
 **Код:** `IpgMonfExcelParser` · `ImpIpgLoadMonfParseService` · mutation `parseImpIpgLoadMonf` · UI «Разобрать».
 
-Якоря Access: код (`Код стройки`/…) + `limColumn` (подстрока) + `quarter`/`sumFirst`; маска `NNN-NNNNNNN`; отсев имён ∈ `ipgCostItsNmAll`; Round(8). Staging **только в ответе** (+ HTML → `iilmResults`); без apply / без `fSh`.
+Якоря Access: код (`Код стройки`/…) + `limColumn` (подстрока) + `quarter`/`sumFirst`; маска `NNN-NNNNNNN`; отсев имён ∈ `ipgCostItsNmAll`; Round(8).
+
+**As-is MVP (исторический smoke):** staging **только в ответе** (+ HTML → `iilmResults`); без apply / без `fSh`.
+
+**To-be (зафиксировано 2026-12-08, §6.10 note §4.4–4.5):** «Разобрать» = **gate окон** → ∈ fSh → **persist** `impIpgLoadMonfRow` (+ хвост `impIpgLoadMonfRowRev`); без auto-Sh; без отсева costIts; без lim=0/OBJ. ProgPrep сужается (persist/fSh и идентификация C — разные этапы).
 
 **Smoke 014** (`2026_sql`, limColumn=`по итогам`, sumFirst=2, quarter=true):  
-codeCol=6 · limCol=11 · **hits=301 · loaded=32 · skipped=269**.
+codeCol=6 · limCol=11 · **hits=301 · loaded=32 · skipped=269** (as-is без fSh; после to-be — цифры в пределах окон оператора).
 
 ---
 
@@ -106,7 +110,7 @@ codeCol=6 · limCol=11 · **hits=301 · loaded=32 · skipped=269**.
 - Авторазнесение C@stCost из Excel  
 - ПИР-файл · филиал multi · `копейки`  
 - 20×`801/901/905` (вне скоупа)  
-- Persist staging-таблица (достаточно ответа до §6.6)
+- ~~Persist staging-таблица (достаточно ответа до §6.6)~~ — **снято**: to-be Parse пишет staging (§6.10 note §4.4)
 
 ---
 

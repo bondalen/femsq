@@ -4,6 +4,7 @@ import com.femsq.database.config.DatabaseConfigurationService;
 import com.femsq.database.connection.ConnectionFactory;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
+import com.femsq.database.model.ImpIpgLoadMonfRowInsert;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -94,6 +95,18 @@ public class JdbcImpIpgLoadMonfRowDao implements ImpIpgLoadMonfRowDao {
         }
     }
 
+    private static final int BATCH_CHUNK = 500;
+
+    private String insertSql() {
+        return "INSERT INTO " + q("impIpgLoadMonfRow")
+                + " (iilmrMonf, iilmrSh, iilmrExcelRow, iilmrCode, iilmrName, iilmrLimYear,"
+                + " iilmrQ1, iilmrQ2, iilmrQ3, iilmrQ4,"
+                + " iilmrM01, iilmrM02, iilmrM03, iilmrM04, iilmrM05, iilmrM06,"
+                + " iilmrM07, iilmrM08, iilmrM09, iilmrM10, iilmrM11, iilmrM12,"
+                + " iilmrRole, iilmrNote)"
+                + " VALUES (?,?,?,?,?,?, ?,?,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?, ?,?)";
+    }
+
     @Override
     public ImpIpgLoadMonfRow insert(
             int monfKey,
@@ -108,39 +121,137 @@ public class JdbcImpIpgLoadMonfRowDao implements ImpIpgLoadMonfRowDao {
             String note) {
         BigDecimal[] quarterVals = pad(quarters, 4);
         BigDecimal[] monthVals = pad(months, 12);
-        String sql = "INSERT INTO " + q("impIpgLoadMonfRow")
-                + " (iilmrMonf, iilmrSh, iilmrExcelRow, iilmrCode, iilmrName, iilmrLimYear,"
-                + " iilmrQ1, iilmrQ2, iilmrQ3, iilmrQ4,"
-                + " iilmrM01, iilmrM02, iilmrM03, iilmrM04, iilmrM05, iilmrM06,"
-                + " iilmrM07, iilmrM08, iilmrM09, iilmrM10, iilmrM11, iilmrM12,"
-                + " iilmrRole, iilmrNote)"
-                + " VALUES (?,?,?,?,?,?, ?,?,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?, ?,?)";
         try (Connection connection = connectionFactory.createConnection();
-             PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            int i = 1;
-            statement.setInt(i++, monfKey);
-            statement.setInt(i++, shKey);
-            statement.setInt(i++, excelRow);
-            setNvarchar(statement, i++, code);
-            setNvarchar(statement, i++, name);
-            setDecimal(statement, i++, limYear);
-            for (BigDecimal value : quarterVals) {
-                setDecimal(statement, i++, value);
-            }
-            for (BigDecimal value : monthVals) {
-                setDecimal(statement, i++, value);
-            }
-            setNvarchar(statement, i++, role);
-            setNvarchar(statement, i, note);
+             PreparedStatement statement = connection.prepareStatement(
+                     insertSql(), Statement.RETURN_GENERATED_KEYS)) {
+            bindInsert(statement, monfKey, shKey, excelRow, code, name, limYear, quarterVals, monthVals, role, note);
             statement.executeUpdate();
             int key = readGeneratedKey(statement);
-            log.info(() -> "insert impIpgLoadMonfRow key=" + key + " monf=" + monfKey + " row=" + excelRow);
-            return findByKey(key).orElseThrow(() -> new DaoException("insert Row: не прочитан key=" + key));
+            return new ImpIpgLoadMonfRow(
+                    key,
+                    monfKey,
+                    shKey,
+                    excelRow,
+                    code,
+                    name,
+                    limYear,
+                    quarterVals[0],
+                    quarterVals[1],
+                    quarterVals[2],
+                    quarterVals[3],
+                    monthVals[0],
+                    monthVals[1],
+                    monthVals[2],
+                    monthVals[3],
+                    monthVals[4],
+                    monthVals[5],
+                    monthVals[6],
+                    monthVals[7],
+                    monthVals[8],
+                    monthVals[9],
+                    monthVals[10],
+                    monthVals[11],
+                    null,
+                    null,
+                    null,
+                    null,
+                    role,
+                    null,
+                    false,
+                    null,
+                    null,
+                    note,
+                    null);
         } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
             throw exception;
         } catch (SQLException exception) {
             throw new DaoException("Не удалось создать impIpgLoadMonfRow", exception);
         }
+    }
+
+    @Override
+    public int insertBatch(List<ImpIpgLoadMonfRowInsert> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(insertSql())) {
+            boolean prevAuto = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                int pending = 0;
+                int total = 0;
+                for (ImpIpgLoadMonfRowInsert row : rows) {
+                    BigDecimal[] quarterVals = pad(row.quarters(), 4);
+                    BigDecimal[] monthVals = pad(row.months(), 12);
+                    bindInsert(
+                            statement,
+                            row.monfKey(),
+                            row.shKey(),
+                            row.excelRow(),
+                            row.code(),
+                            row.name(),
+                            row.limYear(),
+                            quarterVals,
+                            monthVals,
+                            row.role(),
+                            row.note());
+                    statement.addBatch();
+                    pending++;
+                    total++;
+                    if (pending >= BATCH_CHUNK) {
+                        statement.executeBatch();
+                        pending = 0;
+                    }
+                }
+                if (pending > 0) {
+                    statement.executeBatch();
+                }
+                connection.commit();
+                final int inserted = total;
+                log.info(() -> "insertBatch impIpgLoadMonfRow n=" + inserted);
+                return inserted;
+            } catch (SQLException exception) {
+                connection.rollback();
+                throw exception;
+            } finally {
+                connection.setAutoCommit(prevAuto);
+            }
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException("Не удалось пакетно создать impIpgLoadMonfRow", exception);
+        }
+    }
+
+    private static void bindInsert(
+            PreparedStatement statement,
+            int monfKey,
+            int shKey,
+            int excelRow,
+            String code,
+            String name,
+            BigDecimal limYear,
+            BigDecimal[] quarterVals,
+            BigDecimal[] monthVals,
+            String role,
+            String note)
+            throws SQLException {
+        int i = 1;
+        statement.setInt(i++, monfKey);
+        statement.setInt(i++, shKey);
+        statement.setInt(i++, excelRow);
+        setNvarchar(statement, i++, code);
+        setNvarchar(statement, i++, name);
+        setDecimal(statement, i++, limYear);
+        for (BigDecimal value : quarterVals) {
+            setDecimal(statement, i++, value);
+        }
+        for (BigDecimal value : monthVals) {
+            setDecimal(statement, i++, value);
+        }
+        setNvarchar(statement, i++, role);
+        setNvarchar(statement, i, note);
     }
 
     @Override

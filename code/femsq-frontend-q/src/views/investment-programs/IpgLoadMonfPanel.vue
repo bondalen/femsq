@@ -128,6 +128,16 @@
         >
           <QTab name="general" label="Общая" data-test="investment-programs-monf-tab-general" />
           <QTab name="run" label="Ход" data-test="investment-programs-monf-tab-run" />
+          <QTab
+            name="staging"
+            label="Промежуточная"
+            data-test="investment-programs-monf-tab-staging"
+          />
+          <QTab
+            name="review"
+            label="На проверку"
+            data-test="investment-programs-monf-tab-review"
+          />
         </QTabs>
         <QTabPanels v-model="fileInnerTab" animated class="bg-transparent col column">
       <!-- Общая: поля + подвкладки (CRUD Monf — на полосе B) -->
@@ -350,6 +360,7 @@
                     map-options
                     label="Схема (ipgSh)"
                     :options="schemeOptions"
+                    data-test="investment-programs-monf-sh-scheme"
                   />
                 </div>
                 <div class="col-2">
@@ -373,18 +384,28 @@
                     label="End"
                   />
                 </div>
-                <div class="col-2">
+                <div class="col-auto">
                   <QBtn
                     unelevated
                     color="primary"
                     no-caps
                     dense
-                    class="full-width"
-                    label="Добавить"
-                    :disable="!canAddSh"
+                    :label="shForm.editId != null ? 'Сохранить' : 'Добавить'"
+                    :disable="!canSaveSh"
                     :loading="shBusy"
                     data-test="investment-programs-monf-sh-add"
-                    @click="onAddSh"
+                    @click="onSaveSh"
+                  />
+                </div>
+                <div v-if="shForm.editId != null" class="col-auto">
+                  <QBtn
+                    flat
+                    dense
+                    no-caps
+                    label="Отмена"
+                    :disable="shBusy"
+                    data-test="investment-programs-monf-sh-cancel"
+                    @click="resetShForm"
                   />
                 </div>
                 <div class="col-12">
@@ -414,9 +435,21 @@
                       dense
                       round
                       size="sm"
+                      icon="edit"
+                      color="primary"
+                      :disable="shBusy"
+                      data-test="investment-programs-monf-sh-edit"
+                      @click="onEditSh(props.row)"
+                    />
+                    <QBtn
+                      flat
+                      dense
+                      round
+                      size="sm"
                       icon="delete"
                       color="negative"
                       :disable="shBusy"
+                      data-test="investment-programs-monf-sh-delete"
                       @click="onDeleteSh(props.row.id)"
                     />
                   </QTd>
@@ -467,7 +500,7 @@
           >
             <div class="column items-center justify-center no-wrap">
               <div class="text-weight-medium">Разобрать</div>
-              <div class="investment-programs-monf-toolbar__hint">Excel → строки</div>
+              <div class="investment-programs-monf-toolbar__hint">Excel → Row / RowRev</div>
             </div>
           </QBtn>
           <QBtn
@@ -500,16 +533,11 @@
               data-test="investment-programs-monf-apply-dry"
               @click="onApplyMonfDry"
             >
-              <div class="column items-center justify-center no-wrap">
-                <div class="text-weight-medium">Проверить</div>
-                <div class="investment-programs-monf-toolbar__hint">без записи</div>
-              </div>
+              <span class="text-weight-medium ellipsis">Проверить · без записи</span>
             </QBtn>
             <QBtn
-              class="col investment-programs-monf-toolbar__write-btn"
+              class="col investment-programs-monf-toolbar__write-btn investment-programs-monf-toolbar__apply"
               unelevated
-              color="warning"
-              text-color="white"
               no-caps
               dense
               :loading="monfStore.applying"
@@ -517,10 +545,7 @@
               data-test="investment-programs-monf-apply"
               @click="onApplyMonf"
             >
-              <div class="column items-center justify-center no-wrap">
-                <div class="text-weight-medium">Применить</div>
-                <div class="investment-programs-monf-toolbar__hint">запись в план</div>
-              </div>
+              <span class="text-weight-medium ellipsis">Применить · запись в план</span>
             </QBtn>
           </div>
           <QBtn
@@ -555,6 +580,46 @@
               </div>
             </div>
           </div>
+        </div>
+      </QTabPanel>
+
+      <QTabPanel name="staging" class="q-pa-none column fill-pane no-wrap">
+        <div class="text-caption q-px-sm q-pt-sm shrink-0">
+          Основной staging после «Разобрать» (MASK / DETAIL, lim≠0). Excel-строка · код · имя · lim.
+        </div>
+        <div class="col column no-wrap q-pa-sm">
+          <FemsqTable
+            class="col"
+            root-class="col"
+            dense
+            flat
+            bordered
+            fill
+            row-key="id"
+            :rows="stagingRows"
+            :columns="stagingColumns"
+            data-test="investment-programs-monf-staging-table"
+          />
+        </div>
+      </QTabPanel>
+
+      <QTabPanel name="review" class="q-pa-none column fill-pane no-wrap">
+        <div class="text-caption q-px-sm q-pt-sm shrink-0">
+          Хвост «на проверку» (не MASK, lim≠0). Не идёт в «Подготовить» / MERGE.
+        </div>
+        <div class="col column no-wrap q-pa-sm">
+          <FemsqTable
+            class="col"
+            root-class="col"
+            dense
+            flat
+            bordered
+            fill
+            row-key="id"
+            :rows="reviewRows"
+            :columns="reviewColumns"
+            data-test="investment-programs-monf-review-table"
+          />
         </div>
       </QTabPanel>
 
@@ -752,6 +817,7 @@ import {
   FemsqCardStrip,
   FemsqTable,
   actionsColumn,
+  formatMln,
   type FemsqTableColumn
 } from 'fequlib';
 
@@ -782,7 +848,12 @@ import {
 import {
   createImpIpgLoadMonfSh,
   deleteImpIpgLoadMonfSh,
+  fetchImpIpgLoadMonfRowRevs,
+  fetchImpIpgLoadMonfRows,
   fetchImpIpgLoadMonfShs,
+  updateImpIpgLoadMonfSh,
+  type ImpIpgLoadMonfRowDto,
+  type ImpIpgLoadMonfRowRevDto,
   type ImpIpgLoadMonfShDto
 } from '@/api/imp-ipg-load-monf-api';
 import { getOrganizationsLookup } from '@/api/organizations-api';
@@ -794,8 +865,10 @@ const utPlStore = useIpgUtPlStore();
 const $q = useQuasar();
 
 const ldmOuterTab = ref<'file' | 'coverage' | 'settings'>('file');
-const fileInnerTab = ref<'general' | 'run'>('general');
+const fileInnerTab = ref<'general' | 'run' | 'staging' | 'review'>('general');
 const generalSubTab = ref<'aliases' | 'fsh' | 'note'>('aliases');
+const stagingRows = ref<ImpIpgLoadMonfRowDto[]>([]);
+const reviewRows = ref<ImpIpgLoadMonfRowRevDto[]>([]);
 
 /** Справочник организаций для лукапа филиала (§6.13.2). */
 const orgLookups = ref<OrganizationLookupDto[]>([]);
@@ -825,6 +898,7 @@ const aliasForm = reactive({
 const shRows = ref<ImpIpgLoadMonfShDto[]>([]);
 const shBusy = ref(false);
 const shForm = reactive({
+  editId: null as number | null,
   schemeKey: 1 as number,
   num: 1,
   startRow: 1,
@@ -1098,7 +1172,7 @@ const monfRunFooter = computed(() => {
   return 'Итог: —';
 });
 
-const canAddSh = computed(
+const canSaveSh = computed(
   () =>
     monfStore.selectedId != null &&
     shForm.schemeKey != null &&
@@ -1176,6 +1250,43 @@ async function ensureOrgLookups(): Promise<void> {
   }
 }
 
+function formatLimCell(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) {
+    return '—';
+  }
+  return formatMln(value);
+}
+
+const stagingColumns: FemsqTableColumn<ImpIpgLoadMonfRowDto>[] = [
+  { name: 'excelRow', label: 'Excel', field: 'excelRow', align: 'right', style: 'width: 5rem' },
+  { name: 'code', label: 'Код', field: 'code', align: 'left' },
+  { name: 'name', label: 'Имя', field: 'name', align: 'left' },
+  {
+    name: 'limYear',
+    label: 'Lim',
+    field: 'limYear',
+    align: 'right',
+    format: (v: number | null) => formatLimCell(v)
+  },
+  { name: 'role', label: 'Роль', field: 'role', align: 'left', style: 'width: 6rem' },
+  { name: 'shKey', label: 'Sh', field: 'shKey', align: 'right', style: 'width: 4rem' }
+];
+
+const reviewColumns: FemsqTableColumn<ImpIpgLoadMonfRowRevDto>[] = [
+  { name: 'excelRow', label: 'Excel', field: 'excelRow', align: 'right', style: 'width: 5rem' },
+  { name: 'code', label: 'Код', field: 'code', align: 'left' },
+  { name: 'name', label: 'Имя', field: 'name', align: 'left' },
+  {
+    name: 'limYear',
+    label: 'Lim',
+    field: 'limYear',
+    align: 'right',
+    format: (v: number | null) => formatLimCell(v)
+  },
+  { name: 'reason', label: 'Причина', field: 'reason', align: 'left', style: 'width: 8rem' },
+  { name: 'shKey', label: 'Sh', field: 'shKey', align: 'right', style: 'width: 4rem' }
+];
+
 const shColumns: FemsqTableColumn<ImpIpgLoadMonfShDto>[] = [
   { name: 'id', label: 'id', field: 'id', align: 'right' },
   { name: 'scheme', label: 'Схема', field: 'schemeKey', align: 'left' },
@@ -1205,6 +1316,8 @@ function syncMonfForm(): void {
     monfForm.note = '';
     monfAliases.value = [];
     shRows.value = [];
+    stagingRows.value = [];
+    reviewRows.value = [];
     return;
   }
   monfForm.name = row.name ?? '';
@@ -1218,6 +1331,31 @@ function syncMonfForm(): void {
   monfForm.note = row.note ?? '';
   void refreshAliases();
   void refreshSh();
+  void refreshStagingTables();
+}
+
+/** Загрузить Row + RowRev для вкладок после Parse. */
+async function refreshStagingTables(): Promise<void> {
+  if (monfStore.selectedId == null) {
+    stagingRows.value = [];
+    reviewRows.value = [];
+    return;
+  }
+  try {
+    const [main, rev] = await Promise.all([
+      fetchImpIpgLoadMonfRows(monfStore.selectedId),
+      fetchImpIpgLoadMonfRowRevs(monfStore.selectedId)
+    ]);
+    stagingRows.value = main;
+    reviewRows.value = rev;
+  } catch (err) {
+    stagingRows.value = [];
+    reviewRows.value = [];
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка загрузки staging'
+    });
+  }
 }
 
 async function refreshAliases(): Promise<void> {
@@ -1561,26 +1699,62 @@ async function onDeleteAlias(id: number): Promise<void> {
   }
 }
 
-async function onAddSh(): Promise<void> {
-  if (monfStore.selectedId == null || !canAddSh.value) {
+/**
+ * Сброс формы окна схем (создание).
+ */
+function resetShForm(): void {
+  shForm.editId = null;
+  shForm.schemeKey = 1;
+  shForm.num = (shRows.value.reduce((m, r) => Math.max(m, r.num), 0) || 0) + 1;
+  shForm.startRow = 1;
+  shForm.endRow = 100;
+  shForm.note = '';
+}
+
+/**
+ * Заполнить форму для правки окна схем.
+ */
+function onEditSh(row: ImpIpgLoadMonfShDto): void {
+  shForm.editId = row.id;
+  shForm.schemeKey = row.schemeKey;
+  shForm.num = row.num;
+  shForm.startRow = row.startRow;
+  shForm.endRow = row.endRow;
+  shForm.note = row.note ?? '';
+}
+
+/**
+ * Создать или обновить окно схем (GraphQL create / update).
+ */
+async function onSaveSh(): Promise<void> {
+  if (monfStore.selectedId == null || !canSaveSh.value) {
     return;
   }
   shBusy.value = true;
   try {
-    await createImpIpgLoadMonfSh({
-      monfKey: monfStore.selectedId,
+    const input = {
       schemeKey: shForm.schemeKey,
       num: shForm.num,
       startRow: shForm.startRow,
       endRow: shForm.endRow,
       note: shForm.note || null
-    });
+    };
+    if (shForm.editId != null) {
+      await updateImpIpgLoadMonfSh(shForm.editId, input);
+      $q.notify({ type: 'positive', message: 'Окно схемы сохранено' });
+    } else {
+      await createImpIpgLoadMonfSh({
+        monfKey: monfStore.selectedId,
+        ...input
+      });
+      $q.notify({ type: 'positive', message: 'Окно схемы добавлено' });
+    }
+    resetShForm();
     await refreshSh();
-    $q.notify({ type: 'positive', message: 'Окно схемы добавлено' });
   } catch (err) {
     $q.notify({
       type: 'negative',
-      message: err instanceof Error ? err.message : 'Ошибка создания окна'
+      message: err instanceof Error ? err.message : 'Ошибка сохранения окна'
     });
   } finally {
     shBusy.value = false;
@@ -1591,6 +1765,9 @@ async function onDeleteSh(id: number): Promise<void> {
   shBusy.value = true;
   try {
     await deleteImpIpgLoadMonfSh(id);
+    if (shForm.editId === id) {
+      resetShForm();
+    }
     await refreshSh();
     $q.notify({ type: 'positive', message: 'Окно удалено' });
   } catch (err) {
@@ -1632,11 +1809,15 @@ async function onParseMonf(): Promise<void> {
     await saveMonfForm();
     const result = await monfStore.parse(monfForm.filePath);
     syncMonfForm();
+    await refreshStagingTables();
     if (result) {
       $q.notify({
         type: 'positive',
-        message: `Разбор: loaded=${result.loadedCount}, skipped=${result.skippedCount}`
+        message:
+          `Разбор: Row=${result.loadedCount}, отсев≈${result.skippedCount}` +
+          ` · вкладки «Промежуточная» / «На проверку»`
       });
+      fileInnerTab.value = 'staging';
     }
   } catch {
     $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка разбора Monf' });
@@ -1806,6 +1987,19 @@ onMounted(async () => {
   min-height: 0;
   height: calc((var(--monf-stage-h) - 2px) / 2);
   padding: 0 6px;
+  font-size: 0.78rem;
+  line-height: 1.15;
+}
+
+/* Приглушённый warning для тёмной темы (не сплошной Quasar warning). */
+.investment-programs-monf-toolbar__apply {
+  background: rgba(242, 192, 55, 0.28) !important;
+  color: rgb(242, 210, 120) !important;
+  border: 1px solid rgba(242, 192, 55, 0.55);
+}
+
+.investment-programs-monf-toolbar__apply:hover:not(.disabled) {
+  background: rgba(242, 192, 55, 0.4) !important;
 }
 
 .investment-programs-monf-toolbar__hint {

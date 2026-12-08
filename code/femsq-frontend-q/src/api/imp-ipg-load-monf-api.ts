@@ -78,7 +78,8 @@ export interface ImpIpgMonfParseResultDto {
   codeHits: number;
   loadedCount: number;
   skippedCount: number;
-  rows: ImpIpgMonfParseRowDto[];
+  /** Устарело: строки грузятся вкладками; Parse может не возвращать. */
+  rows?: ImpIpgMonfParseRowDto[];
   logHtml?: string | null;
 }
 
@@ -177,14 +178,14 @@ const PARSE_IMP_IPG_LOAD_MONF = gql`
       loadedCount
       skippedCount
       logHtml
-      rows {
-        rowNo
-        cstCode
-        name
-        limYear
-        skipped
-        skipReason
-      }
+    }
+  }
+`;
+
+const IMP_IPG_LOAD_MONF = gql`
+  query ImpIpgLoadMonf($id: Int!) {
+    impIpgLoadMonf(id: $id) {
+      ${MONF_FIELDS}
     }
   }
 `;
@@ -418,7 +419,23 @@ export async function deleteImpIpgLoadMonf(id: number): Promise<boolean> {
 }
 
 /**
- * Parse skeleton Monf (§6.5): якоря → staging в ответе + logHtml.
+ * Одна строка Monf (для опроса logHtml во время Parse).
+ */
+export async function fetchImpIpgLoadMonf(id: number): Promise<ImpIpgLoadMonfDto | null> {
+  try {
+    const { data } = await apolloClient.query({
+      query: IMP_IPG_LOAD_MONF,
+      variables: { id },
+      fetchPolicy: 'network-only'
+    });
+    return (data.impIpgLoadMonf as ImpIpgLoadMonfDto | null) ?? null;
+  } catch (error) {
+    throw wrapApolloError(error, 'impIpgLoadMonf');
+  }
+}
+
+/**
+ * Parse Monf (§6.10): staging в БД + logHtml; строки — через вкладки / fetchRows.
  */
 export async function parseImpIpgLoadMonf(
   id: number,
@@ -642,5 +659,95 @@ export async function deleteImpIpgLoadMonfSh(id: number): Promise<boolean> {
     return Boolean(data?.deleteImpIpgLoadMonfSh);
   } catch (error) {
     throw wrapApolloError(error, 'deleteImpIpgLoadMonfSh');
+  }
+}
+
+/** Строка основной промежуточной таблицы Parse. */
+export interface ImpIpgLoadMonfRowDto {
+  id: number;
+  monfKey: number;
+  shKey: number;
+  excelRow: number;
+  code: string | null;
+  name: string | null;
+  limYear: number | null;
+  role: string | null;
+  note: string | null;
+}
+
+/** Строка хвоста «На проверку» (RowRev). */
+export interface ImpIpgLoadMonfRowRevDto {
+  id: number;
+  monfKey: number;
+  shKey: number;
+  excelRow: number;
+  code: string | null;
+  name: string | null;
+  limYear: number | null;
+  reason: string;
+  note: string | null;
+}
+
+const IMP_IPG_LOAD_MONF_ROWS = gql`
+  query ImpIpgLoadMonfRows($monfKey: Int) {
+    impIpgLoadMonfRows(monfKey: $monfKey) {
+      id
+      monfKey
+      shKey
+      excelRow
+      code
+      name
+      limYear
+      role
+      note
+    }
+  }
+`;
+
+const IMP_IPG_LOAD_MONF_ROW_REVS = gql`
+  query ImpIpgLoadMonfRowRevs($monfKey: Int) {
+    impIpgLoadMonfRowRevs(monfKey: $monfKey) {
+      id
+      monfKey
+      shKey
+      excelRow
+      code
+      name
+      limYear
+      reason
+      note
+    }
+  }
+`;
+
+/** Основной staging Monf после «Разобрать». */
+export async function fetchImpIpgLoadMonfRows(
+  monfKey: number
+): Promise<ImpIpgLoadMonfRowDto[]> {
+  try {
+    const { data } = await apolloClient.query({
+      query: IMP_IPG_LOAD_MONF_ROWS,
+      variables: { monfKey },
+      fetchPolicy: 'network-only'
+    });
+    return (data?.impIpgLoadMonfRows ?? []) as ImpIpgLoadMonfRowDto[];
+  } catch (error) {
+    throw wrapApolloError(error, 'impIpgLoadMonfRows');
+  }
+}
+
+/** Хвост RowRev «На проверку». */
+export async function fetchImpIpgLoadMonfRowRevs(
+  monfKey: number
+): Promise<ImpIpgLoadMonfRowRevDto[]> {
+  try {
+    const { data } = await apolloClient.query({
+      query: IMP_IPG_LOAD_MONF_ROW_REVS,
+      variables: { monfKey },
+      fetchPolicy: 'network-only'
+    });
+    return (data?.impIpgLoadMonfRowRevs ?? []) as ImpIpgLoadMonfRowRevDto[];
+  } catch (error) {
+    throw wrapApolloError(error, 'impIpgLoadMonfRowRevs');
   }
 }

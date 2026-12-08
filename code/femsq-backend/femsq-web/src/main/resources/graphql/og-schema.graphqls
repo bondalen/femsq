@@ -65,6 +65,8 @@ type Query {
   """Строки staging Monf (ags.impIpgLoadMonfRow). monfKey или shKey."""
   impIpgLoadMonfRows(monfKey: Int, shKey: Int): [ImpIpgLoadMonfRow!]!
   impIpgLoadMonfRow(id: Int!): ImpIpgLoadMonfRow
+  """Ревизии staging Monf (строки вне Row с причиной): по monfKey или shKey."""
+  impIpgLoadMonfRowRevs(monfKey: Int, shKey: Int): [ImpIpgLoadMonfRowRev!]!
   """Строки staging ags.impIpg; structureOnly=true — только ПТСФ (разделы)."""
   impIpgRows(loadKey: Int!, structureOnly: Boolean): [ImpIpgRow!]!
   impIpgRow(id: Int!): ImpIpgRow
@@ -681,6 +683,25 @@ type ImpIpgLoadMonfRow {
   blockHard: Boolean!
   blockStart: Int
   blockEnd: Int
+  note: String
+  created: String
+}
+
+"""Ревизия staging Monf (ags.impIpgLoadMonfRowRev): строка Excel вне Row с причиной."""
+type ImpIpgLoadMonfRowRev {
+  id: Int!
+  monfKey: Int!
+  shKey: Int!
+  excelRow: Int!
+  code: String
+  name: String
+  limYear: Float
+  """Q1..Q4."""
+  quarters: [Float]
+  """M01..M12."""
+  months: [Float]
+  """Причина (nvarchar(32))."""
+  reason: String!
   note: String
   created: String
 }

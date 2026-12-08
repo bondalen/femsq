@@ -60,6 +60,20 @@ public class ImpIpgLoadLogContext {
               }
               .femsq-auditlog .phase-start { font-weight: 650; }
               .femsq-auditlog .phase-end { font-weight: 650; opacity: 0.95; }
+              .femsq-auditlog .femsq-log-dots::after {
+                content: "";
+                display: inline-block;
+                min-width: 1.2em;
+                text-align: left;
+                animation: femsq-log-dots 1.2s steps(4, end) infinite;
+              }
+              @keyframes femsq-log-dots {
+                0% { content: ""; }
+                25% { content: "."; }
+                50% { content: ".."; }
+                75% { content: "..."; }
+                100% { content: ""; }
+              }
             </style>
             """;
 
@@ -116,6 +130,57 @@ public class ImpIpgLoadLogContext {
     public void append(
             ImpIpgLoadLogLevel level, ImpIpgLoadLogScope scope, String code, String messageHtml) {
         append(level, scope, code, messageHtml, null);
+    }
+
+    /**
+     * Обновляет (или создаёт) единственную «живую» строку хода в текущем span.
+     *
+     * <p>Используется для heartbeat UI: не засоряет лог, а перезаписывает предыдущий
+     * {@code PARSE_PROGRESS} / указанный код в том же parent-span.
+     */
+    public void upsertProgress(
+            ImpIpgLoadLogLevel level, ImpIpgLoadLogScope scope, String code, String messageHtml) {
+        String parent = currentSpanId();
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            ImpIpgLoadLogEntry e = entries.get(i);
+            if (e.spanId() != null) {
+                continue;
+            }
+            if (code.equals(e.code())
+                    && java.util.Objects.equals(parent, e.parentSpanId())) {
+                entries.set(
+                        i,
+                        new ImpIpgLoadLogEntry(
+                                Instant.now(),
+                                level,
+                                scope,
+                                null,
+                                parent,
+                                code,
+                                messageHtml,
+                                null));
+                return;
+            }
+        }
+        append(level, scope, code, messageHtml, null);
+    }
+
+    /**
+     * Удаляет «живую» строку хода текущего span (после закрытия фазы чтения/записи).
+     */
+    public void clearProgress(String code) {
+        String parent = currentSpanId();
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            ImpIpgLoadLogEntry e = entries.get(i);
+            if (e.spanId() != null) {
+                continue;
+            }
+            if (code.equals(e.code())
+                    && java.util.Objects.equals(parent, e.parentSpanId())) {
+                entries.remove(i);
+                return;
+            }
+        }
     }
 
     /**
@@ -228,6 +293,49 @@ public class ImpIpgLoadLogContext {
         }
         int end = html.length() - ROOT_CLOSE.length();
         return start >= end ? "" : html.substring(start, end);
+    }
+
+    /**
+     * Публичный доступ к {@link #extractBody} для сборки каркаса этапов Monf (femsq-web).
+     */
+    public static String extractLogBody(String html) {
+        return extractBody(html);
+    }
+
+    /**
+     * Оборачивает уже собранное тело (фрагменты {@code <details>}) в корневой HTML лога.
+     */
+    public static String wrapBody(String body) {
+        StringBuilder sb = new StringBuilder(HTML_PREFIX);
+        if (body != null && !body.isBlank()) {
+            sb.append(body);
+        }
+        sb.append(ROOT_CLOSE);
+        return sb.toString();
+    }
+
+    /**
+     * HTML текущей операции с произвольным телом-префиксом (уже извлечённые {@code <details>}).
+     */
+    public String buildHtmlLogPrependingBody(String bodyPrefix) {
+        StringBuilder sb = new StringBuilder(HTML_PREFIX);
+        if (bodyPrefix != null && !bodyPrefix.isBlank()) {
+            if (bodyPrefix.length() > MAX_PREVIOUS_BODY_CHARS) {
+                sb.append("<div class=\"row lvl-warning\">")
+                        .append("Ранее накопленный лог усечён (превышен предел размера)</div>");
+            } else {
+                sb.append(bodyPrefix);
+            }
+        }
+        sb.append(renderBody()).append(ROOT_CLOSE);
+        return sb.toString();
+    }
+
+    /**
+     * HTML только текущей операции (без обёртки и без previous) — для heartbeat «Ход».
+     */
+    public String renderOperationBody() {
+        return renderBody();
     }
 
     private String renderBody() {

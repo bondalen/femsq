@@ -16,7 +16,6 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogScope.MERGE;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.ipglog.ImpIpgLoadLogContext;
 import com.femsq.database.ipglog.ImpIpgLoadLogLevel;
-import com.femsq.database.ipglog.ImpIpgLoadLogSupport;
 import com.femsq.database.model.ImpIpgLoad;
 import com.femsq.database.model.ImpIpgLoadMonf;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
@@ -86,11 +85,13 @@ public class ImpIpgLoadMonfApplyService {
         }
 
         ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
-        String root = ImpIpgMonfStageLog.begin(
+        ImpIpgMonfStageLog.Frame frame = ImpIpgMonfStageLog.begin(
                 logCtx,
                 Stage.APPLY,
                 monfLabel(monf) + " · строк " + staging.size(),
-                dryRun);
+                dryRun,
+                monf.iilmResults());
+        String root = frame.activeSpanId();
 
         log.info(() -> "mergeMonf monf=" + monfKey + " utPl=" + utPlKey
                 + " ipg=" + ipgKey + " staging=" + staging.size() + " dryRun=" + dryRun);
@@ -206,9 +207,9 @@ public class ImpIpgLoadMonfApplyService {
                         + (errors > 0 ? " · ошибок " + errors : ""),
                 Stage.APPLY);
 
-        // Журнал всегда перезаписываем (включая dry-run), чтобы не смешивать этапы.
-        String logHtml = ImpIpgLoadLogSupport.finishAndPersist(
-                logCtx, null, true, monfService::updateResults, monfKey, log);
+        // Префикс 1..2 сохранён; этап 3 новый; этап 4 — заглушка (в т.ч. dry-run пишет iilmResults).
+        String logHtml = ImpIpgMonfStageLog.persist(
+                logCtx, frame, true, monfService::updateResults, monfKey, log);
 
         return new ImpIpgMonfApplyResult(
                 monfKey,

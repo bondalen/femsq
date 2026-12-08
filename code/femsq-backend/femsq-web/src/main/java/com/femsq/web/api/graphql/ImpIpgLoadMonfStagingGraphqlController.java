@@ -1,9 +1,11 @@
 package com.femsq.web.api.graphql;
 
 import com.femsq.database.model.ImpIpgLoadMonfRow;
+import com.femsq.database.model.ImpIpgLoadMonfRowRev;
 import com.femsq.database.model.ImpIpgLoadMonfSh;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.web.api.dto.ImpIpgLoadMonfRowDto;
+import com.femsq.web.api.dto.ImpIpgLoadMonfRowRevDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfShDto;
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -62,6 +64,26 @@ public class ImpIpgLoadMonfStagingGraphqlController {
     @QueryMapping
     public ImpIpgLoadMonfRowDto impIpgLoadMonfRow(@Argument("id") int id) {
         return stagingService.getRow(id).map(this::toRowDto).orElse(null);
+    }
+
+    /**
+     * Ревизии staging Monf (read-only): по shKey, иначе по monfKey.
+     */
+    @QueryMapping
+    public List<ImpIpgLoadMonfRowRevDto> impIpgLoadMonfRowRevs(
+            @Argument("monfKey") Integer monfKey,
+            @Argument("shKey") Integer shKey) {
+        if (shKey != null) {
+            return stagingService.listRowRevsBySh(shKey).stream()
+                    .map(this::toRowRevDto)
+                    .collect(Collectors.toList());
+        }
+        if (monfKey == null) {
+            throw new IllegalArgumentException("Нужен monfKey или shKey");
+        }
+        return stagingService.listRowRevsByMonf(monfKey).stream()
+                .map(this::toRowRevDto)
+                .collect(Collectors.toList());
     }
 
     @MutationMapping
@@ -217,6 +239,38 @@ public class ImpIpgLoadMonfStagingGraphqlController {
                 row.iilmrBlockEnd(),
                 row.iilmrNote(),
                 row.iilmrCreated() != null ? row.iilmrCreated().toString() : null);
+    }
+
+    private ImpIpgLoadMonfRowRevDto toRowRevDto(ImpIpgLoadMonfRowRev row) {
+        return new ImpIpgLoadMonfRowRevDto(
+                row.iilmrrKey(),
+                row.iilmrrMonf(),
+                row.iilmrrSh(),
+                row.iilmrrExcelRow(),
+                row.iilmrrCode(),
+                row.iilmrrName(),
+                toDouble(row.iilmrrLimYear()),
+                Arrays.asList(
+                        toDouble(row.iilmrrQ1()),
+                        toDouble(row.iilmrrQ2()),
+                        toDouble(row.iilmrrQ3()),
+                        toDouble(row.iilmrrQ4())),
+                Arrays.asList(
+                        toDouble(row.iilmrrM01()),
+                        toDouble(row.iilmrrM02()),
+                        toDouble(row.iilmrrM03()),
+                        toDouble(row.iilmrrM04()),
+                        toDouble(row.iilmrrM05()),
+                        toDouble(row.iilmrrM06()),
+                        toDouble(row.iilmrrM07()),
+                        toDouble(row.iilmrrM08()),
+                        toDouble(row.iilmrrM09()),
+                        toDouble(row.iilmrrM10()),
+                        toDouble(row.iilmrrM11()),
+                        toDouble(row.iilmrrM12())),
+                row.iilmrrReason(),
+                row.iilmrrNote(),
+                row.iilmrrCreated() != null ? row.iilmrrCreated().toString() : null);
     }
 
     private static Double toDouble(BigDecimal value) {

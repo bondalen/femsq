@@ -1,6 +1,7 @@
 package com.femsq.database.dao;
 
 import com.femsq.database.model.ImpIpgLoadMonfRow;
+import com.femsq.database.model.ImpIpgLoadMonfRowInsert;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +40,13 @@ public interface ImpIpgLoadMonfRowDao {
             BigDecimal[] months,
             String role,
             String note);
+
+    /**
+     * Пакетная вставка на одном JDBC-соединении ({@code addBatch}/{@code executeBatch}).
+     *
+     * @return число вставленных строк
+     */
+    int insertBatch(List<ImpIpgLoadMonfRowInsert> rows);
 
     /**
      * Обновить stamps / суммы / флаги G·H (полный upsert полей staging).

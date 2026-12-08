@@ -19,8 +19,8 @@ if [[ -d "$DIST" ]]; then
   cp -a "$DIST/." "$WEB_CLS/static/"
 fi
 # Prefer m2 jar update when writable
-DB_JAR="$ROOT/femsq-backend/femsq-database/target/femsq-database-0.1.0.413-SNAPSHOT.jar"
-M2_DB="$HOME/.m2/repository/com/femsq/femsq-database/0.1.0.413-SNAPSHOT/femsq-database-0.1.0.413-SNAPSHOT.jar"
+DB_JAR="$ROOT/femsq-backend/femsq-database/target/femsq-database-0.1.0.414-SNAPSHOT.jar"
+M2_DB="$HOME/.m2/repository/com/femsq/femsq-database/0.1.0.414-SNAPSHOT/femsq-database-0.1.0.414-SNAPSHOT.jar"
 if [[ -f "$DB_JAR" ]]; then
   cp -f "$DB_JAR" "$M2_DB" 2>/dev/null || true
 fi

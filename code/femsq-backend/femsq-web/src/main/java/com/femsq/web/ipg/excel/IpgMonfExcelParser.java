@@ -37,6 +37,13 @@ public class IpgMonfExcelParser {
     private static final Pattern CODE_MASK = Pattern.compile(
             "^\\d{3}-\\d{7}$");
 
+    /** Подобъект / объект в составе стройки: {@code NNN-NNNNNNN.*}. */
+    private static final Pattern CODE_OBJ = Pattern.compile(
+            "^\\d{3}-\\d{7}\\..+");
+
+    private static final Pattern HDR_TOTAL = Pattern.compile(
+            "(?i).*(итого|всего).*");
+
     private static final String[] CODE_ANCHORS = {
             "Код стройки",
             "Код объекта/стройки",
@@ -48,7 +55,7 @@ public class IpgMonfExcelParser {
     private final DataFormatter formatter = new DataFormatter(Locale.ROOT);
 
     /**
-     * Разбор файла по конфигу Monf.
+     * Разбор файла по конфигу Monf (legacy: mask-hits + отсев costIts).
      *
      * @param filePath     путь xlsx
      * @param sheetHint    имя листа или null/blank → авто
@@ -90,6 +97,215 @@ public class IpgMonfExcelParser {
         } catch (Exception exception) {
             throw new IpgMonfExcelException(
                     "Ошибка разбора Monf Excel: " + filePath + " — " + exception.getMessage(),
+                    exception);
+        } finally {
+            ZipSecureFile.setMinInflateRatio(previousRatio);
+        }
+    }
+
+    /**
+     * Колбэк хода разбора листа (heartbeat UI).
+     */
+    @FunctionalInterface
+    public interface StagingProgress {
+        /**
+         * @param phase          чтение|…
+         * @param excelRow1Based текущая строка Excel (1-based)
+         * @param mainCount      накоплено main
+         * @param revCount       накоплено rev
+         */
+        void onProgress(String phase, int excelRow1Based, int mainCount, int revCount);
+    }
+
+    /**
+     * Колбэки разбора по окнам fSh (одно открытие книги).
+     */
+    public interface WindowStagingCallbacks {
+        /** Перед разбором окна {@code index} (0-based). */
+        void onWindowBegin(int index, int startRow1Based, int endRow1Based);
+
+        /**
+         * Пульс внутри окна.
+         *
+         * @param windowIndex индекс окна
+         * @param phase       чтение|…
+         */
+        void onProgress(
+                int windowIndex,
+                String phase,
+                int excelRow1Based,
+                int mainCount,
+                int revCount);
+
+        /** После разбора окна (счётчики только этого окна). */
+        void onWindowEnd(
+                int index,
+                int mainCount,
+                int revCount,
+                int objSkipped,
+                int zeroLimSkipped);
+    }
+
+    /**
+     * Разбор для кнопки «Разобрать» (§6.10 §4.5): без отсева costIts;
+     * main = MASK|пустой код при lim≠0; rev = прочий код при lim≠0; OBJ/lim0 — счётчики.
+     */
+    public StagingOutcome parseStaging(
+            Path filePath,
+            String sheetHint,
+            String limColumn,
+            boolean quarter,
+            int sumFirst,
+            String branchColumn) {
+        return parseStaging(filePath, sheetHint, limColumn, quarter, sumFirst, branchColumn, null, null);
+    }
+
+    /**
+     * Как {@link #parseStaging(Path, String, String, boolean, int, String)}, плюс окна fSh и прогресс.
+     *
+     * @param windows  пары [start,end] 1-based inclusive; null/пусто → весь лист
+     * @param progress nullable heartbeat
+     */
+    public StagingOutcome parseStaging(
+            Path filePath,
+            String sheetHint,
+            String limColumn,
+            boolean quarter,
+            int sumFirst,
+            String branchColumn,
+            List<int[]> windows,
+            StagingProgress progress) {
+        return parseStagingWindows(
+                filePath,
+                sheetHint,
+                limColumn,
+                quarter,
+                sumFirst,
+                branchColumn,
+                windows,
+                progress == null
+                        ? null
+                        : new WindowStagingCallbacks() {
+                            @Override
+                            public void onWindowBegin(int index, int startRow1Based, int endRow1Based) {
+                                // no-op
+                            }
+
+                            @Override
+                            public void onProgress(
+                                    int windowIndex,
+                                    String phase,
+                                    int excelRow1Based,
+                                    int mainCount,
+                                    int revCount) {
+                                progress.onProgress(phase, excelRow1Based, mainCount, revCount);
+                            }
+
+                            @Override
+                            public void onWindowEnd(
+                                    int index,
+                                    int mainCount,
+                                    int revCount,
+                                    int objSkipped,
+                                    int zeroLimSkipped) {
+                                // no-op
+                            }
+                        });
+    }
+
+    /**
+     * Разбор ∈ окон fSh: книга открывается один раз; каждое окно — отдельный проход по диапазону.
+     *
+     * @param windows   пары [start,end] 1-based; пусто/null → весь лист как одно «окно»
+     * @param callbacks nullable; {@code onWindow*} вызываются по каждому окну
+     */
+    public StagingOutcome parseStagingWindows(
+            Path filePath,
+            String sheetHint,
+            String limColumn,
+            boolean quarter,
+            int sumFirst,
+            String branchColumn,
+            List<int[]> windows,
+            WindowStagingCallbacks callbacks) {
+        Objects.requireNonNull(filePath, "filePath");
+        if (limColumn == null || limColumn.isBlank()) {
+            throw new IpgMonfExcelException("Не задан якорь колонки лимита (limColumn)");
+        }
+        if (sumFirst < 0) {
+            throw new IpgMonfExcelException("sumFirst не может быть отрицательным: " + sumFirst);
+        }
+        if (!Files.isRegularFile(filePath)) {
+            throw new IpgMonfExcelException("Файл Excel не найден: " + filePath);
+        }
+        double previousRatio = ZipSecureFile.getMinInflateRatio();
+        ZipSecureFile.setMinInflateRatio(0.0);
+        try (InputStream inputStream = Files.newInputStream(filePath);
+             Workbook workbook = WorkbookFactory.create(inputStream)) {
+            Sheet sheet = selectSheet(workbook, sheetHint);
+            List<int[]> effective = (windows == null || windows.isEmpty())
+                    ? List.of(new int[] {1, sheet.getLastRowNum() + 1})
+                    : windows;
+            List<StagingLine> main = new ArrayList<>();
+            List<StagingLine> rev = new ArrayList<>();
+            int objSkipped = 0;
+            int zeroLimSkipped = 0;
+            int codeCol1 = -1;
+            int limCol1 = -1;
+            String sheetName = sheet.getSheetName();
+            for (int i = 0; i < effective.size(); i++) {
+                int[] w = effective.get(i);
+                int start = w[0];
+                int end = w[1];
+                if (callbacks != null) {
+                    callbacks.onWindowBegin(i, start, end);
+                }
+                final int windowIndex = i;
+                StagingOutcome part = parseSheetStagingRange(
+                        sheet,
+                        limColumn.trim(),
+                        quarter,
+                        sumFirst,
+                        branchColumn,
+                        start,
+                        end,
+                        callbacks == null
+                                ? null
+                                : (phase, excelRow, mainCnt, revCnt) -> callbacks.onProgress(
+                                        windowIndex, phase, excelRow, mainCnt, revCnt));
+                if (callbacks != null) {
+                    callbacks.onWindowEnd(
+                            i,
+                            part.mainRows().size(),
+                            part.revRows().size(),
+                            part.objSkipped(),
+                            part.zeroLimSkipped());
+                }
+                main.addAll(part.mainRows());
+                rev.addAll(part.revRows());
+                objSkipped += part.objSkipped();
+                zeroLimSkipped += part.zeroLimSkipped();
+                codeCol1 = part.codeColumn1Based();
+                limCol1 = part.limColumn1Based();
+                sheetName = part.sheetName();
+            }
+            int outOfWindow = countOutOfWindows(sheet.getLastRowNum() + 1, effective);
+            return new StagingOutcome(
+                    sheetName,
+                    codeCol1,
+                    limCol1,
+                    List.copyOf(main),
+                    List.copyOf(rev),
+                    objSkipped,
+                    zeroLimSkipped,
+                    outOfWindow);
+        } catch (IpgMonfExcelException exception) {
+            throw exception;
+        } catch (IOException exception) {
+            throw new IpgMonfExcelException("Не удалось прочитать Excel: " + filePath, exception);
+        } catch (Exception exception) {
+            throw new IpgMonfExcelException(
+                    "Ошибка разбора Monf Excel (staging): " + filePath + " — " + exception.getMessage(),
                     exception);
         } finally {
             ZipSecureFile.setMinInflateRatio(previousRatio);
@@ -184,6 +400,136 @@ public class IpgMonfExcelParser {
                 skippedRows.size(),
                 List.copyOf(loaded),
                 List.copyOf(skippedRows));
+    }
+
+    /**
+     * Построчная классификация ∈ [{@code startRow1Based}…{@code endRow1Based}] для persist Row / RowRev.
+     *
+     * @param progress nullable; счётчики main/rev — только этого диапазона
+     */
+    private StagingOutcome parseSheetStagingRange(
+            Sheet sheet,
+            String limColumn,
+            boolean quarter,
+            int sumFirst,
+            String branchColumn,
+            int startRow1Based,
+            int endRow1Based,
+            StagingProgress progress) {
+        int codeCol = findCodeColumn(sheet);
+        int limCol = findLimColumn(sheet, limColumn);
+        int branchCol = findBranchColumn(sheet, branchColumn);
+        if (codeCol < 0) {
+            throw new IpgMonfExcelException(
+                    "На листе «" + sheet.getSheetName() + "» не найден якорь колонки кода");
+        }
+        if (limCol < 0) {
+            throw new IpgMonfExcelException(
+                    "На листе «" + sheet.getSheetName()
+                            + "» не найден якорь лимита «" + limColumn + "»");
+        }
+        int firstSumOffsetFromCode = (limCol - codeCol) + sumFirst;
+        List<StagingLine> main = new ArrayList<>();
+        List<StagingLine> rev = new ArrayList<>();
+        int objSkipped = 0;
+        int zeroLimSkipped = 0;
+        int lastRowIdx = sheet.getLastRowNum();
+        int from = Math.max(1, startRow1Based);
+        int to = Math.max(from, endRow1Based);
+        long lastPulseMs = 0L;
+        for (int excelRow = from; excelRow <= to; excelRow++) {
+            int r = excelRow - 1;
+            if (r > lastRowIdx) {
+                break;
+            }
+            Row row = sheet.getRow(r);
+            if (row == null) {
+                continue;
+            }
+            String codeRaw = cellText(row.getCell(codeCol));
+            String code = codeRaw != null ? codeRaw.trim() : null;
+            String name = cellText(row.getCell(codeCol + 1));
+            String branchLabel = branchCol >= 0 ? cellText(row.getCell(branchCol)) : null;
+            BigDecimal limYear = cellMoney(row.getCell(limCol));
+            List<BigDecimal> quarters = new ArrayList<>(4);
+            List<BigDecimal> months = new ArrayList<>(12);
+            readSums(row, codeCol, firstSumOffsetFromCode, quarter, quarters, months);
+            boolean limNz = limYear != null && limYear.compareTo(BigDecimal.ZERO) != 0;
+            if (code != null && CODE_OBJ.matcher(code).matches()) {
+                objSkipped++;
+                continue;
+            }
+            if (!limNz) {
+                if ((code != null && !code.isBlank()) || (name != null && !name.isBlank())) {
+                    zeroLimSkipped++;
+                }
+                continue;
+            }
+            BigDecimal lim = FemsqMoney.roundMln(limYear);
+            List<BigDecimal> qCopy = copyNullable(quarters);
+            List<BigDecimal> mCopy = copyNullable(months);
+            if (code == null || code.isBlank()) {
+                main.add(new StagingLine(
+                        excelRow, null, name, lim, qCopy, mCopy, branchLabel, "DETAIL", null));
+            } else if (CODE_MASK.matcher(code).matches()) {
+                main.add(new StagingLine(
+                        excelRow, code, name, lim, qCopy, mCopy, branchLabel, "PENDING", null));
+            } else {
+                String reason = isHdrTotal(code, name) ? "HDR_TOTAL" : "OTHER_CODE";
+                rev.add(new StagingLine(
+                        excelRow, code, name, lim, qCopy, mCopy, branchLabel, "REV", reason));
+            }
+            long now = System.currentTimeMillis();
+            if (progress != null && (excelRow % 250 == 0 || now - lastPulseMs >= 2000L)) {
+                progress.onProgress("чтение", excelRow, main.size(), rev.size());
+                lastPulseMs = now;
+            }
+        }
+        if (progress != null) {
+            progress.onProgress("чтение", to, main.size(), rev.size());
+        }
+        return new StagingOutcome(
+                sheet.getSheetName(),
+                codeCol + 1,
+                limCol + 1,
+                List.copyOf(main),
+                List.copyOf(rev),
+                objSkipped,
+                zeroLimSkipped,
+                0);
+    }
+
+    /**
+     * Число строк листа 1…{@code lastExcelRow}, не покрытых ни одним окном.
+     */
+    private static int countOutOfWindows(int lastExcelRow, List<int[]> windows) {
+        if (windows == null || windows.isEmpty() || lastExcelRow < 1) {
+            return 0;
+        }
+        int out = 0;
+        for (int excelRow = 1; excelRow <= lastExcelRow; excelRow++) {
+            boolean in = false;
+            for (int[] w : windows) {
+                if (w != null && w.length >= 2 && excelRow >= w[0] && excelRow <= w[1]) {
+                    in = true;
+                    break;
+                }
+            }
+            if (!in) {
+                out++;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Признак итоговой/сводной строки для RowRev.
+     */
+    private static boolean isHdrTotal(String code, String name) {
+        if (code != null && HDR_TOTAL.matcher(code).matches()) {
+            return true;
+        }
+        return name != null && HDR_TOTAL.matcher(name).matches();
     }
 
     /**
@@ -403,6 +749,48 @@ public class IpgMonfExcelParser {
             all.addAll(skippedRows);
             all.sort((a, b) -> Integer.compare(a.rowNo(), b.rowNo()));
             return List.copyOf(all);
+        }
+    }
+
+    /**
+     * Строка кандидата staging («Разобрать»).
+     *
+     * @param role       PENDING | DETAIL | REV
+     * @param revReason  OTHER_CODE | HDR_TOTAL для REV; иначе null
+     */
+    public record StagingLine(
+            int rowNo,
+            String code,
+            String name,
+            BigDecimal limYear,
+            List<BigDecimal> quarters,
+            List<BigDecimal> months,
+            String branchLabel,
+            String role,
+            String revReason) {
+        public StagingLine {
+            quarters = quarters == null ? List.of() : copyNullable(quarters);
+            months = months == null ? List.of() : copyNullable(months);
+        }
+    }
+
+    /**
+     * Исход parseStaging: main → Row, rev → RowRev.
+     *
+     * @param outOfWindowSkipped строки вне fSh (если окна заданы)
+     */
+    public record StagingOutcome(
+            String sheetName,
+            int codeColumn1Based,
+            int limColumn1Based,
+            List<StagingLine> mainRows,
+            List<StagingLine> revRows,
+            int objSkipped,
+            int zeroLimSkipped,
+            int outOfWindowSkipped) {
+        public StagingOutcome {
+            mainRows = mainRows == null ? List.of() : List.copyOf(mainRows);
+            revRows = revRows == null ? List.of() : List.copyOf(revRows);
         }
     }
 }

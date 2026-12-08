@@ -13,7 +13,6 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogScope.LOAD;
 
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.ipglog.ImpIpgLoadLogContext;
-import com.femsq.database.ipglog.ImpIpgLoadLogSupport;
 import com.femsq.database.model.ImpIpgLoad;
 import com.femsq.database.model.ImpIpgLoadMonf;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
@@ -174,7 +173,9 @@ public class ImpIpgLoadMonfCompareService {
         }
 
         ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
-        String root = ImpIpgMonfStageLog.begin(logCtx, Stage.COMPARE, monfLabel(monf), false);
+        ImpIpgMonfStageLog.Frame frame = ImpIpgMonfStageLog.begin(
+                logCtx, Stage.COMPARE, monfLabel(monf), false, monf.iilmResults());
+        String root = frame.activeSpanId();
         String cmpSpan = logCtx.beginSpan(INFO, COMPARE, COMPARE_START, "Сверка сумм с годовым планом");
         logCtx.append(SUCCESS, COMPARE, COMPARE_STATS,
                 "пунктов=" + rows.size()
@@ -209,8 +210,8 @@ public class ImpIpgLoadMonfCompareService {
                         + (axisCChecked > 0 ? " · ось C " + axisCOk + "/" + axisCChecked : ""),
                 Stage.COMPARE);
 
-        String logHtml = ImpIpgLoadLogSupport.finishAndPersist(
-                logCtx, null, true, monfService::updateResults, monfKey, log);
+        String logHtml = ImpIpgMonfStageLog.persist(
+                logCtx, frame, true, monfService::updateResults, monfKey, log);
 
         final int axisFinal = axisTOk;
         final int excelFinal = excelOk;

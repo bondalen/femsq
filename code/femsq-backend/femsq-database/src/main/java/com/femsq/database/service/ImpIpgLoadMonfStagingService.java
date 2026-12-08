@@ -1,6 +1,9 @@
 package com.femsq.database.service;
 
 import com.femsq.database.model.ImpIpgLoadMonfRow;
+import com.femsq.database.model.ImpIpgLoadMonfRowInsert;
+import com.femsq.database.model.ImpIpgLoadMonfRowRev;
+import com.femsq.database.model.ImpIpgLoadMonfRowRevInsert;
 import com.femsq.database.model.ImpIpgLoadMonfSh;
 import java.math.BigDecimal;
 import java.util.List;
@@ -32,7 +35,7 @@ public interface ImpIpgLoadMonfStagingService {
     ImpIpgLoadMonfSh updateSh(int iilmsKey, int schemeKey, int num, int startRow, int endRow, String note);
 
     /**
-     * Удалить диапазон и его строки.
+     * Удалить диапазон, его ревизии и строки.
      */
     boolean deleteSh(int iilmsKey);
 
@@ -67,6 +70,13 @@ public interface ImpIpgLoadMonfStagingService {
             String note);
 
     /**
+     * Пакетная вставка Row (Parse / массовый staging).
+     *
+     * @return число вставленных
+     */
+    int createRowsBatch(List<ImpIpgLoadMonfRowInsert> rows);
+
+    /**
      * Полное обновление строки staging.
      */
     ImpIpgLoadMonfRow updateRow(ImpIpgLoadMonfRow row);
@@ -80,4 +90,41 @@ public interface ImpIpgLoadMonfStagingService {
      * Очистить все строки Monf.
      */
     int clearRowsByMonf(int monfKey);
+
+    /**
+     * Ревизии Monf (строки вне Row с причиной).
+     */
+    List<ImpIpgLoadMonfRowRev> listRowRevsByMonf(int monfKey);
+
+    /**
+     * Ревизии диапазона.
+     */
+    List<ImpIpgLoadMonfRowRev> listRowRevsBySh(int shKey);
+
+    /**
+     * Вставить ревизию staging.
+     */
+    ImpIpgLoadMonfRowRev createRowRev(
+            int monfKey,
+            int shKey,
+            int excelRow,
+            String code,
+            String name,
+            BigDecimal limYear,
+            BigDecimal[] quarters,
+            BigDecimal[] months,
+            String reason,
+            String note);
+
+    /**
+     * Пакетная вставка RowRev.
+     *
+     * @return число вставленных
+     */
+    int createRowRevsBatch(List<ImpIpgLoadMonfRowRevInsert> rows);
+
+    /**
+     * Очистить все ревизии Monf (не затрагивается {@link #clearRowsByMonf(int)}).
+     */
+    int clearRowRevsByMonf(int monfKey);
 }

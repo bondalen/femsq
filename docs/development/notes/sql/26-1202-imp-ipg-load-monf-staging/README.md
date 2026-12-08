@@ -12,6 +12,7 @@
 |--------|------|
 | `ags.impIpgLoadMonfSh` | диапазон схемы (АД/ИД/…): monf + `ipgSh` + start/end row |
 | `ags.impIpgLoadMonfRow` | строка импорта ∈ fSh; stamps ProgPrep A–H; суммы @212 MVP |
+| `ags.impIpgLoadMonfRowRev` | хвост Parse «на проверку» (отдельный пакет `26-1208-imp-ipg-load-monf-row-rev`) |
 
 ## Скрипты
 

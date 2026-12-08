@@ -10,6 +10,7 @@ import {
   compareImpIpgLoadMonf,
   createImpIpgLoadMonf,
   deleteImpIpgLoadMonf,
+  fetchImpIpgLoadMonf,
   fetchImpIpgLoadMonfs,
   parseImpIpgLoadMonf,
   progPrepImpIpgLoadMonf,
@@ -193,17 +194,31 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
   }
 
   /**
-   * Parse skeleton выбранной строки Monf.
+   * Parse выбранной строки Monf; пока идёт запрос — опрос logHtml (heartbeat §4.6).
    */
   async function parse(filePath?: string | null): Promise<ImpIpgMonfParseResultDto | null> {
     if (selectedId.value == null) {
       error.value = 'Выберите строку Monf';
       return null;
     }
+    const monfId = selectedId.value;
     parsing.value = true;
     error.value = null;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
     try {
-      const result = await parseImpIpgLoadMonf(selectedId.value, filePath);
+      pollTimer = setInterval(() => {
+        void (async () => {
+          try {
+            const row = await fetchImpIpgLoadMonf(monfId);
+            if (row?.logHtml) {
+              patchSelectedLog(row.logHtml);
+            }
+          } catch {
+            /* опрос не должен рвать Parse */
+          }
+        })();
+      }, 2000);
+      const result = await parseImpIpgLoadMonf(monfId, filePath);
       clearSiblingStageResults('parse');
       parseResult.value = result;
       patchSelectedLog(result.logHtml);
@@ -212,6 +227,9 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
       error.value = err instanceof Error ? err.message : String(err);
       throw err;
     } finally {
+      if (pollTimer != null) {
+        clearInterval(pollTimer);
+      }
       parsing.value = false;
     }
   }

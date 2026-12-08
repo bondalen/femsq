@@ -6,7 +6,6 @@ import com.femsq.database.dao.CstAgPnDao;
 import com.femsq.database.dao.IpgUtPlDao;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.ipglog.ImpIpgLoadLogContext;
-import com.femsq.database.ipglog.ImpIpgLoadLogSupport;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.FILE_RESOLVE_OK;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_END;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_ERROR;
@@ -66,8 +65,6 @@ public class ImpIpgLoadMonfProgPrepService {
 
     private static final Logger log = Logger.getLogger(ImpIpgLoadMonfProgPrepService.class.getName());
     private static final int MAX_PROBLEMS = 50;
-    private static final int AUTO_SH_SCHEME = 4;
-    private static final int AUTO_SH_END = 50_000;
 
     private final ImpIpgLoadMonfService monfService;
     private final ImpIpgLoadService loadService;
@@ -115,7 +112,9 @@ public class ImpIpgLoadMonfProgPrepService {
                 .orElseThrow(() -> new DaoException("impIpgLoad не найден: " + monf.iilmLoad()));
         int ipgKey = load.iilIpg();
         ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
-        String root = ImpIpgMonfStageLog.begin(logCtx, Stage.PROGPREP, monfLabel(monf), false);
+        ImpIpgMonfStageLog.Frame frame = ImpIpgMonfStageLog.begin(
+                logCtx, Stage.PROGPREP, monfLabel(monf), false, monf.iilmResults());
+        String root = frame.activeSpanId();
         List<String> problems = new ArrayList<>();
 
         log.info(() -> "progPrep monf=" + monfKey + " ipg=" + ipgKey);
@@ -128,24 +127,19 @@ public class ImpIpgLoadMonfProgPrepService {
                     "Cost-пул: " + costPool.names().size() + " имён · "
                             + costPool.nameToKey().size() + " однозначных ключей");
 
-            IpgMonfExcelParser.ParseOutcome outcome = parseExcel(monf, logCtx);
-            List<ImpIpgMonfParseRow> inRanges = filterBySchemes(outcome.allMaskHits(), schemes);
-            Map<Integer, String> branchByRow = collectBranchLabels(inRanges);
-            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "A: mask-hits=" + outcome.codeHits()
-                            + " · ∈ fSh=" + inRanges.size()
-                            + " · вне диапазонов=" + (outcome.codeHits() - inRanges.size())
-                            + " · branch labels=" + branchByRow.size());
-
-            stagingService.clearRowsByMonf(monfKey);
-            PersistStats persistStats = persistRows(monfKey, inRanges, schemes, costPool, problems);
-            logCtx.append(SUCCESS, PROGPREP, PROGPREP_STATS,
-                    "A persist: rows=" + persistStats.persisted()
-                            + " ROOT=" + persistStats.root()
-                            + " COST=" + persistStats.cost()
-                            + " SKIP=" + persistStats.skip());
-
             List<ImpIpgLoadMonfRow> rows = stagingService.listRowsByMonf(monfKey);
+            if (rows.isEmpty()) {
+                throw new DaoException(
+                        "Staging пуст — сначала «Разобрать» (окно схем + Excel → Row)");
+            }
+            Map<Integer, String> branchByRow = branchLabelsFromNotes(rows);
+            PersistStats persistStats = countRoles(rows);
+            logCtx.append(SUCCESS, PROGPREP, PROGPREP_STATS,
+                    "A: staging уже с «Разобрать» · rows=" + persistStats.persisted()
+                            + " PENDING/ROOT≈" + persistStats.root()
+                            + " COST/DETAIL≈" + persistStats.cost()
+                            + " · branch labels=" + branchByRow.size()
+                            + " · fSh=" + schemes.size());
             StampStats stamps = stampRows(ipgKey, rows, costPool, problems, logCtx);
 
             List<ImpIpgLoadMonfRow> afterD = stagingService.listRowsByMonf(monfKey);
@@ -225,8 +219,8 @@ public class ImpIpgLoadMonfProgPrepService {
                             + (hResult.blocked() > 0 ? " · блок " + hResult.blocked() : ""),
                     Stage.PROGPREP);
 
-            String logHtml = ImpIpgLoadLogSupport.finishAndPersist(
-                    logCtx, null, true, monfService::updateResults, monfKey, log);
+            String logHtml = ImpIpgMonfStageLog.persist(
+                    logCtx, frame, true, monfService::updateResults, monfKey, log);
 
             return new ImpIpgMonfProgPrepResult(
                     monfKey,
@@ -254,8 +248,8 @@ public class ImpIpgLoadMonfProgPrepService {
                     ImpIpgLoadLogContext.esc(String.valueOf(ex.getMessage())));
             ImpIpgMonfStageLog.endActive(
                     logCtx, root, ERROR, MONF_ERROR, "Подготовка прервана", Stage.PROGPREP);
-            ImpIpgLoadLogSupport.finishAndPersist(
-                    logCtx, null, true, monfService::updateResults, monfKey, log);
+            ImpIpgMonfStageLog.persist(
+                    logCtx, frame, true, monfService::updateResults, monfKey, log);
             throw ex;
         }
     }
@@ -269,6 +263,9 @@ public class ImpIpgLoadMonfProgPrepService {
         return "#" + monf.iilmKey();
     }
 
+    /**
+     * Окна схем обязательны; авто 1…50000 запрещён (§6.10 §4.4).
+     */
     private List<ImpIpgLoadMonfSh> ensureSchemes(int monfKey, ImpIpgLoadLogContext logCtx) {
         List<ImpIpgLoadMonfSh> schemes = stagingService.listShByMonf(monfKey);
         if (!schemes.isEmpty()) {
@@ -276,18 +273,8 @@ public class ImpIpgLoadMonfProgPrepService {
                     "fSh диапазонов: " + schemes.size());
             return schemes;
         }
-        ImpIpgLoadMonfSh auto = stagingService.createSh(
-                monfKey,
-                AUTO_SH_SCHEME,
-                1,
-                1,
-                AUTO_SH_END,
-                "auto ProgPrep MVP (нет Prep fSh)");
-        logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
-                "fSh пуст — авто Sh scheme=" + AUTO_SH_SCHEME
-                        + " rows 1.." + AUTO_SH_END
-                        + " (sh=" + auto.iilmsKey() + ")");
-        return List.of(auto);
+        throw new DaoException(
+                "Нет окон схем (impIpgLoadMonfSh). Задайте окна и выполните «Разобрать»");
     }
 
     private IpgMonfExcelParser.ParseOutcome parseExcel(ImpIpgLoadMonf monf, ImpIpgLoadLogContext logCtx) {
@@ -450,7 +437,10 @@ public class ImpIpgLoadMonfProgPrepService {
             ImpIpgLoadMonfRow stamped = row;
             boolean rootCandidate = row.iilmrStcKey() == null
                     && row.iilmrCstAgPn() != null
+                    && row.iilmrCode() != null
+                    && !row.iilmrCode().isBlank()
                     && !"COST".equals(row.iilmrRole())
+                    && !"DETAIL".equals(row.iilmrRole())
                     && !"SKIP".equals(row.iilmrRole());
             if (rootCandidate) {
                 String label = "D row " + row.iilmrExcelRow() + " " + row.iilmrCode();
@@ -529,6 +519,43 @@ public class ImpIpgLoadMonfProgPrepService {
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
                 "E ogKey: stamped=" + stamped + " · unresolved=" + unresolved);
         return new OgStats(stamped, unresolved);
+    }
+
+    /**
+     * Счётчики ролей staging после «Разобрать» (для лога A).
+     */
+    private static PersistStats countRoles(List<ImpIpgLoadMonfRow> rows) {
+        int root = 0;
+        int cost = 0;
+        int skip = 0;
+        for (ImpIpgLoadMonfRow row : rows) {
+            String role = row.iilmrRole();
+            if ("COST".equals(role) || "DETAIL".equals(role)) {
+                cost++;
+            } else if ("SKIP".equals(role)) {
+                skip++;
+            } else {
+                root++;
+            }
+        }
+        return new PersistStats(rows.size(), root, cost, skip);
+    }
+
+    /**
+     * Филиал из note Parse ({@code branch=…}), если колонка была задана.
+     */
+    private static Map<Integer, String> branchLabelsFromNotes(List<ImpIpgLoadMonfRow> rows) {
+        Map<Integer, String> map = new HashMap<>();
+        for (ImpIpgLoadMonfRow row : rows) {
+            String note = row.iilmrNote();
+            if (note != null && note.startsWith("branch=")) {
+                String label = note.substring("branch=".length()).trim();
+                if (!label.isEmpty()) {
+                    map.put(row.iilmrExcelRow(), label);
+                }
+            }
+        }
+        return map;
     }
 
     private static Map<Integer, String> collectBranchLabels(List<ImpIpgMonfParseRow> hits) {

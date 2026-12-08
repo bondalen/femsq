@@ -44,4 +44,26 @@ public final class ImpIpgLoadLogSupport {
         }
         return html;
     }
+
+    /**
+     * Как {@link #finishAndPersist}, но префикс — уже извлечённое тело (фрагменты {@code <details>}),
+     * без обёртки {@code femsq-auditlog} (для каркаса этапов Monf 1..N−1).
+     */
+    public static String finishAndPersistWithBodyPrefix(
+            ImpIpgLoadLogContext ctx,
+            String bodyPrefix,
+            boolean persist,
+            BiConsumer<Integer, String> saver,
+            int loadKey,
+            Logger log) {
+        String html = ctx.buildHtmlLogPrependingBody(bodyPrefix);
+        if (persist && saver != null) {
+            try {
+                saver.accept(loadKey, html);
+            } catch (RuntimeException ex) {
+                log.log(Level.WARNING, "Не удалось сохранить iilResults load=" + loadKey, ex);
+            }
+        }
+        return html;
+    }
 }
