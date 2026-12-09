@@ -71,6 +71,8 @@ import com.femsq.database.dao.ImpIpgLoadDao;
 import com.femsq.database.dao.ImpIpgLoadMonfDao;
 import com.femsq.database.dao.ImpIpgLoadMonfRowDao;
 import com.femsq.database.dao.ImpIpgLoadMonfRowRevDao;
+import com.femsq.database.dao.ImpIpgLoadMonfAggDao;
+import com.femsq.database.dao.ImpIpgLoadMonfAggRowDao;
 import com.femsq.database.dao.ImpIpgLoadMonfShDao;
 import com.femsq.database.dao.IpgLdMOgAliasDao;
 import com.femsq.database.dao.IpgLdMStcPartDao;
@@ -84,6 +86,8 @@ import com.femsq.database.dao.JdbcImpIpgLoadDao;
 import com.femsq.database.dao.JdbcImpIpgLoadMonfDao;
 import com.femsq.database.dao.JdbcImpIpgLoadMonfRowDao;
 import com.femsq.database.dao.JdbcImpIpgLoadMonfRowRevDao;
+import com.femsq.database.dao.JdbcImpIpgLoadMonfAggDao;
+import com.femsq.database.dao.JdbcImpIpgLoadMonfAggRowDao;
 import com.femsq.database.dao.JdbcImpIpgLoadMonfShDao;
 import com.femsq.database.dao.JdbcStIpgStructureDao;
 import com.femsq.database.dao.JdbcStNetworkDao;
@@ -710,6 +714,20 @@ public class DatabaseModuleConfiguration {
     }
 
     @Bean
+    public ImpIpgLoadMonfAggDao impIpgLoadMonfAggDao(
+            ConnectionFactory connectionFactory,
+            DatabaseConfigurationService configurationService) {
+        return new JdbcImpIpgLoadMonfAggDao(connectionFactory, configurationService);
+    }
+
+    @Bean
+    public ImpIpgLoadMonfAggRowDao impIpgLoadMonfAggRowDao(
+            ConnectionFactory connectionFactory,
+            DatabaseConfigurationService configurationService) {
+        return new JdbcImpIpgLoadMonfAggRowDao(connectionFactory, configurationService);
+    }
+
+    @Bean
     public ImpIpgLoadMonfRowDao impIpgLoadMonfRowDao(
             ConnectionFactory connectionFactory,
             DatabaseConfigurationService configurationService) {
@@ -802,10 +820,17 @@ public class DatabaseModuleConfiguration {
     public ImpIpgLoadMonfStagingService impIpgLoadMonfStagingService(
             ImpIpgLoadMonfDao impIpgLoadMonfDao,
             ImpIpgLoadMonfShDao impIpgLoadMonfShDao,
+            ImpIpgLoadMonfAggDao impIpgLoadMonfAggDao,
+            ImpIpgLoadMonfAggRowDao impIpgLoadMonfAggRowDao,
             ImpIpgLoadMonfRowDao impIpgLoadMonfRowDao,
             ImpIpgLoadMonfRowRevDao impIpgLoadMonfRowRevDao) {
         return new DefaultImpIpgLoadMonfStagingService(
-                impIpgLoadMonfDao, impIpgLoadMonfShDao, impIpgLoadMonfRowDao, impIpgLoadMonfRowRevDao);
+                impIpgLoadMonfDao,
+                impIpgLoadMonfShDao,
+                impIpgLoadMonfAggDao,
+                impIpgLoadMonfAggRowDao,
+                impIpgLoadMonfRowDao,
+                impIpgLoadMonfRowRevDao);
     }
 
     @Bean

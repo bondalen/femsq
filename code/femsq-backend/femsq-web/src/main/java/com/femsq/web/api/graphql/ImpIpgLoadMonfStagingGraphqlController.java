@@ -1,9 +1,13 @@
 package com.femsq.web.api.graphql;
 
+import com.femsq.database.model.ImpIpgLoadMonfAgg;
+import com.femsq.database.model.ImpIpgLoadMonfAggRow;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgLoadMonfRowRev;
 import com.femsq.database.model.ImpIpgLoadMonfSh;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
+import com.femsq.web.api.dto.ImpIpgLoadMonfAggDto;
+import com.femsq.web.api.dto.ImpIpgLoadMonfAggRowDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfRowDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfRowRevDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfShDto;
@@ -18,7 +22,7 @@ import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.stereotype.Controller;
 
 /**
- * GraphQL CRUD staging Monf Sh/Row (C2 §6.6.3). ProgPrep — позже.
+ * GraphQL CRUD staging Monf Sh/Row/Agg/AggRow (C2 §6.6.3 · §6.6.9).
  */
 @Controller
 public class ImpIpgLoadMonfStagingGraphqlController {
@@ -117,6 +121,69 @@ public class ImpIpgLoadMonfStagingGraphqlController {
         return stagingService.deleteSh(id);
     }
 
+    @QueryMapping
+    public List<ImpIpgLoadMonfAggDto> impIpgLoadMonfAggs(@Argument("monfKey") int monfKey) {
+        return stagingService.listAggByMonf(monfKey).stream()
+                .map(this::toAggDto)
+                .collect(Collectors.toList());
+    }
+
+    @QueryMapping
+    public ImpIpgLoadMonfAggDto impIpgLoadMonfAgg(@Argument("id") int id) {
+        return stagingService.getAgg(id).map(this::toAggDto).orElse(null);
+    }
+
+    /**
+     * Обзор AggRow (read-only): по aggKey, иначе по monfKey.
+     */
+    @QueryMapping
+    public List<ImpIpgLoadMonfAggRowDto> impIpgLoadMonfAggRows(
+            @Argument("monfKey") Integer monfKey,
+            @Argument("aggKey") Integer aggKey) {
+        if (aggKey != null) {
+            return stagingService.listAggRowsByAgg(aggKey).stream()
+                    .map(this::toAggRowDto)
+                    .collect(Collectors.toList());
+        }
+        if (monfKey == null) {
+            throw new IllegalArgumentException("Нужен monfKey или aggKey");
+        }
+        return stagingService.listAggRowsByMonf(monfKey).stream()
+                .map(this::toAggRowDto)
+                .collect(Collectors.toList());
+    }
+
+    @MutationMapping
+    public ImpIpgLoadMonfAggDto createImpIpgLoadMonfAgg(
+            @Argument("input") CreateImpIpgLoadMonfAggInput input) {
+        log.info(() -> "createImpIpgLoadMonfAgg monf=" + input.monfKey());
+        return toAggDto(stagingService.createAgg(
+                input.monfKey(),
+                input.schemeKey(),
+                input.num() == null ? 1 : input.num(),
+                input.startRow(),
+                input.endRow(),
+                input.note()));
+    }
+
+    @MutationMapping
+    public ImpIpgLoadMonfAggDto updateImpIpgLoadMonfAgg(
+            @Argument("id") int id,
+            @Argument("input") UpdateImpIpgLoadMonfAggInput input) {
+        return toAggDto(stagingService.updateAgg(
+                id,
+                input.schemeKey(),
+                input.num() == null ? 1 : input.num(),
+                input.startRow(),
+                input.endRow(),
+                input.note()));
+    }
+
+    @MutationMapping
+    public Boolean deleteImpIpgLoadMonfAgg(@Argument("id") int id) {
+        return stagingService.deleteAgg(id);
+    }
+
     @MutationMapping
     public ImpIpgLoadMonfRowDto createImpIpgLoadMonfRow(
             @Argument("input") CreateImpIpgLoadMonfRowInput input) {
@@ -199,6 +266,33 @@ public class ImpIpgLoadMonfStagingGraphqlController {
                 row.iilmsEnd(),
                 row.iilmsNote(),
                 row.iilmsCreated() != null ? row.iilmsCreated().toString() : null);
+    }
+
+    private ImpIpgLoadMonfAggDto toAggDto(ImpIpgLoadMonfAgg row) {
+        return new ImpIpgLoadMonfAggDto(
+                row.iilmaKey(),
+                row.iilmaMonf(),
+                row.iilmaScheme(),
+                row.iilmaNum(),
+                row.iilmaStart(),
+                row.iilmaEnd(),
+                row.iilmaNote(),
+                row.iilmaCreated() != null ? row.iilmaCreated().toString() : null);
+    }
+
+    private ImpIpgLoadMonfAggRowDto toAggRowDto(ImpIpgLoadMonfAggRow row) {
+        return new ImpIpgLoadMonfAggRowDto(
+                row.iilmarKey(),
+                row.iilmarMonf(),
+                row.iilmarAgg(),
+                row.iilmarExcelRow(),
+                row.iilmarName(),
+                row.iilmarCode(),
+                toDouble(row.iilmarLimYear()),
+                row.iilmarStcKey(),
+                row.iilmarNameStatus(),
+                row.iilmarGridStatus(),
+                row.iilmarCreated() != null ? row.iilmarCreated().toString() : null);
     }
 
     private ImpIpgLoadMonfRowDto toRowDto(ImpIpgLoadMonfRow row) {
@@ -303,6 +397,23 @@ public class ImpIpgLoadMonfStagingGraphqlController {
 
     public record UpdateImpIpgLoadMonfShInput(
             int schemeKey,
+            Integer num,
+            int startRow,
+            int endRow,
+            String note) {
+    }
+
+    public record CreateImpIpgLoadMonfAggInput(
+            int monfKey,
+            Integer schemeKey,
+            Integer num,
+            int startRow,
+            int endRow,
+            String note) {
+    }
+
+    public record UpdateImpIpgLoadMonfAggInput(
+            Integer schemeKey,
             Integer num,
             int startRow,
             int endRow,

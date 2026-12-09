@@ -62,6 +62,11 @@ type Query {
   """Диапазоны схем Monf (ags.impIpgLoadMonfSh). C2 §6.6.3."""
   impIpgLoadMonfShs(monfKey: Int!): [ImpIpgLoadMonfSh!]!
   impIpgLoadMonfSh(id: Int!): ImpIpgLoadMonfSh
+  """AGG-окна cost Monf (ags.impIpgLoadMonfAgg). C2 §6.6.9."""
+  impIpgLoadMonfAggs(monfKey: Int!): [ImpIpgLoadMonfAgg!]!
+  impIpgLoadMonfAgg(id: Int!): ImpIpgLoadMonfAgg
+  """Staging-строки cost ∈ AGG (ags.impIpgLoadMonfAggRow). monfKey или aggKey. C2 §6.6.9.5."""
+  impIpgLoadMonfAggRows(monfKey: Int, aggKey: Int): [ImpIpgLoadMonfAggRow!]!
   """Строки staging Monf (ags.impIpgLoadMonfRow). monfKey или shKey."""
   impIpgLoadMonfRows(monfKey: Int, shKey: Int): [ImpIpgLoadMonfRow!]!
   impIpgLoadMonfRow(id: Int!): ImpIpgLoadMonfRow
@@ -150,6 +155,8 @@ type Mutation {
   applyImpIpgLoadMonf(id: Int!, dryRun: Boolean): ImpIpgMonfApplyResult!
   """§6.6.4–6.6.6: ProgPrep A–H — persist + stamps + двоящуры + ось T (без write UtPl)."""
   progPrepImpIpgLoadMonf(id: Int!): ImpIpgMonfProgPrepResult!
+  """§6.6.9 UX C: итеративное «Распознать cost» — Gate AGG + B0+B1 (без C…H / PART)."""
+  recognizeImpIpgLoadMonfAggCost(id: Int!): ImpIpgMonfAggCostRecognizeResult!
   """§6.7: Sum compare / G-ip — UtPlLim vs Σ LmMn vs Sm (диагностика, без silent fix)."""
   compareImpIpgLoadMonf(id: Int!): ImpIpgMonfCompareResult!
   """§6.9.1.4: сохранить профиль фильтра PART (ALL|TRIPLET|CUSTOM:…)."""
@@ -170,6 +177,10 @@ type Mutation {
   createImpIpgLoadMonfSh(input: CreateImpIpgLoadMonfShInput!): ImpIpgLoadMonfSh!
   updateImpIpgLoadMonfSh(id: Int!, input: UpdateImpIpgLoadMonfShInput!): ImpIpgLoadMonfSh!
   deleteImpIpgLoadMonfSh(id: Int!): Boolean!
+  """§6.6.9: CRUD AGG-окон cost."""
+  createImpIpgLoadMonfAgg(input: CreateImpIpgLoadMonfAggInput!): ImpIpgLoadMonfAgg!
+  updateImpIpgLoadMonfAgg(id: Int!, input: UpdateImpIpgLoadMonfAggInput!): ImpIpgLoadMonfAgg!
+  deleteImpIpgLoadMonfAgg(id: Int!): Boolean!
   createImpIpgLoadMonfRow(input: CreateImpIpgLoadMonfRowInput!): ImpIpgLoadMonfRow!
   updateImpIpgLoadMonfRow(id: Int!, input: UpdateImpIpgLoadMonfRowInput!): ImpIpgLoadMonfRow!
   deleteImpIpgLoadMonfRow(id: Int!): Boolean!
@@ -660,6 +671,55 @@ input UpdateImpIpgLoadMonfShInput {
   note: String
 }
 
+"""AGG-окно cost под Monf (ags.impIpgLoadMonfAgg). C2 §6.6.9."""
+type ImpIpgLoadMonfAgg {
+  id: Int!
+  monfKey: Int!
+  """null — общий блок агента; иначе ipgSh."""
+  schemeKey: Int
+  num: Int!
+  startRow: Int!
+  endRow: Int!
+  note: String
+  created: String
+}
+
+input CreateImpIpgLoadMonfAggInput {
+  monfKey: Int!
+  """null — общий блок."""
+  schemeKey: Int
+  """Порядок окна; default 1."""
+  num: Int
+  startRow: Int!
+  endRow: Int!
+  note: String
+}
+
+input UpdateImpIpgLoadMonfAggInput {
+  schemeKey: Int
+  num: Int
+  startRow: Int!
+  endRow: Int!
+  note: String
+}
+
+"""Staging-строка cost ∈ AGG (ags.impIpgLoadMonfAggRow). C2 §6.6.9.5."""
+type ImpIpgLoadMonfAggRow {
+  id: Int!
+  monfKey: Int!
+  aggKey: Int!
+  excelRow: Int!
+  name: String
+  code: String
+  limYear: Float
+  stcKey: Int
+  """OK|NONE|AMBIGUOUS|FILTERED|WARN_FILTER."""
+  nameStatus: String!
+  """OK|PENDING|MISSING."""
+  gridStatus: String!
+  created: String
+}
+
 """Строка staging Monf (ags.impIpgLoadMonfRow). C2 §6.6.3."""
 type ImpIpgLoadMonfRow {
   id: Int!
@@ -883,6 +943,33 @@ type ImpIpgMonfProgPrepResult {
   orphanCount: Int!
   problems: [String!]!
   logHtml: String
+}
+
+"""Строка обзора «Распознать cost» (имя / сетка), C2 §6.6.9 UX C."""
+type ImpIpgMonfAggCostReviewRow {
+  excelRow: Int
+  name: String
+  stcKey: Int
+  role: String
+  """OK | NONE | AMBIGUOUS | FILTERED | WARN_FILTER"""
+  nameStatus: String!
+  """OK | PENDING | MISSING (сетка B1s — позже; OK≈имя OK)"""
+  gridStatus: String!
+  aggNum: Int
+  schemeKey: Int
+}
+
+"""Итог «Распознать cost» B0+B1 (без C…H), C2 §6.6.9 UX C."""
+type ImpIpgMonfAggCostRecognizeResult {
+  monfKey: Int!
+  filter: String!
+  aggWindowCount: Int!
+  inAggCount: Int!
+  stampedCount: Int!
+  skippedFilter: Int!
+  ambiguousCount: Int!
+  problems: [String!]!
+  rows: [ImpIpgMonfAggCostReviewRow!]!
 }
 
 """Строка staging разбора Excel (ags.impIpg). rowKind: S=раздел, L=стройка."""

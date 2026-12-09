@@ -6,6 +6,8 @@ import com.femsq.database.model.ImpIpgMonfCompareResult;
 import com.femsq.database.model.ImpIpgMonfCompareRow;
 import com.femsq.database.model.ImpIpgMonfParseResult;
 import com.femsq.database.model.ImpIpgMonfParseRow;
+import com.femsq.database.model.ImpIpgMonfAggCostRecognizeResult;
+import com.femsq.database.model.ImpIpgMonfAggCostReviewRow;
 import com.femsq.database.model.ImpIpgMonfProgPrepResult;
 import com.femsq.database.model.StIpgTreeNode;
 import com.femsq.database.model.StNetworkFull;
@@ -19,6 +21,8 @@ import com.femsq.web.api.dto.ImpIpgMonfCompareResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCompareRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfParseResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfParseRowDto;
+import com.femsq.web.api.dto.ImpIpgMonfAggCostRecognizeResultDto;
+import com.femsq.web.api.dto.ImpIpgMonfAggCostReviewRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfProgPrepResultDto;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfApplyService;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfCompareService;
@@ -172,10 +176,45 @@ public class ImpIpgLoadMonfGraphqlController {
         return toProgPrepDto(progPrepService.progPrep(id));
     }
 
+    /**
+     * UX C §6.6.9: итеративное распознавание cost ∈ AGG (B0+B1).
+     */
+    @MutationMapping
+    public ImpIpgMonfAggCostRecognizeResultDto recognizeImpIpgLoadMonfAggCost(@Argument("id") int id) {
+        log.info(() -> "recognizeImpIpgLoadMonfAggCost id=" + id);
+        return toAggCostRecognizeDto(progPrepService.recognizeAggCost(id));
+    }
+
     @MutationMapping
     public ImpIpgMonfCompareResultDto compareImpIpgLoadMonf(@Argument("id") int id) {
         log.info(() -> "compareImpIpgLoadMonf id=" + id);
         return toCompareDto(compareService.compare(id));
+    }
+
+    private ImpIpgMonfAggCostRecognizeResultDto toAggCostRecognizeDto(
+            ImpIpgMonfAggCostRecognizeResult result) {
+        return new ImpIpgMonfAggCostRecognizeResultDto(
+                result.monfKey(),
+                result.filter(),
+                result.aggWindowCount(),
+                result.inAggCount(),
+                result.stampedCount(),
+                result.skippedFilter(),
+                result.ambiguousCount(),
+                result.problems(),
+                result.rows().stream().map(this::toAggCostReviewDto).collect(Collectors.toList()));
+    }
+
+    private ImpIpgMonfAggCostReviewRowDto toAggCostReviewDto(ImpIpgMonfAggCostReviewRow row) {
+        return new ImpIpgMonfAggCostReviewRowDto(
+                row.excelRow(),
+                row.name(),
+                row.stcKey(),
+                row.role(),
+                row.nameStatus(),
+                row.gridStatus(),
+                row.aggNum(),
+                row.schemeKey());
     }
 
     private ImpIpgMonfApplyResultDto toApplyDto(ImpIpgMonfApplyResult result) {

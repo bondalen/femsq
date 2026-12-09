@@ -14,10 +14,12 @@ import {
   fetchImpIpgLoadMonfs,
   parseImpIpgLoadMonf,
   progPrepImpIpgLoadMonf,
+  recognizeImpIpgLoadMonfAggCost,
   updateImpIpgLoadMonf,
   updateImpIpgLoadMonfStcFilter,
   type CreateImpIpgLoadMonfInput,
   type ImpIpgLoadMonfDto, // used by setStcFilter
+  type ImpIpgMonfAggCostRecognizeResultDto,
   type ImpIpgMonfApplyResultDto,
   type ImpIpgMonfCompareResultDto,
   type ImpIpgMonfParseResultDto,
@@ -34,10 +36,12 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
   const parsing = ref(false);
   const applying = ref(false);
   const progPrepping = ref(false);
+  const recognizingAggCost = ref(false);
   const comparing = ref(false);
   const parseResult = ref<ImpIpgMonfParseResultDto | null>(null);
   const applyResult = ref<ImpIpgMonfApplyResultDto | null>(null);
   const progPrepResult = ref<ImpIpgMonfProgPrepResultDto | null>(null);
+  const aggCostRecognizeResult = ref<ImpIpgMonfAggCostRecognizeResultDto | null>(null);
   const compareResult = ref<ImpIpgMonfCompareResultDto | null>(null);
   const error = ref<string | null>(null);
 
@@ -62,6 +66,7 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
       parsing.value ||
       applying.value ||
       progPrepping.value ||
+      recognizingAggCost.value ||
       comparing.value ||
       mutating.value
   );
@@ -259,6 +264,28 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
   }
 
   /**
+   * UX C §6.6.9: «Распознать cost» (B0+B1) на вкладке AGG.
+   */
+  async function recognizeAggCost(): Promise<ImpIpgMonfAggCostRecognizeResultDto | null> {
+    if (selectedId.value == null) {
+      error.value = 'Выберите строку Monf';
+      return null;
+    }
+    recognizingAggCost.value = true;
+    error.value = null;
+    try {
+      const result = await recognizeImpIpgLoadMonfAggCost(selectedId.value);
+      aggCostRecognizeResult.value = result;
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      recognizingAggCost.value = false;
+    }
+  }
+
+  /**
    * Apply Monf → UtPlP / LmMn@212.
    */
   async function apply(dryRun = false): Promise<ImpIpgMonfApplyResultDto | null> {
@@ -339,6 +366,7 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     parseResult.value = null;
     applyResult.value = null;
     progPrepResult.value = null;
+    aggCostRecognizeResult.value = null;
     compareResult.value = null;
     error.value = null;
   }
@@ -354,11 +382,13 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     parsing,
     applying,
     progPrepping,
+    recognizingAggCost,
     comparing,
     busy,
     parseResult,
     applyResult,
     progPrepResult,
+    aggCostRecognizeResult,
     compareResult,
     logHtml,
     error,
@@ -370,6 +400,7 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     remove,
     parse,
     progPrep,
+    recognizeAggCost,
     apply,
     compare,
     setStcFilter,

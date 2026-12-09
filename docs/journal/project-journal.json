@@ -3,7 +3,7 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-04"
+      "lastUpdated": "2026-12-09"
     },
     "sessions": [
       {
@@ -1171,7 +1171,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-08",
+            "lastUpdated": "2026-12-09",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1200,6 +1200,226 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.5f UI AggRow + smoke 051 (completed). № log-2026-12-09-006",
+                "log-attributes": {
+                  "id": "log-2026-12-09-006",
+                  "timestamp": "2026-12-09T17:40:00+03:00",
+                  "level": "info",
+                  "effort": "0.6h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "LdM",
+                    "AGG",
+                    "AggRow",
+                    "UI",
+                    "smoke"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-agg-cost-b.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "UI обзор из AggRow + smoke 051",
+                    "details": "fetchImpIpgLoadMonfAggRows; chips/F5 из БД. Smoke monf=3 AGG r9–37: AggRow=29 stamped=2 (172/187) WARN 195; fSh≥39; Row∩AGG=0. План 0.16.78.",
+                    "outcome": "5f ✅; next 6.6.9.6 B1s+B2."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.5e extract/stamp AggRow (completed). № log-2026-12-09-005",
+                "log-attributes": {
+                  "id": "log-2026-12-09-005",
+                  "timestamp": "2026-12-09T17:35:00+03:00",
+                  "level": "info",
+                  "effort": "0.8h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "LdM",
+                    "AGG",
+                    "AggRow",
+                    "B1"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-agg-cost-b.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Excel∈AGG → AggRow + retarget B1",
+                    "details": "extractAggCostWindows; stampAggRows; recognize без fSh; ProgPrep B1 пишет AggRow, clear COST на Row. 4 unit. План 0.16.77.",
+                    "outcome": "5e ✅; next 6.6.9.5f UI обзор из AggRow + smoke 051."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.5d DAO/GQL AggRow (completed). № log-2026-12-09-004",
+                "log-attributes": {
+                  "id": "log-2026-12-09-004",
+                  "timestamp": "2026-12-09T17:22:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "LdM",
+                    "AGG",
+                    "DAO",
+                    "GraphQL"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-agg-cost-b.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "DAO + GraphQL AggRow",
+                    "details": "Model/JdbcDao/StagingService; query impIpgLoadMonfAggRows; deleteAgg→clear AggRow; compile OK. План 0.16.76.",
+                    "outcome": "5d ✅; next 6.6.9.5e extract Excel→AggRow + retarget B1."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.5c DDL AggRow (completed). № log-2026-12-09-003",
+                "log-attributes": {
+                  "id": "log-2026-12-09-003",
+                  "timestamp": "2026-12-09T17:07:00+03:00",
+                  "level": "info",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "LdM",
+                    "AGG",
+                    "DDL"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/sql/26-1209-imp-ipg-load-monf-agg-row/"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "DDL impIpgLoadMonfAggRow на noM6",
+                    "details": "Таблица + IX monf/agg; OBJECT_ID=2125224063; пакет open + MSSQL2012. План 0.16.75.",
+                    "outcome": "5c ✅; next 6.6.9.5d DAO/GraphQL."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.5b design gate AggRow (completed). № log-2026-12-09-002",
+                "log-attributes": {
+                  "id": "log-2026-12-09-002",
+                  "timestamp": "2026-12-09T16:56:00+03:00",
+                  "level": "info",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "LdM",
+                    "AGG",
+                    "AggRow"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-agg-cost-b.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "WBS 5b–5f + design gate AggRow",
+                    "details": "Staging cost независимо от fSh: `impIpgLoadMonfAggRow`; писать «Распознать»/B1; overlap → AggRow source of truth. План 0.16.74. Next 6.6.9.5c DDL.",
+                    "outcome": "5b ✅; next DDL AggRow на noM6."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.5a UX C «Распознать cost» (completed). № log-2026-12-09-001",
+                "log-attributes": {
+                  "id": "log-2026-12-09-001",
+                  "timestamp": "2026-12-09T15:50:00+03:00",
+                  "level": "info",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "LdM",
+                    "AGG",
+                    "UX C"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-agg-cost-b.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Реализовать UX C (вариант без дробления тулбара)",
+                    "details": "mutation recognizeImpIpgLoadMonfAggCost (B0+B1); review nameStatus/gridStatus; FE кнопка на AGG + грид; soft WARN ProgPrep при 0 штампов ∈AGG. Smoke monf=3 AGG 39–70: stamped=2 OK (172/187), FILTERED=4, WARN 195. План 0.16.73.",
+                    "outcome": "Next 6.6.9.6 B1s+B2; тяжёлая декомпозиция кнопок — бэклог."
+                  }
+                ]
+              }
+            },
             {
               "log": {
                 "displayName": "C2 §6.10.6.1.3 Parse Row/RowRev + вкладки (completed). № log-2026-12-08-003",

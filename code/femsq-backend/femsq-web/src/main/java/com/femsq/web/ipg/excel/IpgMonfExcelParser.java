@@ -214,6 +214,103 @@ public class IpgMonfExcelParser {
     }
 
     /**
+     * Извлечение строк cost ∈ окон AGG (C2 §6.6.9.5e): имя/код/limYear без фильтра fSh.
+     *
+     * <p>Каждая excel-строка попадает в <strong>первое</strong> окно, где {@code start≤row≤end}.
+     * Пустые строки и подобъекты ({@code CODE_OBJ}) пропускаются; zero-lim с именем — сохраняются.
+     *
+     * @param windows пары [start,end,aggKey] 1-based; {@code aggKey} → {@code iilmarAgg}
+     */
+    public List<AggExtractLine> extractAggCostWindows(
+            Path filePath,
+            String sheetHint,
+            String limColumn,
+            List<int[]> windows) {
+        Objects.requireNonNull(filePath, "filePath");
+        Objects.requireNonNull(windows, "windows");
+        if (limColumn == null || limColumn.isBlank()) {
+            throw new IpgMonfExcelException("Не задан якорь колонки лимита (limColumn)");
+        }
+        if (windows.isEmpty()) {
+            return List.of();
+        }
+        if (!Files.isRegularFile(filePath)) {
+            throw new IpgMonfExcelException("Файл Excel не найден: " + filePath);
+        }
+        double previousRatio = ZipSecureFile.getMinInflateRatio();
+        ZipSecureFile.setMinInflateRatio(0.0);
+        try (InputStream inputStream = Files.newInputStream(filePath);
+             Workbook workbook = WorkbookFactory.create(inputStream)) {
+            Sheet sheet = selectSheet(workbook, sheetHint);
+            int codeCol = findCodeColumn(sheet);
+            int limCol = findLimColumn(sheet, limColumn.trim());
+            if (codeCol < 0) {
+                throw new IpgMonfExcelException(
+                        "На листе «" + sheet.getSheetName() + "» не найден якорь колонки кода");
+            }
+            if (limCol < 0) {
+                throw new IpgMonfExcelException(
+                        "На листе «" + sheet.getSheetName()
+                                + "» не найден якорь лимита «" + limColumn + "»");
+            }
+            int lastRowIdx = sheet.getLastRowNum();
+            List<AggExtractLine> out = new ArrayList<>();
+            Set<Integer> seenExcel = new java.util.HashSet<>();
+            for (int[] w : windows) {
+                if (w == null || w.length < 3) {
+                    continue;
+                }
+                int start = Math.max(1, w[0]);
+                int end = Math.max(start, w[1]);
+                int aggKey = w[2];
+                for (int excelRow = start; excelRow <= end; excelRow++) {
+                    if (!seenExcel.add(excelRow)) {
+                        continue;
+                    }
+                    int r = excelRow - 1;
+                    if (r > lastRowIdx) {
+                        break;
+                    }
+                    Row row = sheet.getRow(r);
+                    if (row == null) {
+                        continue;
+                    }
+                    String codeRaw = cellText(row.getCell(codeCol));
+                    String code = codeRaw != null ? codeRaw.trim() : null;
+                    if (code != null && !code.isEmpty() && CODE_OBJ.matcher(code).matches()) {
+                        continue;
+                    }
+                    String name = cellText(row.getCell(codeCol + 1));
+                    boolean blankCode = code == null || code.isBlank();
+                    boolean blankName = name == null || name.isBlank();
+                    if (blankCode && blankName) {
+                        continue;
+                    }
+                    BigDecimal limYear = cellMoney(row.getCell(limCol));
+                    out.add(new AggExtractLine(
+                            aggKey,
+                            excelRow,
+                            blankName ? null : name.trim(),
+                            blankCode ? null : code,
+                            limYear == null ? null : FemsqMoney.roundMln(limYear)));
+                }
+            }
+            out.sort((a, b) -> Integer.compare(a.excelRow(), b.excelRow()));
+            return List.copyOf(out);
+        } catch (IpgMonfExcelException exception) {
+            throw exception;
+        } catch (IOException exception) {
+            throw new IpgMonfExcelException("Не удалось прочитать Excel: " + filePath, exception);
+        } catch (Exception exception) {
+            throw new IpgMonfExcelException(
+                    "Ошибка extract AggRow Excel: " + filePath + " — " + exception.getMessage(),
+                    exception);
+        } finally {
+            ZipSecureFile.setMinInflateRatio(previousRatio);
+        }
+    }
+
+    /**
      * Разбор ∈ окон fSh: книга открывается один раз; каждое окно — отдельный проход по диапазону.
      *
      * @param windows   пары [start,end] 1-based; пусто/null → весь лист как одно «окно»
@@ -750,6 +847,23 @@ public class IpgMonfExcelParser {
             all.sort((a, b) -> Integer.compare(a.rowNo(), b.rowNo()));
             return List.copyOf(all);
         }
+    }
+
+    /**
+     * Строка Excel ∈ AGG для persist {@code impIpgLoadMonfAggRow} (§6.6.9.5e).
+     *
+     * @param aggKey   FK окна
+     * @param excelRow 1-based
+     * @param name     имя (trim) или null
+     * @param code     код или null
+     * @param limYear  lim год млн ₽ (scale 8) или null
+     */
+    public record AggExtractLine(
+            int aggKey,
+            int excelRow,
+            String name,
+            String code,
+            BigDecimal limYear) {
     }
 
     /**

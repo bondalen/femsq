@@ -221,6 +221,7 @@
           >
             <QTab name="aliases" label="Алиасы филиалов" />
             <QTab name="fsh" label="Окна схем" />
+            <QTab name="agg" label="AGG cost" data-test="investment-programs-monf-tab-agg" />
             <QTab name="note" label="Заметка" data-test="investment-programs-monf-tab-note" />
           </QTabs>
           <QTabPanels v-model="generalSubTab" animated class="bg-transparent col column">
@@ -372,7 +373,7 @@
                     dense
                     outlined
                     type="number"
-                    label="Start"
+                    label="Начало"
                   />
                 </div>
                 <div class="col-2">
@@ -381,7 +382,7 @@
                     dense
                     outlined
                     type="number"
-                    label="End"
+                    label="Конец"
                   />
                 </div>
                 <div class="col-auto">
@@ -455,6 +456,284 @@
                   </QTd>
                 </template>
               </FemsqTable>
+            </QTabPanel>
+
+            <QTabPanel
+              name="agg"
+              class="q-pa-none column fill-pane no-wrap investment-programs-monf-agg"
+            >
+              <!-- Toolbar: действие + chips + справка -->
+              <div
+                class="row items-center no-wrap q-gutter-xs q-mb-xs shrink-0"
+                data-test="investment-programs-monf-agg-toolbar"
+              >
+                <div class="text-body2 text-weight-medium">AGG cost</div>
+                <QBtn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  icon="help_outline"
+                  color="grey-7"
+                  data-test="investment-programs-monf-agg-help"
+                >
+                  <QTooltip
+                    anchor="bottom middle"
+                    self="top middle"
+                    :offset="[0, 6]"
+                    max-width="360px"
+                  >
+                    Окна = география декомпозиции лимита по stCost (≥1; без схемы =
+                    общий блок). Не путать с «Окна схем». Цикл: окна → «Распознать
+                    cost» → синонимы / filter → повтор → «Подготовить».
+                  </QTooltip>
+                </QBtn>
+                <QBtn
+                  unelevated
+                  color="secondary"
+                  no-caps
+                  dense
+                  label="Распознать cost"
+                  :disable="monfStore.selectedId == null || aggBusy"
+                  :loading="monfStore.recognizingAggCost"
+                  data-test="investment-programs-monf-agg-recognize"
+                  @click="onRecognizeAggCost"
+                />
+                <div
+                  v-if="aggCostSummary"
+                  class="row items-center q-gutter-xs"
+                  data-test="investment-programs-monf-agg-recognize-summary"
+                >
+                  <QChip
+                    dense
+                    size="sm"
+                    outline
+                    color="primary"
+                    :label="`в AGG ${aggCostSummary.inAggCount}`"
+                  />
+                  <QChip
+                    dense
+                    size="sm"
+                    :outline="aggCostSummary.stampedCount === 0"
+                    :color="aggCostSummary.stampedCount > 0 ? 'positive' : 'warning'"
+                    :label="`штамп ${aggCostSummary.stampedCount}`"
+                  />
+                  <QChip
+                    dense
+                    size="sm"
+                    outline
+                    :color="aggCostSummary.skippedFilter > 0 ? 'warning' : 'grey-7'"
+                    :label="`вне фильтра ${aggCostSummary.skippedFilter}`"
+                  />
+                  <QChip
+                    dense
+                    size="sm"
+                    outline
+                    :color="aggCostSummary.ambiguousCount > 0 ? 'negative' : 'grey-7'"
+                    :label="`неоднозн. ${aggCostSummary.ambiguousCount}`"
+                  />
+                </div>
+              </div>
+
+              <QTabs
+                v-model="aggInnerTab"
+                dense
+                class="text-primary shrink-0"
+                active-color="primary"
+                indicator-color="primary"
+                align="left"
+                data-test="investment-programs-monf-agg-inner-tabs"
+              >
+                <QTab
+                  name="windows"
+                  :label="`Окна (${aggRows.length})`"
+                  data-test="investment-programs-monf-agg-inner-windows"
+                />
+                <QTab
+                  name="review"
+                  :label="
+                    aggCostReviewRows.length > 0
+                      ? `Обзор (${aggCostReviewRows.length})`
+                      : 'Обзор'
+                  "
+                  data-test="investment-programs-monf-agg-inner-review"
+                />
+              </QTabs>
+
+              <QTabPanels
+                v-model="aggInnerTab"
+                class="col column fill-pane"
+                animated
+                keep-alive
+              >
+                <QTabPanel name="windows" class="q-pa-none column fill-pane no-wrap">
+                  <div class="row q-col-gutter-xs items-end q-mb-xs shrink-0">
+                    <div class="col-3">
+                      <QSelect
+                        v-model="aggForm.schemeKey"
+                        dense
+                        outlined
+                        emit-value
+                        map-options
+                        clearable
+                        label="Схема (пусто = общий)"
+                        :options="schemeOptions"
+                        data-test="investment-programs-monf-agg-scheme"
+                      />
+                    </div>
+                    <div class="col-1">
+                      <QInput
+                        v-model.number="aggForm.num"
+                        dense
+                        outlined
+                        type="number"
+                        label="№"
+                      />
+                    </div>
+                    <div class="col-1">
+                      <QInput
+                        v-model.number="aggForm.startRow"
+                        dense
+                        outlined
+                        type="number"
+                        label="Начало"
+                        data-test="investment-programs-monf-agg-start"
+                      />
+                    </div>
+                    <div class="col-1">
+                      <QInput
+                        v-model.number="aggForm.endRow"
+                        dense
+                        outlined
+                        type="number"
+                        label="Конец"
+                        data-test="investment-programs-monf-agg-end"
+                      />
+                    </div>
+                    <div class="col">
+                      <QInput
+                        v-model="aggForm.note"
+                        dense
+                        outlined
+                        label="Заметка"
+                        data-test="investment-programs-monf-agg-note"
+                      />
+                    </div>
+                    <div class="col-auto">
+                      <QBtn
+                        unelevated
+                        color="primary"
+                        no-caps
+                        dense
+                        :label="aggForm.editId != null ? 'Сохранить' : 'Добавить'"
+                        :disable="!canSaveAgg"
+                        :loading="aggBusy"
+                        data-test="investment-programs-monf-agg-add"
+                        @click="onSaveAgg"
+                      />
+                    </div>
+                    <div v-if="aggForm.editId != null" class="col-auto">
+                      <QBtn
+                        flat
+                        dense
+                        no-caps
+                        label="Отмена"
+                        :disable="aggBusy"
+                        data-test="investment-programs-monf-agg-cancel"
+                        @click="resetAggForm"
+                      />
+                    </div>
+                  </div>
+                  <FemsqTable
+                    class="col"
+                    root-class="col"
+                    dense
+                    flat
+                    bordered
+                    fill
+                    hide-bottom
+                    :pagination="{ rowsPerPage: 0 }"
+                    row-key="id"
+                    :rows="aggRows"
+                    :columns="aggColumns"
+                    :loading="aggBusy"
+                    data-test="investment-programs-monf-agg-table"
+                  >
+                    <template #body-cell-scheme="props">
+                      <QTd :props="props">{{ aggSchemeLabel(props.row.schemeKey) }}</QTd>
+                    </template>
+                    <template #body-cell-actions="props">
+                      <QTd :props="props">
+                        <QBtn
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          icon="edit"
+                          color="primary"
+                          :disable="aggBusy"
+                          data-test="investment-programs-monf-agg-edit"
+                          @click="onEditAgg(props.row)"
+                        />
+                        <QBtn
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          icon="delete"
+                          color="negative"
+                          :disable="aggBusy"
+                          data-test="investment-programs-monf-agg-delete"
+                          @click="onDeleteAgg(props.row.id)"
+                        />
+                      </QTd>
+                    </template>
+                  </FemsqTable>
+                </QTabPanel>
+
+                <QTabPanel
+                  name="review"
+                  class="q-pa-none column fill-pane no-wrap"
+                  data-test="investment-programs-monf-agg-review-zone"
+                >
+                  <div class="text-caption q-mb-xs shrink-0">
+                    Обзор распознавания
+                    <span class="text-grey-7">· имя → домен · сетка — каркас до B1s</span>
+                  </div>
+                  <FemsqTable
+                    v-if="aggCostReviewRows.length > 0"
+                    class="col"
+                    root-class="col"
+                    dense
+                    flat
+                    bordered
+                    fill
+                    row-key="reviewKey"
+                    :rows="aggCostReviewRows"
+                    :columns="aggCostReviewColumns"
+                    :loading="monfStore.recognizingAggCost"
+                    data-test="investment-programs-monf-agg-review-table"
+                  >
+                    <template #body-cell-scheme="props">
+                      <QTd :props="props">{{ aggSchemeLabel(props.row.schemeKey) }}</QTd>
+                    </template>
+                    <template #body-cell-nameStatus="props">
+                      <QTd :props="props">{{ aggNameStatusLabel(props.row.nameStatus) }}</QTd>
+                    </template>
+                    <template #body-cell-gridStatus="props">
+                      <QTd :props="props">{{ aggGridStatusLabel(props.row.gridStatus) }}</QTd>
+                    </template>
+                  </FemsqTable>
+                  <div
+                    v-else
+                    class="col flex flex-center text-caption text-grey-7 investment-programs-monf-agg__review-empty"
+                    data-test="investment-programs-monf-agg-review-empty"
+                  >
+                    Нет AggRow — нажмите «Распознать cost» (читается Excel ∈ AGG, F5
+                    подтянет обзор из БД).
+                  </div>
+                </QTabPanel>
+              </QTabPanels>
             </QTabPanel>
           </QTabPanels>
         </template>
@@ -804,6 +1083,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import {
   QBanner,
   QBtn,
+  QChip,
   QInput,
   QSelect,
   QTab,
@@ -811,6 +1091,7 @@ import {
   QTabPanels,
   QTabs,
   QTd,
+  QTooltip,
   useQuasar
 } from 'quasar';
 import {
@@ -846,15 +1127,23 @@ import {
   type MonfLoadableStcNodeDto
 } from '@/api/ipg-ldm-stc-part-api';
 import {
+  createImpIpgLoadMonfAgg,
   createImpIpgLoadMonfSh,
+  deleteImpIpgLoadMonfAgg,
   deleteImpIpgLoadMonfSh,
+  fetchImpIpgLoadMonfAggRows,
+  fetchImpIpgLoadMonfAggs,
   fetchImpIpgLoadMonfRowRevs,
   fetchImpIpgLoadMonfRows,
   fetchImpIpgLoadMonfShs,
+  updateImpIpgLoadMonfAgg,
   updateImpIpgLoadMonfSh,
+  type ImpIpgLoadMonfAggDto,
+  type ImpIpgLoadMonfAggRowDto,
   type ImpIpgLoadMonfRowDto,
   type ImpIpgLoadMonfRowRevDto,
-  type ImpIpgLoadMonfShDto
+  type ImpIpgLoadMonfShDto,
+  type ImpIpgMonfAggCostReviewRowDto
 } from '@/api/imp-ipg-load-monf-api';
 import { getOrganizationsLookup } from '@/api/organizations-api';
 import type { OrganizationLookupDto } from '@/types/files';
@@ -866,7 +1155,7 @@ const $q = useQuasar();
 
 const ldmOuterTab = ref<'file' | 'coverage' | 'settings'>('file');
 const fileInnerTab = ref<'general' | 'run' | 'staging' | 'review'>('general');
-const generalSubTab = ref<'aliases' | 'fsh' | 'note'>('aliases');
+const generalSubTab = ref<'aliases' | 'fsh' | 'agg' | 'note'>('aliases');
 const stagingRows = ref<ImpIpgLoadMonfRowDto[]>([]);
 const reviewRows = ref<ImpIpgLoadMonfRowRevDto[]>([]);
 
@@ -904,6 +1193,81 @@ const shForm = reactive({
   startRow: 1,
   endRow: 100,
   note: ''
+});
+
+const aggRows = ref<ImpIpgLoadMonfAggDto[]>([]);
+/** Persist AggRow (обзор F5 / после recognize), §6.6.9.5f. */
+const aggCostRows = ref<ImpIpgLoadMonfAggRowDto[]>([]);
+const aggBusy = ref(false);
+/** Внутренние вкладки AGG: окна vs обзор распознавания. */
+const aggInnerTab = ref<'windows' | 'review'>('windows');
+const aggForm = reactive({
+  editId: null as number | null,
+  schemeKey: null as number | null,
+  num: 1,
+  startRow: 1,
+  endRow: 1,
+  note: ''
+});
+
+/** Строка обзора cost с ключом для FemsqTable. */
+type AggCostReviewViewRow = ImpIpgMonfAggCostReviewRowDto & { reviewKey: string };
+
+/**
+ * Обзор из AggRow (БД) + синтетика WARN_FILTER из последнего recognize.
+ */
+const aggCostReviewRows = computed<AggCostReviewViewRow[]>(() => {
+  const byAggKey = new Map(aggRows.value.map((w) => [w.id, w]));
+  const out: AggCostReviewViewRow[] = aggCostRows.value.map((row) => {
+    const window = byAggKey.get(row.aggKey);
+    return {
+      excelRow: row.excelRow,
+      name: row.name,
+      stcKey: row.stcKey,
+      role: row.stcKey != null ? 'COST' : null,
+      nameStatus: row.nameStatus,
+      gridStatus: row.gridStatus,
+      aggNum: window?.num ?? null,
+      schemeKey: window?.schemeKey ?? null,
+      reviewKey: `ar-${row.id}`
+    };
+  });
+  const recognize = monfStore.aggCostRecognizeResult;
+  if (recognize != null) {
+    for (const row of recognize.rows) {
+      if (row.nameStatus !== 'WARN_FILTER') {
+        continue;
+      }
+      out.push({
+        ...row,
+        reviewKey: `w-${row.stcKey ?? 'x'}-${row.nameStatus}`
+      });
+    }
+  }
+  return out;
+});
+
+/** Сводка chips: из AggRow (F5) или последнего recognize. */
+const aggCostSummary = computed(() => {
+  const rows = aggCostRows.value;
+  if (rows.length > 0) {
+    return {
+      inAggCount: rows.length,
+      stampedCount: rows.filter((r) => r.stcKey != null).length,
+      skippedFilter: rows.filter((r) => r.nameStatus === 'FILTERED').length,
+      ambiguousCount: rows.filter((r) => r.nameStatus === 'AMBIGUOUS').length
+    };
+  }
+  const result = monfStore.aggCostRecognizeResult;
+  if (result == null) {
+    return null;
+  }
+  return {
+    inAggCount: result.inAggCount,
+    stampedCount: result.stampedCount,
+    skippedFilter: result.skippedFilter,
+    ambiguousCount: result.ambiguousCount
+  };
 });
 
 const selectedLoadKey = computed(
@@ -1180,6 +1544,13 @@ const canSaveSh = computed(
     shForm.endRow >= shForm.startRow
 );
 
+const canSaveAgg = computed(
+  () =>
+    monfStore.selectedId != null &&
+    aggForm.startRow > 0 &&
+    aggForm.endRow >= aggForm.startRow
+);
+
 const aliasColumns: FemsqTableColumn<IpgLdMOgAliasDto>[] = [
   { name: 'alias', label: 'Алиас', field: 'alias', align: 'left' },
   {
@@ -1268,7 +1639,14 @@ const stagingColumns: FemsqTableColumn<ImpIpgLoadMonfRowDto>[] = [
     align: 'right',
     format: (v: number | null) => formatLimCell(v)
   },
-  { name: 'role', label: 'Роль', field: 'role', align: 'left', style: 'width: 6rem' },
+  {
+    name: 'role',
+    label: 'Роль',
+    field: 'role',
+    align: 'left',
+    style: 'width: 6rem',
+    format: (v: string | null) => stagingRoleLabel(v)
+  },
   { name: 'shKey', label: 'Sh', field: 'shKey', align: 'right', style: 'width: 4rem' }
 ];
 
@@ -1291,15 +1669,109 @@ const shColumns: FemsqTableColumn<ImpIpgLoadMonfShDto>[] = [
   { name: 'id', label: 'id', field: 'id', align: 'right' },
   { name: 'scheme', label: 'Схема', field: 'schemeKey', align: 'left' },
   { name: 'num', label: '№', field: 'num', align: 'right' },
-  { name: 'startRow', label: 'Start', field: 'startRow', align: 'right' },
-  { name: 'endRow', label: 'End', field: 'endRow', align: 'right' },
+  { name: 'startRow', label: 'Начало', field: 'startRow', align: 'right' },
+  { name: 'endRow', label: 'Конец', field: 'endRow', align: 'right' },
   { name: 'note', label: 'Заметка', field: 'note', align: 'left' },
   actionsColumn<ImpIpgLoadMonfShDto>()
 ];
 
+const aggColumns: FemsqTableColumn<ImpIpgLoadMonfAggDto>[] = [
+  { name: 'id', label: 'id', field: 'id', align: 'right' },
+  { name: 'scheme', label: 'Схема', field: 'schemeKey', align: 'left' },
+  { name: 'num', label: '№', field: 'num', align: 'right' },
+  { name: 'startRow', label: 'Начало', field: 'startRow', align: 'right' },
+  { name: 'endRow', label: 'Конец', field: 'endRow', align: 'right' },
+  { name: 'note', label: 'Заметка', field: 'note', align: 'left' },
+  actionsColumn<ImpIpgLoadMonfAggDto>()
+];
+
+const aggCostReviewColumns: FemsqTableColumn<AggCostReviewViewRow>[] = [
+  { name: 'excelRow', label: 'Excel', field: 'excelRow', align: 'right' },
+  { name: 'name', label: 'Имя', field: 'name', align: 'left' },
+  { name: 'stcKey', label: 'stcKey', field: 'stcKey', align: 'right' },
+  { name: 'nameStatus', label: 'Имя', field: 'nameStatus', align: 'left' },
+  { name: 'gridStatus', label: 'Сетка', field: 'gridStatus', align: 'left' },
+  { name: 'aggNum', label: 'AGG №', field: 'aggNum', align: 'right' },
+  { name: 'scheme', label: 'Схема', field: 'schemeKey', align: 'left' },
+  {
+    name: 'role',
+    label: 'Роль',
+    field: 'role',
+    align: 'left',
+    format: (v: string | null) => stagingRoleLabel(v)
+  }
+];
+
+/**
+ * Подпись статуса имени → домен.
+ */
+function aggNameStatusLabel(status: string): string {
+  switch (status) {
+    case 'OK':
+      return '✅ опознано';
+    case 'NONE':
+      return '❌ нет в пуле';
+    case 'AMBIGUOUS':
+      return '⚠ неоднозначно';
+    case 'FILTERED':
+      return '⊘ вне фильтра';
+    case 'WARN_FILTER':
+      return '⚠ фильтр без AGG';
+    default:
+      return status;
+  }
+}
+
+/**
+ * Подпись статуса сетки (каркас до B1s).
+ */
+function aggGridStatusLabel(status: string): string {
+  switch (status) {
+    case 'OK':
+      return '✅ ок';
+    case 'PENDING':
+      return '… ожидает';
+    case 'MISSING':
+      return '❌ нет в файле';
+    default:
+      return status;
+  }
+}
+
+/**
+ * Подпись роли staging (PENDING/ROOT/COST/…).
+ */
+function stagingRoleLabel(role: string | null | undefined): string {
+  if (role == null || role === '') {
+    return '—';
+  }
+  switch (role) {
+    case 'PENDING':
+      return 'ожидает';
+    case 'ROOT':
+      return 'стройка';
+    case 'COST':
+      return 'cost';
+    case 'DETAIL':
+      return 'детализация';
+    case 'SKIP':
+      return 'пропуск';
+    default:
+      return role;
+  }
+}
+
 function schemeLabel(schemeKey: number): string {
   const hit = store.schemes.find((s) => s.ipgsKey === schemeKey);
   return hit ? `${hit.ipgsKey} · ${hit.ipgsNm}` : String(schemeKey);
+}
+
+/** Подпись схемы AGG: пусто = общий блок. */
+function aggSchemeLabel(schemeKey: number | null | undefined): string {
+  if (schemeKey == null) {
+    return '— общий';
+  }
+  return schemeLabel(schemeKey);
 }
 
 function syncMonfForm(): void {
@@ -1316,6 +1788,8 @@ function syncMonfForm(): void {
     monfForm.note = '';
     monfAliases.value = [];
     shRows.value = [];
+    aggRows.value = [];
+    aggCostRows.value = [];
     stagingRows.value = [];
     reviewRows.value = [];
     return;
@@ -1331,6 +1805,7 @@ function syncMonfForm(): void {
   monfForm.note = row.note ?? '';
   void refreshAliases();
   void refreshSh();
+  void refreshAgg();
   void refreshStagingTables();
 }
 
@@ -1391,6 +1866,37 @@ async function refreshSh(): Promise<void> {
     });
   } finally {
     shBusy.value = false;
+  }
+}
+
+async function refreshAgg(): Promise<void> {
+  if (monfStore.selectedId == null) {
+    aggRows.value = [];
+    aggCostRows.value = [];
+    return;
+  }
+  aggBusy.value = true;
+  try {
+    const monfKey = monfStore.selectedId;
+    const [windows, costRows] = await Promise.all([
+      fetchImpIpgLoadMonfAggs(monfKey),
+      fetchImpIpgLoadMonfAggRows({ monfKey })
+    ]);
+    aggRows.value = windows;
+    aggCostRows.value = costRows;
+    if (costRows.length > 0 && aggInnerTab.value === 'windows') {
+      // F5 с уже распознанным cost — сразу показать обзор.
+      // Не форсируем tab, если оператор на «Окнах».
+    }
+  } catch (err) {
+    aggRows.value = [];
+    aggCostRows.value = [];
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка загрузки AGG / AggRow'
+    });
+  } finally {
+    aggBusy.value = false;
   }
 }
 
@@ -1780,6 +2286,87 @@ async function onDeleteSh(id: number): Promise<void> {
   }
 }
 
+/**
+ * Сброс формы AGG (создание; по умолчанию общий блок).
+ */
+function resetAggForm(): void {
+  aggForm.editId = null;
+  aggForm.schemeKey = null;
+  aggForm.num = (aggRows.value.reduce((m, r) => Math.max(m, r.num), 0) || 0) + 1;
+  aggForm.startRow = 1;
+  aggForm.endRow = 1;
+  aggForm.note = '';
+}
+
+/**
+ * Заполнить форму для правки AGG.
+ */
+function onEditAgg(row: ImpIpgLoadMonfAggDto): void {
+  aggForm.editId = row.id;
+  aggForm.schemeKey = row.schemeKey ?? null;
+  aggForm.num = row.num;
+  aggForm.startRow = row.startRow;
+  aggForm.endRow = row.endRow;
+  aggForm.note = row.note ?? '';
+}
+
+/**
+ * Создать или обновить AGG-окно.
+ */
+async function onSaveAgg(): Promise<void> {
+  if (monfStore.selectedId == null || !canSaveAgg.value) {
+    return;
+  }
+  aggBusy.value = true;
+  try {
+    const input = {
+      schemeKey: aggForm.schemeKey,
+      num: aggForm.num,
+      startRow: aggForm.startRow,
+      endRow: aggForm.endRow,
+      note: aggForm.note || null
+    };
+    if (aggForm.editId != null) {
+      await updateImpIpgLoadMonfAgg(aggForm.editId, input);
+      $q.notify({ type: 'positive', message: 'AGG-окно сохранено' });
+    } else {
+      await createImpIpgLoadMonfAgg({
+        monfKey: monfStore.selectedId,
+        ...input
+      });
+      $q.notify({ type: 'positive', message: 'AGG-окно добавлено' });
+    }
+    resetAggForm();
+    await refreshAgg();
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка сохранения AGG'
+    });
+  } finally {
+    aggBusy.value = false;
+  }
+}
+
+async function onDeleteAgg(id: number): Promise<void> {
+  aggBusy.value = true;
+  try {
+    await deleteImpIpgLoadMonfAgg(id);
+    if (aggForm.editId === id) {
+      resetAggForm();
+    }
+    await refreshAgg();
+    $q.notify({ type: 'positive', message: 'AGG-окно удалено' });
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка удаления AGG'
+    });
+  } finally {
+    aggBusy.value = false;
+  }
+}
+
 async function saveMonfForm(): Promise<void> {
   if (monfStore.selectedId == null) {
     return;
@@ -1824,6 +2411,34 @@ async function onParseMonf(): Promise<void> {
   }
 }
 
+/**
+ * UX C: итеративное распознавание cost ∈ AGG (B0+B1).
+ */
+async function onRecognizeAggCost(): Promise<void> {
+  if (monfStore.selectedId == null) {
+    return;
+  }
+  try {
+    const result = await monfStore.recognizeAggCost();
+    await Promise.all([refreshAgg(), refreshStagingTables()]);
+    aggInnerTab.value = 'review';
+    if (result) {
+      $q.notify({
+        type:
+          result.stampedCount === 0 || result.ambiguousCount > 0 || result.problems.length > 0
+            ? 'warning'
+            : 'positive',
+        message: `Cost: штамп ${result.stampedCount}/${result.inAggCount} в AGG · неоднозн. ${result.ambiguousCount}`
+      });
+    }
+  } catch {
+    $q.notify({
+      type: 'negative',
+      message: monfStore.error || 'Ошибка распознавания cost'
+    });
+  }
+}
+
 async function onProgPrepMonf(): Promise<void> {
   if (monfStore.selectedId == null) {
     return;
@@ -1832,10 +2447,23 @@ async function onProgPrepMonf(): Promise<void> {
     $q.notify({ type: 'warning', message: 'Укажите путь Excel' });
     return;
   }
+  const lastRecognize = monfStore.aggCostRecognizeResult;
+  if (
+    lastRecognize != null &&
+    lastRecognize.inAggCount > 0 &&
+    lastRecognize.stampedCount === 0
+  ) {
+    $q.notify({
+      type: 'warning',
+      message:
+        'Последнее «Распознать cost» дало 0 штампов — подготовка продолжится с soft WARN'
+    });
+  }
   try {
     await saveMonfForm();
     const result = await monfStore.progPrep();
     syncMonfForm();
+    await refreshStagingTables();
     if (result) {
       $q.notify({
         type: result.hBlocked > 0 || result.problems.length > 0 ? 'warning' : 'positive',
@@ -2010,5 +2638,13 @@ onMounted(async () => {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+}
+
+/* AGG cost: обзор на отдельной внутренней вкладке (§6.6.9.5a UX). */
+.investment-programs-monf-agg__review-empty {
+  border: 1px dashed rgba(127, 127, 127, 0.35);
+  border-radius: 4px;
+  padding: 12px;
+  min-height: 8rem;
 }
 </style>

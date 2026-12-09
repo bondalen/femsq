@@ -143,7 +143,9 @@ FEMSQ: тот же ключ + fallback **уникальный код на ИП**
 
 **§6.7 ✅** — `compareImpIpgLoadMonf`: Access Sm−UtPlLim + ось T (Σ LmMn@212≟UtPlLim) + G-ip (ΣM≟Sm, диагностика). Smoke 014: T/Ex **16/16**, G-ip **0/16** (частичный Excel vs годовой Sm — ожидаемо). 051 slice: T/Ex **7/7**, G-ip 5/7.
 
-**§6.8 ✅** — HTML-лог как у годовой ИП: `ImpIpgLoadLogContext` spans (scopes PROGPREP/MERGE/COMPARE + коды MONF_*) → накопительный `iilmResults`; dry-run MERGE не персистит. UI `load-utpl`: toolbar Разобрать→ProgPrep→Проверить/Применить→Сравнить; панель «Ход» full-height из `selected.logHtml`. Unit log context 5/5.
+**§6.8 ✅** — HTML-лог как у годовой ИП: `ImpIpgLoadLogContext` spans (scopes PROGPREP/MERGE/COMPARE + коды MONF_*) → `iilmResults` (Monf: replace L0, не append как годовая). UI: toolbar Разобрать→Подготовить→Проверить/Применить→Сравнить; панель «Ход». **Канон деревьев:** [hod-log-catalog](./26-1209-c2-ldm-hod-log-catalog.md). Unit log context 5/5.
+
+**ProgPrep B (эволюирует):** global exact-match → **AGG ∩ filter** ([agg-cost-b](./26-1209-c2-ldm-agg-cost-b.md) design gate ✅ 2026-12-09; impl ☐).
 
 **§6.9.1 ✅** — полная загрузка stCost + фильтр ALL/TRIPLET/CUSTOM: block bounds, binder, `applyMonthsAtStc`, compare PART/ось C. Smoke: 014 TRIPLET T/PART/C **16/48/16**; 051 slice T/PART **7/12** (C 3/6); ALL dryRun — 18 distinct PART stc. Note: [26-1202-c2-ldm-69-stcost-part](./26-1202-c2-ldm-69-stcost-part.md).
 

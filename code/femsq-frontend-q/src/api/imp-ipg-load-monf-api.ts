@@ -235,6 +235,56 @@ const PROG_PREP_IMP_IPG_LOAD_MONF = gql`
   }
 `;
 
+/** Строка обзора «Распознать cost» (§6.6.9 UX C). */
+export interface ImpIpgMonfAggCostReviewRowDto {
+  excelRow?: number | null;
+  name?: string | null;
+  stcKey?: number | null;
+  role?: string | null;
+  nameStatus: string;
+  gridStatus: string;
+  aggNum?: number | null;
+  schemeKey?: number | null;
+}
+
+/** Итог «Распознать cost» B0+B1 (§6.6.9 UX C). */
+export interface ImpIpgMonfAggCostRecognizeResultDto {
+  monfKey: number;
+  filter: string;
+  aggWindowCount: number;
+  inAggCount: number;
+  stampedCount: number;
+  skippedFilter: number;
+  ambiguousCount: number;
+  problems: string[];
+  rows: ImpIpgMonfAggCostReviewRowDto[];
+}
+
+const RECOGNIZE_IMP_IPG_LOAD_MONF_AGG_COST = gql`
+  mutation RecognizeImpIpgLoadMonfAggCost($id: Int!) {
+    recognizeImpIpgLoadMonfAggCost(id: $id) {
+      monfKey
+      filter
+      aggWindowCount
+      inAggCount
+      stampedCount
+      skippedFilter
+      ambiguousCount
+      problems
+      rows {
+        excelRow
+        name
+        stcKey
+        role
+        nameStatus
+        gridStatus
+        aggNum
+        schemeKey
+      }
+    }
+  }
+`;
+
 /** Итог ProgPrep A–H (§6.6.4–6.6.6). */
 export interface ImpIpgMonfProgPrepResultDto {
   monfKey: number;
@@ -488,6 +538,23 @@ export async function progPrepImpIpgLoadMonf(
 }
 
 /**
+ * UX C §6.6.9: итеративное «Распознать cost» (B0+B1).
+ */
+export async function recognizeImpIpgLoadMonfAggCost(
+  id: number
+): Promise<ImpIpgMonfAggCostRecognizeResultDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: RECOGNIZE_IMP_IPG_LOAD_MONF_AGG_COST,
+      variables: { id }
+    });
+    return data.recognizeImpIpgLoadMonfAggCost as ImpIpgMonfAggCostRecognizeResultDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'recognizeImpIpgLoadMonfAggCost');
+  }
+}
+
+/**
  * Sum compare / G-ip после MERGE (§6.7).
  */
 export async function compareImpIpgLoadMonf(
@@ -659,6 +726,205 @@ export async function deleteImpIpgLoadMonfSh(id: number): Promise<boolean> {
     return Boolean(data?.deleteImpIpgLoadMonfSh);
   } catch (error) {
     throw wrapApolloError(error, 'deleteImpIpgLoadMonfSh');
+  }
+}
+
+/** AGG-окно cost (§6.6.9). */
+export interface ImpIpgLoadMonfAggDto {
+  id: number;
+  monfKey: number;
+  /** null — общий блок агента. */
+  schemeKey?: number | null;
+  num: number;
+  startRow: number;
+  endRow: number;
+  note?: string | null;
+  created?: string | null;
+}
+
+export interface CreateImpIpgLoadMonfAggInput {
+  monfKey: number;
+  schemeKey?: number | null;
+  num?: number | null;
+  startRow: number;
+  endRow: number;
+  note?: string | null;
+}
+
+export interface UpdateImpIpgLoadMonfAggInput {
+  schemeKey?: number | null;
+  num?: number | null;
+  startRow: number;
+  endRow: number;
+  note?: string | null;
+}
+
+const IMP_IPG_LOAD_MONF_AGGS = gql`
+  query ImpIpgLoadMonfAggs($monfKey: Int!) {
+    impIpgLoadMonfAggs(monfKey: $monfKey) {
+      id
+      monfKey
+      schemeKey
+      num
+      startRow
+      endRow
+      note
+      created
+    }
+  }
+`;
+
+const CREATE_IMP_IPG_LOAD_MONF_AGG = gql`
+  mutation CreateImpIpgLoadMonfAgg($input: CreateImpIpgLoadMonfAggInput!) {
+    createImpIpgLoadMonfAgg(input: $input) {
+      id
+      monfKey
+      schemeKey
+      num
+      startRow
+      endRow
+      note
+      created
+    }
+  }
+`;
+
+const UPDATE_IMP_IPG_LOAD_MONF_AGG = gql`
+  mutation UpdateImpIpgLoadMonfAgg($id: Int!, $input: UpdateImpIpgLoadMonfAggInput!) {
+    updateImpIpgLoadMonfAgg(id: $id, input: $input) {
+      id
+      monfKey
+      schemeKey
+      num
+      startRow
+      endRow
+      note
+      created
+    }
+  }
+`;
+
+const DELETE_IMP_IPG_LOAD_MONF_AGG = gql`
+  mutation DeleteImpIpgLoadMonfAgg($id: Int!) {
+    deleteImpIpgLoadMonfAgg(id: $id)
+  }
+`;
+
+/** Staging-строка cost ∈ AGG (ags.impIpgLoadMonfAggRow), C2 §6.6.9.5. */
+export interface ImpIpgLoadMonfAggRowDto {
+  id: number;
+  monfKey: number;
+  aggKey: number;
+  excelRow: number;
+  name?: string | null;
+  code?: string | null;
+  limYear?: number | null;
+  stcKey?: number | null;
+  nameStatus: string;
+  gridStatus: string;
+  created?: string | null;
+}
+
+const IMP_IPG_LOAD_MONF_AGG_ROWS = gql`
+  query ImpIpgLoadMonfAggRows($monfKey: Int, $aggKey: Int) {
+    impIpgLoadMonfAggRows(monfKey: $monfKey, aggKey: $aggKey) {
+      id
+      monfKey
+      aggKey
+      excelRow
+      name
+      code
+      limYear
+      stcKey
+      nameStatus
+      gridStatus
+      created
+    }
+  }
+`;
+
+/** Список AGG-окон Monf. */
+export async function fetchImpIpgLoadMonfAggs(
+  monfKey: number
+): Promise<ImpIpgLoadMonfAggDto[]> {
+  try {
+    const { data } = await apolloClient.query({
+      query: IMP_IPG_LOAD_MONF_AGGS,
+      variables: { monfKey },
+      fetchPolicy: 'network-only'
+    });
+    return (data?.impIpgLoadMonfAggs ?? []) as ImpIpgLoadMonfAggDto[];
+  } catch (error) {
+    throw wrapApolloError(error, 'impIpgLoadMonfAggs');
+  }
+}
+
+/**
+ * Staging cost ∈ AGG (обзор после «Распознать» / F5).
+ * Нужен {@code monfKey} или {@code aggKey}.
+ */
+export async function fetchImpIpgLoadMonfAggRows(params: {
+  monfKey?: number | null;
+  aggKey?: number | null;
+}): Promise<ImpIpgLoadMonfAggRowDto[]> {
+  const monfKey = params.monfKey ?? null;
+  const aggKey = params.aggKey ?? null;
+  if (monfKey == null && aggKey == null) {
+    throw new RequestError('Нужен monfKey или aggKey', 400);
+  }
+  try {
+    const { data } = await apolloClient.query({
+      query: IMP_IPG_LOAD_MONF_AGG_ROWS,
+      variables: { monfKey, aggKey },
+      fetchPolicy: 'network-only'
+    });
+    return (data?.impIpgLoadMonfAggRows ?? []) as ImpIpgLoadMonfAggRowDto[];
+  } catch (error) {
+    throw wrapApolloError(error, 'impIpgLoadMonfAggRows');
+  }
+}
+
+/** Создать AGG-окно. */
+export async function createImpIpgLoadMonfAgg(
+  input: CreateImpIpgLoadMonfAggInput
+): Promise<ImpIpgLoadMonfAggDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: CREATE_IMP_IPG_LOAD_MONF_AGG,
+      variables: { input }
+    });
+    return data.createImpIpgLoadMonfAgg as ImpIpgLoadMonfAggDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'createImpIpgLoadMonfAgg');
+  }
+}
+
+/** Обновить AGG-окно. */
+export async function updateImpIpgLoadMonfAgg(
+  id: number,
+  input: UpdateImpIpgLoadMonfAggInput
+): Promise<ImpIpgLoadMonfAggDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: UPDATE_IMP_IPG_LOAD_MONF_AGG,
+      variables: { id, input }
+    });
+    return data.updateImpIpgLoadMonfAgg as ImpIpgLoadMonfAggDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'updateImpIpgLoadMonfAgg');
+  }
+}
+
+/** Удалить AGG-окно. */
+export async function deleteImpIpgLoadMonfAgg(id: number): Promise<boolean> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: DELETE_IMP_IPG_LOAD_MONF_AGG,
+      variables: { id }
+    });
+    return Boolean(data?.deleteImpIpgLoadMonfAgg);
+  } catch (error) {
+    throw wrapApolloError(error, 'deleteImpIpgLoadMonfAgg');
   }
 }
 

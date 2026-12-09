@@ -1,5 +1,8 @@
 package com.femsq.database.service;
 
+import com.femsq.database.model.ImpIpgLoadMonfAgg;
+import com.femsq.database.model.ImpIpgLoadMonfAggRow;
+import com.femsq.database.model.ImpIpgLoadMonfAggRowInsert;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgLoadMonfRowInsert;
 import com.femsq.database.model.ImpIpgLoadMonfRowRev;
@@ -10,7 +13,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Тонкий сервис staging Monf Sh/Row (C2 §6.6.3). ProgPrep — позже.
+ * Тонкий сервис staging Monf Sh/Row/Agg/AggRow (C2 §6.6.3 · §6.6.9).
  */
 public interface ImpIpgLoadMonfStagingService {
 
@@ -38,6 +41,60 @@ public interface ImpIpgLoadMonfStagingService {
      * Удалить диапазон, его ревизии и строки.
      */
     boolean deleteSh(int iilmsKey);
+
+    /**
+     * AGG-окна cost Monf (§6.6.9).
+     */
+    List<ImpIpgLoadMonfAgg> listAggByMonf(int monfKey);
+
+    /**
+     * AGG-окно по ключу.
+     */
+    Optional<ImpIpgLoadMonfAgg> getAgg(int iilmaKey);
+
+    /**
+     * Создать AGG-окно ({@code schemeKey} null — общий блок).
+     */
+    ImpIpgLoadMonfAgg createAgg(
+            int monfKey, Integer schemeKey, int num, int startRow, int endRow, String note);
+
+    /**
+     * Обновить AGG-окно.
+     */
+    ImpIpgLoadMonfAgg updateAgg(
+            int iilmaKey, Integer schemeKey, int num, int startRow, int endRow, String note);
+
+    /**
+     * Удалить AGG-окно (сначала дочерние AggRow).
+     */
+    boolean deleteAgg(int iilmaKey);
+
+    /**
+     * Staging-строки cost ∈ AGG по Monf.
+     */
+    List<ImpIpgLoadMonfAggRow> listAggRowsByMonf(int monfKey);
+
+    /**
+     * Staging-строки cost одного AGG-окна.
+     */
+    List<ImpIpgLoadMonfAggRow> listAggRowsByAgg(int aggKey);
+
+    /**
+     * Пакетная вставка AggRow («Распознать cost»).
+     *
+     * @return число вставленных
+     */
+    int createAggRowsBatch(List<ImpIpgLoadMonfAggRowInsert> rows);
+
+    /**
+     * Очистить AggRow Monf (перед повторным recognize).
+     */
+    int clearAggRowsByMonf(int monfKey);
+
+    /**
+     * Очистить AggRow окна.
+     */
+    int clearAggRowsByAgg(int aggKey);
 
     /**
      * Строки Monf.

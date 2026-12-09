@@ -23,19 +23,27 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogScope.PROGPREP;
 import com.femsq.database.model.CstAgPn;
 import com.femsq.database.model.ImpIpgLoad;
 import com.femsq.database.model.ImpIpgLoadMonf;
+import com.femsq.database.model.ImpIpgLoadMonfAgg;
+import com.femsq.database.model.ImpIpgLoadMonfAggRowInsert;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgLoadMonfSh;
+import com.femsq.database.model.ImpIpgMonfAggCostRecognizeResult;
+import com.femsq.database.model.ImpIpgMonfAggCostReviewRow;
+import com.femsq.web.ipg.excel.IpgMonfExcelParser.AggExtractLine;
 import com.femsq.database.model.ImpIpgMonfParseRow;
 import com.femsq.database.model.ImpIpgMonfProgPrepResult;
 import com.femsq.database.model.IpgLdMOgAlias;
 import com.femsq.database.model.IpgPn;
 import com.femsq.database.model.IpgUtPl;
+import com.femsq.database.model.StIpgTreeNode;
+import com.femsq.database.model.StNetworkFull;
 import com.femsq.database.service.ImpIpgLoadMonfService;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.ImpIpgLoadService;
 import com.femsq.database.service.DefaultIpgLdMOgAliasService;
 import com.femsq.database.service.IpgLdMOgAliasService;
 import com.femsq.database.service.IpgLeavesService;
+import com.femsq.database.service.StIpgStructureService;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -56,7 +64,10 @@ import java.util.logging.Logger;
 import org.springframework.stereotype.Service;
 
 /**
- * ProgPrep A–H Monf: persist fSh + stamps + двоящуры + ось T (C2 §6.6.4–6.6.6 · §6.8 лог).
+ * ProgPrep A–H Monf: Gate (fSh+AGG) + stamps + двоящуры + ось T (C2 §6.6.4–6.6.6 · §6.6.9 · §6.8 лог).
+ *
+ * <p>AGG ≥1 обязателен (§6.6.9.4). B1 Excel ∈ AGG → AggRow; B1s DAG; B2 whitelist → Row
+ * (§6.6.9.5e–.6).
  *
  * <p>Запись в домен — {@link ImpIpgLoadMonfApplyService} (§6.6.7).
  */
@@ -70,6 +81,7 @@ public class ImpIpgLoadMonfProgPrepService {
     private final ImpIpgLoadService loadService;
     private final ImpIpgLoadMonfStagingService stagingService;
     private final IpgLeavesService leavesService;
+    private final StIpgStructureService structureService;
     private final CstAgPnDao cstAgPnDao;
     private final IpgUtPlDao utPlDao;
     private final IpgLdMOgAliasService aliasService;
@@ -82,6 +94,7 @@ public class ImpIpgLoadMonfProgPrepService {
             ImpIpgLoadService loadService,
             ImpIpgLoadMonfStagingService stagingService,
             IpgLeavesService leavesService,
+            StIpgStructureService structureService,
             CstAgPnDao cstAgPnDao,
             IpgUtPlDao utPlDao,
             IpgLdMOgAliasService aliasService,
@@ -92,6 +105,7 @@ public class ImpIpgLoadMonfProgPrepService {
         this.loadService = Objects.requireNonNull(loadService, "loadService");
         this.stagingService = Objects.requireNonNull(stagingService, "stagingService");
         this.leavesService = Objects.requireNonNull(leavesService, "leavesService");
+        this.structureService = Objects.requireNonNull(structureService, "structureService");
         this.cstAgPnDao = Objects.requireNonNull(cstAgPnDao, "cstAgPnDao");
         this.utPlDao = Objects.requireNonNull(utPlDao, "utPlDao");
         this.aliasService = Objects.requireNonNull(aliasService, "aliasService");
@@ -120,8 +134,13 @@ public class ImpIpgLoadMonfProgPrepService {
         log.info(() -> "progPrep monf=" + monfKey + " ipg=" + ipgKey);
 
         try {
-            String prepSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "Подготовка таблицы импорта");
+            // L1 Gate: fSh + AGG + filter + cost-пул + A (staging с «Разобрать»)
+            String gateSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "Gate / исходные");
             List<ImpIpgLoadMonfSh> schemes = ensureSchemes(monfKey, logCtx);
+            List<ImpIpgLoadMonfAgg> aggWindows = ensureAggWindows(monfKey, logCtx);
+            MonfStcFilterProfile gateFilter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                    "filter= " + ImpIpgLoadLogContext.esc(gateFilter.serialize()));
             CostPool costPool = loadCostPool();
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
                     "Cost-пул: " + costPool.names().size() + " имён · "
@@ -139,42 +158,67 @@ public class ImpIpgLoadMonfProgPrepService {
                             + " PENDING/ROOT≈" + persistStats.root()
                             + " COST/DETAIL≈" + persistStats.cost()
                             + " · branch labels=" + branchByRow.size()
-                            + " · fSh=" + schemes.size());
-            StampStats stamps = stampRows(ipgKey, rows, costPool, problems, logCtx);
+                            + " · fSh=" + schemes.size()
+                            + " · AGG=" + aggWindows.size());
+            logCtx.endSpan(gateSpan, SUCCESS, PROGPREP, PROGPREP_END,
+                    "Gate OK · rows=" + persistStats.persisted()
+                            + " · fSh=" + schemes.size()
+                            + " · AGG=" + aggWindows.size());
+
+            // L1 Штампы B→D (B0 география · B1 ∈ AGG ∩ filter · C · D)
+            String stampsSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "Штампы B→D");
+            StampStats stamps = stampRows(
+                    monf, ipgKey, rows, costPool, aggWindows, gateFilter, problems, logCtx);
+            logCtx.endSpan(stampsSpan, SUCCESS, PROGPREP, PROGPREP_END,
+                    "B=" + stamps.stc() + " · C=" + stamps.cst() + " · D=" + stamps.ipg());
 
             List<ImpIpgLoadMonfRow> afterD = stagingService.listRowsByMonf(monfKey);
+
+            String eSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "E Филиал → og");
             OgStats ogStats = stampOg(monf, afterD, branchByRow, problems, logCtx);
+            logCtx.endSpan(eSpan, SUCCESS, PROGPREP, PROGPREP_END,
+                    "E og stamped=" + ogStats.stamped() + " · unresolved=" + ogStats.unresolved());
+
             List<ImpIpgLoadMonfRow> afterE = stagingService.listRowsByMonf(monfKey);
+            String fSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "F Orphans");
             int orphanCount = countOrphans(afterE);
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "F orphans≈" + orphanCount + " · problems=" + problems.size());
+                    "orphans≈" + orphanCount + " · problems=" + problems.size());
+            logCtx.endSpan(fSpan, SUCCESS, PROGPREP, PROGPREP_END, "F orphans=" + orphanCount);
 
+            String gSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "G Двоящуры");
             MonfDualBranchMerger.Result gResult = MonfDualBranchMerger.merge(afterE);
             for (ImpIpgLoadMonfRow row : gResult.rows()) {
                 stagingService.updateRow(row);
             }
             logCtx.append(SUCCESS, PROGPREP, PROGPREP_STATS,
-                    "G двоящуры: groups=" + gResult.groupCount()
+                    "groups=" + gResult.groupCount()
                             + " · mergedRows=" + gResult.mergedRowCount());
             for (String line : gResult.logLines()) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
             }
+            logCtx.endSpan(gSpan, SUCCESS, PROGPREP, PROGPREP_END,
+                    "G groups=" + gResult.groupCount() + " · merged=" + gResult.mergedRowCount());
 
             List<ImpIpgLoadMonfRow> afterG = stagingService.listRowsByMonf(monfKey);
+            String hSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "H Ось T");
             MonfStagingMoneyNormalizer.Result hResult = MonfStagingMoneyNormalizer.normalize(afterG);
             for (ImpIpgLoadMonfRow row : hResult.rows()) {
                 stagingService.updateRow(row);
             }
             logCtx.append(SUCCESS, PROGPREP, PROGPREP_STATS,
-                    "H ось T: processed=" + hResult.processed()
+                    "processed=" + hResult.processed()
                             + " · fixed=" + hResult.fixed()
                             + " · blocked=" + hResult.blocked()
                             + " · struct=" + hResult.struct());
             for (String line : hResult.logLines()) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
             }
+            logCtx.endSpan(hSpan, SUCCESS, PROGPREP, PROGPREP_END,
+                    "H fixed=" + hResult.fixed() + " · blocked=" + hResult.blocked());
 
             List<ImpIpgLoadMonfRow> afterH = stagingService.listRowsByMonf(monfKey);
+            String blockSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "Блоки ROOT");
             MonfBlockBoundsAssigner.Result blocks = MonfBlockBoundsAssigner.assign(afterH);
             for (ImpIpgLoadMonfRow row : blocks.rows()) {
                 if (row.iilmrBlockStart() != null) {
@@ -182,15 +226,18 @@ public class ImpIpgLoadMonfProgPrepService {
                 }
             }
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "§6.9.1.2 blocks: ROOT with bounds=" + blocks.rootCount());
+                    "ROOT with bounds=" + blocks.rootCount());
+            logCtx.endSpan(blockSpan, SUCCESS, PROGPREP, PROGPREP_END,
+                    "blocks ROOT=" + blocks.rootCount());
 
+            String partSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "PART / stcFilter");
             MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
             MonfCostPartBinder.Result part = MonfCostPartBinder.bind(blocks.rows(), filter);
             for (ImpIpgLoadMonfRow row : part.rows()) {
                 stagingService.updateRow(row);
             }
             logCtx.append(SUCCESS, PROGPREP, PROGPREP_STATS,
-                    "§6.9.1.5 PART filter=" + filter.serialize()
+                    "filter=" + ImpIpgLoadLogContext.esc(filter.serialize())
                             + " · bound=" + part.boundCount()
                             + " · filtered=" + part.filteredCount()
                             + " · orphan=" + part.orphanCount());
@@ -198,23 +245,32 @@ public class ImpIpgLoadMonfProgPrepService {
                 logCtx.append(WARNING, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
                 addProblem(problems, line);
             }
+            logCtx.endSpan(partSpan, SUCCESS, PROGPREP, PROGPREP_END,
+                    "PART bound=" + part.boundCount() + " · filtered=" + part.filteredCount());
 
-            int shown = Math.min(problems.size(), MAX_PROBLEMS);
-            for (int i = 0; i < shown; i++) {
-                logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
-                        ImpIpgLoadLogContext.esc(problems.get(i)));
+            if (!problems.isEmpty()) {
+                String probSpan = logCtx.beginSpan(WARNING, PROGPREP, PROGPREP_START,
+                        "Проблемы · " + problems.size());
+                int shown = Math.min(problems.size(), MAX_PROBLEMS);
+                for (int i = 0; i < shown; i++) {
+                    logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
+                            ImpIpgLoadLogContext.esc(problems.get(i)));
+                }
+                if (problems.size() > shown) {
+                    logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
+                            "… ещё " + (problems.size() - shown) + " проблем");
+                }
+                logCtx.endSpan(probSpan, WARNING, PROGPREP, PROGPREP_END,
+                        "проблем " + problems.size());
             }
-            if (problems.size() > shown) {
-                logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
-                        "… ещё " + (problems.size() - shown) + " проблем");
-            }
-            logCtx.endSpan(prepSpan, SUCCESS, PROGPREP, PROGPREP_END, "Подготовка завершена");
+
             ImpIpgMonfStageLog.endActive(
                     logCtx,
                     root,
                     SUCCESS,
                     MONF_END,
                     "Подготовка завершена · строек " + persistStats.root()
+                            + " · ipgPn " + stamps.ipg()
                             + " · сумм±" + hResult.fixed()
                             + (hResult.blocked() > 0 ? " · блок " + hResult.blocked() : ""),
                     Stage.PROGPREP);
@@ -254,6 +310,205 @@ public class ImpIpgLoadMonfProgPrepService {
         }
     }
 
+    /**
+     * Итеративное распознавание cost ∈ AGG (B0+B1), без C…H / PART.
+     *
+     * <p>UX C §6.6.9 / §6.6.9.5e: Excel ∈ AGG → AggRow + stamp; «Разобрать»/fSh не нужны.
+     *
+     * @param monfKey ключ {@code impIpgLoadMonf}
+     */
+    public ImpIpgMonfAggCostRecognizeResult recognizeAggCost(int monfKey) {
+        ImpIpgLoadMonf monf = monfService.get(monfKey)
+                .orElseThrow(() -> new DaoException("impIpgLoadMonf не найден: " + monfKey));
+        log.info(() -> "recognizeAggCost monf=" + monfKey);
+
+        List<ImpIpgLoadMonfAgg> aggWindows = stagingService.listAggByMonf(monfKey);
+        if (aggWindows.isEmpty()) {
+            throw new DaoException(
+                    "Нет AGG-окон (impIpgLoadMonfAgg). Задайте ≥1 окно на вкладке «AGG cost»");
+        }
+
+        MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+        CostPool costPool = loadCostPool();
+        AggRefreshResult refresh = refreshAndStampAggRows(monf, aggWindows, costPool, filter);
+
+        List<String> problems = new ArrayList<>();
+        problems.addAll(refresh.b1().warnLines());
+        problems.addAll(refresh.b1().problemLines());
+        problems.addAll(refresh.b1s().logLines());
+
+        List<ImpIpgMonfAggCostReviewRow> review = buildAggCostReview(
+                refresh.b1s().rows(),
+                aggWindows,
+                refresh.b1().warnLines());
+
+        return new ImpIpgMonfAggCostRecognizeResult(
+                monfKey,
+                filter.serialize(),
+                aggWindows.size(),
+                refresh.b1s().rows().size(),
+                refresh.b1().stampedCount(),
+                refresh.b1().skippedFilter(),
+                refresh.b1().ambiguousCount(),
+                List.copyOf(problems),
+                List.copyOf(review));
+    }
+
+    /**
+     * Excel ∈ AGG → B1 stamp → B1s DAG → clear+insert AggRow (§6.6.9.5e–.6).
+     */
+    private AggRefreshResult refreshAndStampAggRows(
+            ImpIpgLoadMonf monf,
+            List<ImpIpgLoadMonfAgg> aggWindows,
+            CostPool costPool,
+            MonfStcFilterProfile filter) {
+        Path path = resolveMonfExcelPath(monf);
+        String limColumn = monf.iilmLimColumn();
+        if (limColumn == null || limColumn.isBlank()) {
+            limColumn = "лимит";
+        }
+        List<int[]> windows = new ArrayList<>(aggWindows.size());
+        for (ImpIpgLoadMonfAgg agg : aggWindows) {
+            windows.add(new int[] {agg.iilmaStart(), agg.iilmaEnd(), agg.iilmaKey()});
+        }
+        List<AggExtractLine> extracted = parser.extractAggCostWindows(
+                path, monf.iilmSheet(), limColumn, windows);
+        List<MonfAggCostStamp.AggDraft> drafts = new ArrayList<>(extracted.size());
+        for (AggExtractLine line : extracted) {
+            drafts.add(new MonfAggCostStamp.AggDraft(
+                    monf.iilmKey(),
+                    line.aggKey(),
+                    line.excelRow(),
+                    line.name(),
+                    line.code(),
+                    line.limYear()));
+        }
+        MonfAggCostStamp.AggResult b1 = MonfAggCostStamp.stampAggRows(
+                drafts,
+                costPool.nameToKey(),
+                costPool.ambiguousNames(),
+                filter);
+        MonfAggCostStructureCheck.DagIndex dag = loadCostDagIndex();
+        MonfAggCostStructureCheck.Result b1s = MonfAggCostStructureCheck.check(
+                b1.rows(),
+                dag.parentByChild(),
+                dag.childrenByParent(),
+                filter);
+        stagingService.clearAggRowsByMonf(monf.iilmKey());
+        stagingService.createAggRowsBatch(b1s.rows());
+        log.info(() -> "refreshAggRows monf=" + monf.iilmKey()
+                + " extracted=" + extracted.size()
+                + " stamped=" + b1.stampedCount()
+                + " b1sCompatible=" + b1s.compatible());
+        return new AggRefreshResult(b1, b1s);
+    }
+
+    private MonfAggCostStructureCheck.DagIndex loadCostDagIndex() {
+        int netKey = resolveDefaultCostNet();
+        List<StIpgTreeNode> tree = structureService.getTree(netKey, null);
+        Map<Integer, Integer> parentByChild = new HashMap<>();
+        for (StIpgTreeNode node : tree) {
+            if (node.childKey() == null) {
+                continue;
+            }
+            parentByChild.put(node.childKey(), node.parentKey());
+        }
+        return MonfAggCostStructureCheck.indexDag(parentByChild);
+    }
+
+    private int resolveDefaultCostNet() {
+        for (StNetworkFull net : structureService.listCostNetworks()) {
+            if (net.stnType() != null && net.stnType() == 2) {
+                return net.stnKey();
+            }
+        }
+        List<StNetworkFull> all = structureService.listCostNetworks();
+        if (all.isEmpty()) {
+            throw new DaoException("Нет stNet type=cost для B1s");
+        }
+        return all.get(0).stnKey();
+    }
+
+    private record AggRefreshResult(
+            MonfAggCostStamp.AggResult b1,
+            MonfAggCostStructureCheck.Result b1s) {
+    }
+
+    private Path resolveMonfExcelPath(ImpIpgLoadMonf monf) {
+        String resolvedPath = monf.iilmFilePath();
+        if (resolvedPath == null || resolvedPath.isBlank()) {
+            throw new DaoException("У Monf=" + monf.iilmKey() + " не задан iilmFilePath");
+        }
+        Path path = Path.of(resolvedPath);
+        if (!Files.isRegularFile(path)) {
+            throw new IpgMonfExcelException("Файл не найден: " + resolvedPath);
+        }
+        return path;
+    }
+
+    /**
+     * Обзор AggRow (+ синтетика WARN filter∖AGG) для UI.
+     */
+    private static List<ImpIpgMonfAggCostReviewRow> buildAggCostReview(
+            List<ImpIpgLoadMonfAggRowInsert> afterB1,
+            List<ImpIpgLoadMonfAgg> aggWindows,
+            List<String> warnLines) {
+        Map<Integer, ImpIpgLoadMonfAgg> byKey = new HashMap<>();
+        for (ImpIpgLoadMonfAgg agg : aggWindows) {
+            byKey.put(agg.iilmaKey(), agg);
+        }
+        List<ImpIpgMonfAggCostReviewRow> out = new ArrayList<>();
+        for (ImpIpgLoadMonfAggRowInsert row : afterB1) {
+            ImpIpgLoadMonfAgg window = byKey.get(row.aggKey());
+            String role = row.stcKey() != null ? MonfAggCostStamp.ROLE_COST : null;
+            out.add(new ImpIpgMonfAggCostReviewRow(
+                    row.excelRow(),
+                    row.name(),
+                    row.stcKey(),
+                    role,
+                    row.nameStatus(),
+                    row.gridStatus(),
+                    window == null ? null : window.iilmaNum(),
+                    window == null ? null : window.iilmaScheme()));
+        }
+        for (String warn : warnLines) {
+            Integer key = parseWarnFilterKey(warn);
+            if (key == null) {
+                continue;
+            }
+            out.add(new ImpIpgMonfAggCostReviewRow(
+                    null,
+                    "filter stcKey=" + key,
+                    key,
+                    null,
+                    MonfAggCostStamp.NAME_WARN_FILTER,
+                    MonfAggCostStamp.GRID_MISSING,
+                    null,
+                    null));
+        }
+        return out;
+    }
+
+    private static Integer parseWarnFilterKey(String warn) {
+        if (warn == null) {
+            return null;
+        }
+        String marker = "stcKey=";
+        int idx = warn.indexOf(marker);
+        if (idx < 0) {
+            return null;
+        }
+        int start = idx + marker.length();
+        int end = start;
+        while (end < warn.length() && Character.isDigit(warn.charAt(end))) {
+            end++;
+        }
+        if (end == start) {
+            return null;
+        }
+        return Integer.parseInt(warn.substring(start, end));
+    }
+
     /** Подпись файла для шапки этапа лога. */
     private static String monfLabel(ImpIpgLoadMonf monf) {
         String nm = monf.iilmNm();
@@ -275,6 +530,25 @@ public class ImpIpgLoadMonfProgPrepService {
         }
         throw new DaoException(
                 "Нет окон схем (impIpgLoadMonfSh). Задайте окна и выполните «Разобрать»");
+    }
+
+    /**
+     * AGG-окна cost обязательны ≥1 (§6.6.9.4); auto-границы запрещены.
+     */
+    private List<ImpIpgLoadMonfAgg> ensureAggWindows(int monfKey, ImpIpgLoadLogContext logCtx) {
+        List<ImpIpgLoadMonfAgg> aggs = stagingService.listAggByMonf(monfKey);
+        if (aggs.isEmpty()) {
+            throw new DaoException(
+                    "Нет AGG-окон (impIpgLoadMonfAgg). Задайте ≥1 окно на вкладке «AGG cost»");
+        }
+        logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "AGG окон: " + aggs.size());
+        for (ImpIpgLoadMonfAgg agg : aggs) {
+            String scheme = agg.iilmaScheme() == null ? "общий" : ("sh=" + agg.iilmaScheme());
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                    "AGG #" + agg.iilmaNum() + " · " + scheme
+                            + " · r" + agg.iilmaStart() + "–" + agg.iilmaEnd());
+        }
+        return aggs;
     }
 
     private IpgMonfExcelParser.ParseOutcome parseExcel(ImpIpgLoadMonf monf, ImpIpgLoadLogContext logCtx) {
@@ -383,33 +657,108 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     private StampStats stampRows(
+            ImpIpgLoadMonf monf,
             int ipgKey,
             List<ImpIpgLoadMonfRow> rows,
             CostPool costPool,
+            List<ImpIpgLoadMonfAgg> aggWindows,
+            MonfStcFilterProfile filter,
             List<String> problems,
             ImpIpgLoadLogContext logCtx) {
         int stc = 0;
         int cst = 0;
-        // B — stcKey по имени
-        List<ImpIpgLoadMonfRow> afterB = new ArrayList<>(rows.size());
-        for (ImpIpgLoadMonfRow row : rows) {
-            ImpIpgLoadMonfRow stamped = row;
-            if (row.iilmrName() != null && !row.iilmrName().isBlank()) {
-                String name = row.iilmrName().trim();
-                Integer key = costPool.nameToKey().get(name);
-                if (key != null) {
-                    stamped = withStc(row, key, "COST");
-                    stc++;
-                } else if (costPool.ambiguousNames().contains(name)) {
-                    addProblem(problems, "B row " + row.iilmrExcelRow()
-                            + " имя «" + name + "»: несколько stcKey");
-                }
-            }
-            afterB.add(stamped);
+
+        // B0 — география AGG (§6.6.9.4)
+        String b0Span = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "B0 AGG");
+        logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                "окон=" + aggWindows.size()
+                        + " · filter=" + ImpIpgLoadLogContext.esc(filter.serialize())
+                        + " · costPool=" + costPool.nameToKey().size());
+        logCtx.endSpan(b0Span, SUCCESS, PROGPREP, PROGPREP_END, "B0 окон=" + aggWindows.size());
+
+        // B1 — Excel ∈ AGG → AggRow + stamp (§6.6.9.5e)
+        String b1Span = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "B1 AggRow ∈ AGG ∩ filter");
+        AggRefreshResult refresh = refreshAndStampAggRows(monf, aggWindows, costPool, filter);
+        MonfAggCostStamp.AggResult b1 = refresh.b1();
+        MonfAggCostStructureCheck.Result b1s = refresh.b1s();
+        stc = b1.stampedCount();
+        int inAgg = b1s.rows().size();
+        logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                "AggRow=" + inAgg
+                        + " · stamped=" + stc
+                        + " · skipFilter=" + b1.skippedFilter()
+                        + " · ambiguous=" + b1.ambiguousCount());
+        for (String warn : b1.warnLines()) {
+            logCtx.append(WARNING, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(warn));
+            addProblem(problems, warn);
         }
-        logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "B stcKey: " + stc);
+        for (String problem : b1.problemLines()) {
+            addProblem(problems, problem);
+        }
+        if (inAgg > 0 && stc == 0) {
+            String soft = "B1 soft: 0 штампов stcKey при " + inAgg
+                    + " AggRow — итерация «Распознать cost» / синонимы / filter";
+            logCtx.append(WARNING, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(soft));
+            addProblem(problems, soft);
+        }
+        logCtx.endSpan(b1Span, SUCCESS, PROGPREP, PROGPREP_END, "B1 AggRow stcKey=" + stc);
+
+        // B1s — структура AGG ↔ DAG (§6.6.9.6)
+        String b1sSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "B1s структура AGG ↔ DAG");
+        for (String line : b1s.logLines()) {
+            logCtx.append(
+                    b1s.compatible() ? INFO : WARNING,
+                    PROGPREP,
+                    PROGPREP_STATS,
+                    ImpIpgLoadLogContext.esc(line));
+            if (!b1s.compatible()) {
+                addProblem(problems, line);
+            }
+        }
+        logCtx.endSpan(
+                b1sSpan,
+                b1s.compatible() ? SUCCESS : WARNING,
+                PROGPREP,
+                PROGPREP_END,
+                "B1s "
+                        + (b1s.compatible() ? "OK" : ("дыры=" + b1s.holeKeys().size()
+                        + " · лишнее=" + b1s.extraKeys().size())));
+
+        // Row cost clear + B2 whitelist → ROOT blocks (§6.6.9.6)
+        String b2Span = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "B2 whitelist → Row");
+        List<ImpIpgLoadMonfRow> cleared = new ArrayList<>(rows.size());
+        for (ImpIpgLoadMonfRow row : rows) {
+            cleared.add(MonfAggCostStamp.clearCostStamp(row));
+        }
+        Set<Integer> whitelistKeys = new HashSet<>();
+        Map<String, Integer> stampedNames = new HashMap<>();
+        for (ImpIpgLoadMonfAggRowInsert aggRow : b1s.rows()) {
+            if (aggRow.stcKey() == null) {
+                continue;
+            }
+            whitelistKeys.add(aggRow.stcKey());
+            if (aggRow.name() != null && !aggRow.name().isBlank()) {
+                stampedNames.put(aggRow.name().trim(), aggRow.stcKey());
+            }
+        }
+        Map<String, Integer> nameMap = MonfAggCostWhitelistTransfer.buildNameMap(
+                stampedNames, costPool.nameToKey(), whitelistKeys);
+        MonfAggCostWhitelistTransfer.Result b2 = MonfAggCostWhitelistTransfer.transfer(
+                cleared, whitelistKeys, nameMap);
+        for (String line : b2.logLines()) {
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+        }
+        List<ImpIpgLoadMonfRow> afterB = new ArrayList<>(b2.rows().size());
+        for (ImpIpgLoadMonfRow row : b2.rows()) {
+            if (!unchanged(row, rows)) {
+                stagingService.updateRow(row);
+            }
+            afterB.add(row);
+        }
+        logCtx.endSpan(b2Span, SUCCESS, PROGPREP, PROGPREP_END, "B2 Row COST=" + b2.stampedCount());
 
         // C — cstAgPn по коду
+        String cSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "C cstAgPn по коду");
         Map<String, Integer> codeCache = new HashMap<>();
         List<ImpIpgLoadMonfRow> afterC = new ArrayList<>(afterB.size());
         for (ImpIpgLoadMonfRow row : afterB) {
@@ -427,9 +776,11 @@ public class ImpIpgLoadMonfProgPrepService {
             }
             afterC.add(stamped);
         }
-        logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "C cstAgPn: " + cst);
+        logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "stamped=" + cst);
+        logCtx.endSpan(cSpan, SUCCESS, PROGPREP, PROGPREP_END, "C cstAgPn=" + cst);
 
         // D — ipgPn для ROOT без stcKey + с cstAgPn
+        String dSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "D ipgPn (ROOT)");
         Map<String, List<IpgPn>> byCode = MonfIpgPnMatcher.indexByCode(leavesService.listPns(ipgKey));
         int ipg = 0;
         List<ImpIpgLoadMonfRow> afterD = new ArrayList<>(afterC.size());
@@ -457,7 +808,8 @@ public class ImpIpgLoadMonfProgPrepService {
             }
             afterD.add(stamped);
         }
-        logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "D ipgPn: " + ipg);
+        logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "stamped=" + ipg);
+        logCtx.endSpan(dSpan, SUCCESS, PROGPREP, PROGPREP_END, "D ipgPn=" + ipg);
 
         for (ImpIpgLoadMonfRow row : afterD) {
             if (!unchanged(row, rows)) {

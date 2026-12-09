@@ -1,10 +1,15 @@
 package com.femsq.database.service;
 
+import com.femsq.database.dao.ImpIpgLoadMonfAggDao;
+import com.femsq.database.dao.ImpIpgLoadMonfAggRowDao;
 import com.femsq.database.dao.ImpIpgLoadMonfDao;
 import com.femsq.database.dao.ImpIpgLoadMonfRowDao;
 import com.femsq.database.dao.ImpIpgLoadMonfRowRevDao;
 import com.femsq.database.dao.ImpIpgLoadMonfShDao;
 import com.femsq.database.exception.DaoException;
+import com.femsq.database.model.ImpIpgLoadMonfAgg;
+import com.femsq.database.model.ImpIpgLoadMonfAggRow;
+import com.femsq.database.model.ImpIpgLoadMonfAggRowInsert;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgLoadMonfRowInsert;
 import com.femsq.database.model.ImpIpgLoadMonfRowRev;
@@ -25,16 +30,22 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
 
     private final ImpIpgLoadMonfDao monfDao;
     private final ImpIpgLoadMonfShDao shDao;
+    private final ImpIpgLoadMonfAggDao aggDao;
+    private final ImpIpgLoadMonfAggRowDao aggRowDao;
     private final ImpIpgLoadMonfRowDao rowDao;
     private final ImpIpgLoadMonfRowRevDao rowRevDao;
 
     public DefaultImpIpgLoadMonfStagingService(
             ImpIpgLoadMonfDao monfDao,
             ImpIpgLoadMonfShDao shDao,
+            ImpIpgLoadMonfAggDao aggDao,
+            ImpIpgLoadMonfAggRowDao aggRowDao,
             ImpIpgLoadMonfRowDao rowDao,
             ImpIpgLoadMonfRowRevDao rowRevDao) {
         this.monfDao = Objects.requireNonNull(monfDao, "monfDao");
         this.shDao = Objects.requireNonNull(shDao, "shDao");
+        this.aggDao = Objects.requireNonNull(aggDao, "aggDao");
+        this.aggRowDao = Objects.requireNonNull(aggRowDao, "aggRowDao");
         this.rowDao = Objects.requireNonNull(rowDao, "rowDao");
         this.rowRevDao = Objects.requireNonNull(rowRevDao, "rowRevDao");
     }
@@ -70,6 +81,69 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
         rowRevDao.deleteBySh(iilmsKey);
         rowDao.deleteBySh(iilmsKey);
         return shDao.delete(iilmsKey);
+    }
+
+    @Override
+    public List<ImpIpgLoadMonfAgg> listAggByMonf(int monfKey) {
+        requireMonf(monfKey);
+        return aggDao.findByMonf(monfKey);
+    }
+
+    @Override
+    public Optional<ImpIpgLoadMonfAgg> getAgg(int iilmaKey) {
+        return aggDao.findByKey(iilmaKey);
+    }
+
+    @Override
+    public ImpIpgLoadMonfAgg createAgg(
+            int monfKey, Integer schemeKey, int num, int startRow, int endRow, String note) {
+        requireMonf(monfKey);
+        log.info(() -> "createAgg monf=" + monfKey + " scheme=" + schemeKey
+                + " rows=" + startRow + ".." + endRow);
+        return aggDao.insert(monfKey, schemeKey, num, startRow, endRow, note);
+    }
+
+    @Override
+    public ImpIpgLoadMonfAgg updateAgg(
+            int iilmaKey, Integer schemeKey, int num, int startRow, int endRow, String note) {
+        return aggDao.update(iilmaKey, schemeKey, num, startRow, endRow, note);
+    }
+
+    @Override
+    public boolean deleteAgg(int iilmaKey) {
+        aggRowDao.deleteByAgg(iilmaKey);
+        return aggDao.delete(iilmaKey);
+    }
+
+    @Override
+    public List<ImpIpgLoadMonfAggRow> listAggRowsByMonf(int monfKey) {
+        requireMonf(monfKey);
+        return aggRowDao.findByMonf(monfKey);
+    }
+
+    @Override
+    public List<ImpIpgLoadMonfAggRow> listAggRowsByAgg(int aggKey) {
+        return aggRowDao.findByAgg(aggKey);
+    }
+
+    @Override
+    public int createAggRowsBatch(List<ImpIpgLoadMonfAggRowInsert> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        requireMonf(rows.get(0).monfKey());
+        return aggRowDao.insertBatch(rows);
+    }
+
+    @Override
+    public int clearAggRowsByMonf(int monfKey) {
+        requireMonf(monfKey);
+        return aggRowDao.deleteByMonf(monfKey);
+    }
+
+    @Override
+    public int clearAggRowsByAgg(int aggKey) {
+        return aggRowDao.deleteByAgg(aggKey);
     }
 
     @Override
