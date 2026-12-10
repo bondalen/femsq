@@ -54,6 +54,15 @@ public interface ImpIpgLoadMonfRowDao {
     ImpIpgLoadMonfRow update(ImpIpgLoadMonfRow row);
 
     /**
+     * Пакетное обновление на одном JDBC-соединении ({@code addBatch}/{@code executeBatch}).
+     *
+     * <p>Без повторного {@code findByKey} после каждой строки (C2 §6.6.9.6p / ProgPrep perf).
+     *
+     * @return число обновлённых строк
+     */
+    int updateBatch(List<ImpIpgLoadMonfRow> rows);
+
+    /**
      * Удалить строку.
      */
     boolean delete(int iilmrKey);

@@ -3,7 +3,7 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-09"
+      "lastUpdated": "2026-12-10"
     },
     "sessions": [
       {
@@ -1171,7 +1171,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-09",
+            "lastUpdated": "2026-12-10",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1200,6 +1200,193 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.11 разбор блоков AGG + ∪ (completed). № log-2026-12-10-005",
+                "log-attributes": {
+                  "id": "log-2026-12-10-005",
+                  "timestamp": "2026-12-10T17:45:00+03:00",
+                  "level": "info",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "Ход",
+                    "AGG",
+                    "union"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md",
+                      "docs/development/notes/sql/26-1210-imp-ipg-load-monf-agg-unique/README.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Операторский лог разбора AGG + unique окон",
+                    "details": "MonfAggBlocksLog: L1 агент/схемы + L2 «Итог объединения» ∪; RU сетка; createAgg/UI ≤1; filtered UNIQUE на noM6; unit 7∪6→9. План 0.16.85.",
+                    "outcome": "6.6.9.11 ✅; next 6.6.9.9 или 6.10.6.4."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.10.6.3 Ход Проверить|Применить (completed). № log-2026-12-10-004",
+                "log-attributes": {
+                  "id": "log-2026-12-10-004",
+                  "timestamp": "2026-12-10T17:05:00+03:00",
+                  "level": "info",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.10.6",
+                    "Ход",
+                    "Apply",
+                    "MERGE"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Дерево L0=3 для Проверить|Применить",
+                    "details": "ImpIpgLoadMonfApplyService: L1 Режим/Отбор @212/К записи|Запись @212/PART/Проблемы. Dry monf3: 413 к записи из 3649, L0 1–2 preserve. План 0.16.84.",
+                    "outcome": "6.10.6.3 ✅; UI accept — запрос оператору."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.8 smoke 051 UI + Hod (completed). № log-2026-12-10-003",
+                "log-attributes": {
+                  "id": "log-2026-12-10-003",
+                  "timestamp": "2026-12-10T16:40:00+03:00",
+                  "level": "info",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "smoke",
+                    "051",
+                    "Ход",
+                    "UI"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-agg-cost-b.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "UI smoke monf3 051",
+                    "details": "Cursor browser: ipg30·load11·monf3 → «Распознать cost» 29/29 manual=2 → «Ход» (AggRow/сетка MATCH=18 soft=11). ProgPrep ~244с reuse AggRow · B0…B2+closing в iilmResults. План 0.16.83.",
+                    "outcome": "6.6.9.8 ✅; next 6.6.9.9 014."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.7/.10 лог «Ход» B0…B2 + recognize (completed). № log-2026-12-10-002",
+                "log-attributes": {
+                  "id": "log-2026-12-10-002",
+                  "timestamp": "2026-12-10T16:25:00+03:00",
+                  "level": "info",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "LdM",
+                    "Ход",
+                    "recognize",
+                    "AGG"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-agg-cost-b.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Закрыт .7 (sibling→бэклог); .10 лог «Ход»",
+                    "details": "MonfAggCostLogStats; recognizeAggCost пишет краткий L0=2 в iilmResults + logHtml в GQL/FE; ProgPrep B0…B2 обогащены (manual/сетка/окна). Unit MonfAggCostLogStats 1/1. План 0.16.82.",
+                    "outcome": "6.6.9.7 ✅ · 6.6.9.10 ✅; next 6.6.9.8 smoke 051."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.6 B1s/B2 + ProgPrep updateBatch (completed). № log-2026-12-10-001",
+                "log-attributes": {
+                  "id": "log-2026-12-10-001",
+                  "timestamp": "2026-12-10T10:00:00+03:00",
+                  "level": "info",
+                  "effort": "2.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "LdM",
+                    "AGG",
+                    "B1s",
+                    "B2",
+                    "perf",
+                    "smoke"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-agg-cost-b.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "B1s/B2 + ProgPrep updateBatch",
+                    "details": "MonfAggCostStructureCheck/WhitelistTransfer; updateBatch Row; C findKeysByCodesExact; dirty G–PART. Smoke monf8 (46 Row) ProgPrep 11с · B1s дыра 195 · stc=2. monf2 AGG truncation → 6.6.9.9. План 0.16.79.",
+                    "outcome": "6.6.9.6 ✅; next 6.6.9.7."
+                  }
+                ]
+              }
+            },
             {
               "log": {
                 "displayName": "C2 §6.6.9.5f UI AggRow + smoke 051 (completed). № log-2026-12-09-006",

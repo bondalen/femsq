@@ -22,13 +22,15 @@ export interface IpgLdMStcPartHeaderInput {
   note?: string | null;
 }
 
-/** Узел loadable stCost для выбора состава. */
+/** Узел loadable stCost для выбора состава / модалки домена. */
 export interface MonfLoadableStcNodeDto {
   stcKey: number;
   parentKey?: number | null;
   name?: string | null;
   level?: number | null;
   triplet?: boolean | null;
+  /** Все имена узла (stCostNm). */
+  names?: string[] | null;
 }
 
 const PART_FIELDS = `
@@ -93,6 +95,7 @@ const MONF_LOADABLE_STC_COSTS = gql`
       name
       level
       triplet
+      names
     }
   }
 `;

@@ -1,19 +1,19 @@
 # План: C2 / D1.1 — ввод ИП, цепочек, планов и лимитов в FEMSQ (DEV)
 
 **Дата создания:** 2026-11-20  
-**Последнее обновление:** 2026-12-09  
+**Последнее обновление:** 2026-12-10  
 **Образцы загрузки ИП:** `/mnt/nb-win-share/femsq/excel/2026-1120/ipg-sql-load/` (README там же)  
 **Проект:** FEMSQ  
-**Версия плана:** 0.16.78
-**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.6.9** AGG+B 🔶 next **6.6.9.6** · **§6.10** 🔶 · **§6.11** контракт ✅ · **§6.12 ✅** · **§6.13 ✅** · **§7 ✅** · §8 после 6.10
+**Версия плана:** 0.16.85
+**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.6.9** AGG+B 🔶 **.1–.8/.10–.11 ✅** next **6.6.9.9** · **§6.10** 🔶 **6.10.6.3 ✅** next **6.10.6.4** · **§6.11** контракт ✅ · **§6.12 ✅** · **§6.13 ✅** · **§7 ✅** · §8 после 6.10
  
 **§6 LdM note:** [notes/26-1127-c2-o6-ldm-monf.md](./notes/26-1127-c2-o6-ldm-monf.md) · SQL `26-1127-imp-ipg-load-monf/` · staging `26-1202-imp-ipg-load-monf-staging/`  
 **§6.9.1 stCost:** [notes/26-1202-c2-ldm-69-stcost-part.md](./notes/26-1202-c2-ldm-69-stcost-part.md) · DDL `26-1202-imp-ipg-load-monf-stc-filter/`  
 **§6.9.2 UI-smoke A+B:** [notes/26-1202-c2-ldm-692-ui-smoke-ab.md](./notes/26-1202-c2-ldm-692-ui-smoke-ab.md) — LdM + грид «Планы» в Cursor browser  
 **§6.9.3 филиалы:** [notes/26-1203-c2-ldm-branch-alias.md](./notes/26-1203-c2-ldm-branch-alias.md) — `branchColumn` + `ipgLdMOgAlias` UNIQUE(ag, alias)  
-**§6.10 операторский accept UI:** [notes/26-1203-c2-ldm-610-operator-ui-accept.md](./notes/26-1203-c2-ldm-610-operator-ui-accept.md) — **1.4 ✅** · **6.10.6.2 ✅** · next **6.10.6.3**  
+**§6.10 операторский accept UI:** [notes/26-1203-c2-ldm-610-operator-ui-accept.md](./notes/26-1203-c2-ldm-610-operator-ui-accept.md) — **1.4 ✅** · **6.10.6.2–.3 ✅** · next **6.10.6.4**  
 **§6.10.6 канон «Ход»:** [notes/26-1209-c2-ldm-hod-log-catalog.md](./notes/26-1209-c2-ldm-hod-log-catalog.md) — контракт + деревья; B→AGG в каталоге §4  
-**§6.6.9 AGG+cost (B0…B2):** [notes/26-1209-c2-ldm-agg-cost-b.md](./notes/26-1209-c2-ldm-agg-cost-b.md) — gate ✅ · **6.6.9.1–.5f ✅** · next **6.6.9.6** B1s+B2 · SQL `26-1209-imp-ipg-load-monf-agg-row/`  
+**§6.6.9 AGG+cost (B0…B2):** [notes/26-1209-c2-ldm-agg-cost-b.md](./notes/26-1209-c2-ldm-agg-cost-b.md) — gate ✅ · **6.6.9.1–.8/.10–.11 ✅** · next **6.6.9.9** 014  
 **§6.10 RowRev DDL:** [sql/26-1208-imp-ipg-load-monf-row-rev](../../sql/26-1208-imp-ipg-load-monf-row-rev/) — `impIpgLoadMonfRowRev` на noM6 ✅  
 **§6.11 покрытие Rslt:** [notes/26-1203-c2-ldm-611-coverage-rslt.md](./notes/26-1203-c2-ldm-611-coverage-rslt.md) — вариант A · lazy · зерно+agg · вкладка в 6.13.3  
 **§6.12 раскладка UI LdM + сессии load:** [notes/26-1203-c2-ldm-612-ui-layout.md](./notes/26-1203-c2-ldm-612-ui-layout.md) — ✅ accept 2026-12-04 → хвост **§6.13**  
@@ -29,7 +29,7 @@
 **§6.6.6 ProgPrep H:** ось T (`AggAxis.reconcileYearMonthsMln`) + `MonfStagingMoneyNormalizer`; unit AggAxis 11 + H 3  
 **§6.6.7 MERGE:** staging→UtPlP/LmMn@212; dual same `ipgPn` → max limYear; unit selector 3/3  
 **§6.6.8 smoke:** 014 monf=2 → 16/16 limMatch; 051 slice monf=3 → 7/7; NPE `List.of(null)` fixed  
-**§6.6.9 AGG+B:** gate ✅ · DDL ✅ · GraphQL ✅ · next UI · Gate · B1…  
+**§6.6.9 AGG+B:** **.1–.8/.10 ✅** · next **6.6.9.9** 014  
 **§6.7 compare:** `compareImpIpgLoadMonf` — axisT/excel/G-ip; 014 T=16/16 G-ip=0; 051 T=7/7 G-ip=5  
 **§6.8 HTML/UI:** spans `iilmResults` ≈ iilResults; toolbar ProgPrep/Compare; «Ход» full-height  
 
@@ -443,7 +443,7 @@
 │  │         `MonfStagingWriteSelector` + applyTotalMonths212; dual→max lim
 │  ├─ 6.6.8 Smoke 014, затем 051 (двоящуры)                      ✅ 2026-12-02
 │  │         014: 32→16 writers limMatch; 051 slice: 9→7; G multi не в срезе
-│  ├─ 6.6.9 ProgPrep AGG + cost B0…B2                         🔶 ← next 6.6.9.6
+│  ├─ 6.6.9 ProgPrep AGG + cost B0…B2                         🔶 ← next 6.6.9.9
 │  │         note: [26-1209-c2-ldm-agg-cost-b](./notes/26-1209-c2-ldm-agg-cost-b.md)
 │  │         SQL: `26-1209-imp-ipg-load-monf-agg/` · AggRow `…-agg-row/`
 │  │         параллельно допустим 6.10.6.3 (не блокер)
@@ -475,13 +475,19 @@
 │  │     ├─ 6.6.9.5f UI обзор из AggRow; smoke 051 r9–37     ✅ 2026-12-09
 │  │     │     fetch AggRows; monf3: 29/2 (172·187) WARN 195
 │  │     ├─ 6.6.9.6 B1s структура AGG↔DAG + B2 перенос
-│  │     │     whitelist на ROOT                             ☐ ← next
-│  │     ├─ 6.6.9.7 Нераспознанное (статусы AggRow /
-│  │     │     sibling; вкладка при необходимости)           ☐
-│  │     ├─ 6.6.9.8 Smoke 051 (AGG r9–37 · TRIPLET/ALL);
-│  │     │     кратко 060; регрессия 014 каркаса             ☐
-│  │     ├─ 6.6.9.9 Хвост 014: суффикс `_Имя` / шапка колонок ☐
-│  │     └─ 6.6.9.10 Лог «Ход» L2 B0…B2 + фиксация note      ☐
+│  │     │     whitelist на ROOT + ProgPrep updateBatch      ✅ 2026-12-10
+│  │     │     smoke monf8 11с; B1s дыра 195; dirty G–PART
+│  │     ├─ 6.6.9.7 Таксономия + detail + ручной stcKey       ✅ 2026-12-10
+│  │     │     MATCH…DUP; override AUTO/MANUAL; модалка;
+│  │     │     «Подготовить»=принятие; sibling-вкладка → бэклог
+│  │     ├─ 6.6.9.8 Smoke 051 (AGG r9–37 · ALL);
+│  │     │     UI recognize + Hod; ProgPrep ~244с reuse;
+│  │     │     060/014 кратко — хвост при 6.6.9.9           ✅ 2026-12-10
+│  │     ├─ 6.6.9.9 Хвост 014: суффикс `_Имя` / шапка колонок ☐ ← next
+│  │     ├─ 6.6.9.10 Лог «Ход» L2 B0…B2 + краткий recognize  ✅ 2026-12-10
+│  │     │     MonfAggCostLogStats; recognize→iilmResults; FE patch
+│  │     └─ 6.6.9.11 Разбор блоков AGG + ∪ + unique окон     ✅ 2026-12-10
+│  │           L1 агент/схемы · Итог ∪ · UX/DDL ≤1 · RU «Ход»
 │  ├─ 6.7 Sum compare / G-ip                                  ✅ 2026-12-02
 │  │         `compareImpIpgLoadMonf`; 014 T/Ex 16/16 G-ip 0; 051 T/Ex 7/7
 │  ├─ 6.8 HTML-лог + polish UI                                ✅ 2026-12-02
@@ -568,9 +574,9 @@
 │        │     │     + accept                                   ✅ 2026-12-09
 │        │     │     эволюция B (AGG) → **§6.6.9** (не дублировать WBS)
 │        │     ├─ 6.10.6.3 Кнопка 3 · Проверить|Применить —
-│        │     │     L1 dry vs write                             ☐
+│        │     │     L1 Режим/Отбор/Запись/PART; dry monf3     ✅ 2026-12-10
 │        │     ├─ 6.10.6.4 Кнопка 4 · Сравнить — L1 осей/
-│        │     │     PART/G-ip                                   ☐
+│        │     │     PART/G-ip                                   ☐ ← next Hod
 │        │     └─ 6.10.6.5 Сквозной 1→4 на monf 2 + фиксация
 │        │           контракта (хвосты → 6.10.9)                 ☐
 │        ├─ 6.10.7 Регрессия 051 + «Ход» (после / ≈1.4.4)   ☐
@@ -893,6 +899,13 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-10 | 0.16.85 | **6.6.9.11 ✅** «Ход» разбор блоков AGG (агент/схемы) + L2 ∪; unique ≤1; SQL `26-1210-…-agg-unique`; unit 7∪6→9; next **6.6.9.9** или **6.10.6.4** |
+| 2026-12-10 | 0.16.84 | **6.10.6.3 ✅** «Ход» Проверить|Применить: L1 Режим/Отбор @212/К записи|Запись/PART; dry monf3 413/3649; next **6.10.6.4** или **6.6.9.9** |
+| 2026-12-10 | 0.16.83 | **6.6.9.8 ✅** smoke 051 UI: recognize 29/29 manual=2 → «Ход»; ProgPrep ~244с reuse AggRow · B0…B2 в логе (MATCH=18 soft=11); next **6.6.9.9** |
+| 2026-12-10 | 0.16.82 | **6.6.9.7 ✅** (sibling→бэклог) · **6.6.9.10 ✅** лог «Ход» B0…B2 + краткий recognize→`iilmResults`; unit `MonfAggCostLogStats`; next **6.6.9.8** |
+| 2026-12-10 | 0.16.79 | **6.6.9.6 ✅** B1s+B2 + perf `updateBatch`/C-batch/dirty; smoke monf8 ProgPrep **11 с** (дыра 195); next **6.6.9.7** |
+| 2026-12-10 | 0.16.80 | **6.6.9.7 🔶** таксономия сетки RU + detail; CK `26-1210-…-grid-status`; reuse AggRow; smoke 051 ALL/TRIPLET HOLE |
+| 2026-12-10 | 0.16.81 | **6.6.9.7 override** `stcSource`/`stcAutoKey` + `setImpIpgLoadMonfAggRowStc` + модалка домена; «Подготовить»=accept mapping |
 | 2026-12-09 | 0.16.78 | **6.6.9.5f ✅** UI обзор из AggRow (F5); smoke monf3 AGG r9–37 → 29 rows stamped 172/187 WARN 195; fSh≥39; next **6.6.9.6** |
 | 2026-12-09 | 0.16.77 | **6.6.9.5e ✅** Excel∈AGG→AggRow (`extractAggCostWindows`/`stampAggRows`); recognize+ProgPrep B1; Row cost clear; 4 unit; next **6.6.9.5f** |
 | 2026-12-09 | 0.16.76 | **6.6.9.5d ✅** DAO/GQL `impIpgLoadMonfAggRows` + StagingService AggRow; deleteAgg clears children; next **6.6.9.5e** |

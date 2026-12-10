@@ -1,7 +1,7 @@
 # C2 LdM — design gate: AGG-окна + идентификация cost (шаг B)
 
 **Дата:** 2026-12-09 · **Задача:** 0081 · **План:** [chat-plan-26-1120](../chat-plan-26-1120-c2-d11-ipg-plans.md) §6.6.2 / §6.10.6  
-**Статус:** ✅ **design gate** (2026-12-09) · impl 🔶 **6.6.9.1–.5f ✅** · **6.6.9.6** code/unit/recognize · ProgPrep full 051 ⛔ N+1 (§10)  
+**Статус:** ✅ **design gate** (2026-12-09) · impl 🔶 **6.6.9.1–.6 ✅** · next **6.6.9.7**  
 **Опоры:** [table-to-db §3.2](./26-1202-c2-ldm-table-to-db.md) · [decomp §8 / §8b](./26-1130-c2-ldm-decomp-graph.md) · [stcFilter §6.9.1](./26-1202-c2-ldm-69-stcost-part.md) · [каталог «Ход» §4](./26-1209-c2-ldm-hod-log-catalog.md#progprep) · шаблон `000` / агенты 014·051·060
 
 ---
@@ -122,11 +122,12 @@ As-is до impl: один L2 «B stcKey по имени» (global) — поме�
 | **6.6.9.5d** | DAO / GraphQL AggRow + query обзора | ✅ 2026-12-09 |
 | **6.6.9.5e** | Extract Excel ∈ AGG → AggRow; retarget recognize + ProgPrep B1 | ✅ 2026-12-09 |
 | **6.6.9.5f** | UI обзор из AggRow; smoke 051 r9–37 | ✅ 2026-12-09 |
-| **6.6.9.6** | B1s структура + B2 перенос whitelist | 🔶 code+unit+recognize; ProgPrep full 051 — **стоп** (§10) |
-| **6.6.9.7** | Нераспознанное (статусы AggRow / sibling; вкладка) | ☐ |
-| **6.6.9.8** | Smoke 051 (+ 060/014 каркас) | ☐ |
+| **6.6.9.6** | B1s структура + B2 перенос whitelist | ✅ 2026-12-10 · + perf `updateBatch` (§10) |
+| **6.6.9.7** | Таксономия сетки RU + detail + ручной stcKey; sibling-вкладка → бэклог | ✅ 2026-12-10 · SQL `…-grid-status` / `…-stc-override` |
+| **6.6.9.8** | Smoke 051 UI recognize+Hod + ProgPrep reuse (~244с) | ✅ 2026-12-10 · ALL · 29/29 · manual=2 |
 | **6.6.9.9** | Хвост 014: суффикс / шапка колонок | ☐ |
-| **6.6.9.10** | Лог «Ход» B0…B2 + фиксация | ☐ |
+| **6.6.9.10** | Лог «Ход» B0…B2 + краткий recognize | ✅ 2026-12-10 |
+| **6.6.9.11** | Разбор блоков (агент/схемы) + ∪ + unique ≤1 | ✅ 2026-12-10 · SQL `26-1210-imp-ipg-load-monf-agg-unique` |
 
 Параллельно допустим **6.10.6.3** (Проверить|Применить) — не блокер друг друга.
 
@@ -140,7 +141,7 @@ As-is до impl: один L2 «B stcKey по имени» (global) — поме�
 |-------|----------|
 | Вкладка **AGG cost** | кнопка **«Распознать cost»** = Gate AGG + B0+B1; идемпотентно; review-грид (имя / сетка-каркас) |
 | Тулбар **«Подготовить»** | полный ProgPrep; soft WARN при 0 штампов ∈AGG (не hard-stop) |
-| «Ход» | полный лог по-прежнему у «Подготовить»; краткий лог recognize — позже с **6.6.9.10** |
+| «Ход» | полный лог у «Подготовить» (разбор блоков + ∪ + штампы); краткий L0=2 после «Распознать» — **6.6.9.11 ✅** |
 
 Цикл: AGG ≥1 → «Распознать cost» → правка синонимов / окна / filter → повтор → «Подготовить».
 
@@ -237,21 +238,85 @@ Parse / Row / RowRev **без изменений** контракта ∈ fSh.
 | 2026-12-09 | **6.6.9.5e ✅** `extractAggCostWindows` → AggRow + `stampAggRows`; recognize/ProgPrep B1 без fSh; Row cost clear; 4 unit; next **6.6.9.5f** |
 | 2026-12-09 | **6.6.9.5f ✅** UI обзор из `impIpgLoadMonfAggRows` (F5); smoke monf3 AGG r9–37 → AggRow=29 stamped=2 (172/187) WARN 195; fSh≥39; next **6.6.9.6** |
 | 2026-12-09 | **6.6.9.6 🔶** B1s+B2 code/unit; recognize monf3 OK (дыра 195); full ProgPrep 051 **остановлен** — N+1 `updateRow` (§10) |
+| 2026-12-10 | **6.6.9.6 ✅** + perf: `updateBatch` / C `findKeysByCodesExact` / dirty G–PART; smoke monf**8** ProgPrep **11 с** (B1s дыра 195); monf2 AGG truncation → **6.6.9.9** |
+| 2026-12-10 | **6.6.9.7 🔶** таксономия сетки + RU UI + detail; SQL CK grid-status; reuse AggRow; **override stcKey** (§12) |
+| 2026-12-10 | **6.6.9.7 override** DDL `iilmarStcSource`/`StcAutoKey` · mutation `setImpIpgLoadMonfAggRowStc` · модалка дерева с именами · «Подготовить» = принятие сопоставления |
 
 ---
 
-## 10. ProgPrep perf · abort 2026-12-09
+## 10. ProgPrep perf (закрыто 2026-12-10)
 
-**Стоп:** curl + restart Boot (~15 мин). Не AGG тормозил.
+**Симптом (2026-12-09):** full ProgPrep monf3 (4590 Row) ~15 мин / ~12k JDBC — не AGG.
 
-| Что | Факт |
-|-----|------|
-| Компакт AGG | recognize monf3: AggRow=29 · stamped 172/187 · B1s дыра **195** · ~8 с ✅ |
-| Полный ProgPrep | monf3 Row=**4590** (полный «Свод» 051), не срез AGG |
-| JDBC | ~**12 000** `Opening JDBC` на одном `exec-4` за ~15 мин; ~13 conn/с |
-| Корень | `JdbcImpIpgLoadMonfRowDao.update`: **новый** connection на UPDATE + ещё `findByKey` (= **2 conn/строка**); без pool; без `updateBatch` |
-| Петли | ProgPrep B2/D/E/G/H/PART — `stagingService.updateRow` построчно; `unchanged()` — линейный поиск → O(n²) |
-| Прецедент | Parse уже чинили batch (`6.10.6.1.4.1`); **update-путь ProgPrep — нет** |
-| Состояние БД | после abort: частичные штампы (COST≈744) — staging monf3 «грязный» |
+| Фикс | Содержание |
+|------|------------|
+| `updateBatch` | один JDBC + `addBatch`/`executeBatch` chunk 500; `update` без `findByKey` |
+| C | `CstAgPnDao.findKeysByCodesExact` (IN ≤500) вместо N×`findByCodeExact` |
+| Dirty | B2+C+D / G / H / blocks / PART — только изменённые; G→H in-memory |
+| Smoke | monf **8** (060, 46 Row) · AGG 145–160 · **11 с** · B1s дыра 195 · stc=2 |
 
-**Вывод:** smoke B1s = recognize; полный ProgPrep на 051 до `updateBatch` (+ без лишнего findByKey) — блокер. Кандидат WBS: perf-фикс рядом с **6.6.9.6/.8** или хвост 6.10.
+**Остаток:** полный 051 по WireGuard всё ещё тяжёл для многократного UPDATE. Truncation `iilmarName` на широком AGG 014 → **6.6.9.9**.
+
+**2026-12-10 доп.:** ProgPrep не перечитывает Excel, если AggRow уже со штампами (после «Распознать»); сравнение dirty по `BigDecimal.compareTo`. Полный connection/UoW (perf B) — ещё открыт.
+
+---
+
+## 11. Таксономия сетки (UI RU) · 2026-12-10
+
+| Код | Подпись UI | Смысл |
+|-----|------------|--------|
+| MATCH | ✓ путь соответствует | родители в AGG / лист filter |
+| SHALLOWER | ↑ ближе (нет родителя в AGG) | плоский список / нет родителя |
+| DEEPER | ↓ дальше по ветви | предок есть, промежуточный уровень нет |
+| SIDE | ↔ вне ветви опознанных | ключ вне DAG |
+| HOLE | ○ нет в файле (дыра) | ожидали ∈ scope (TRIPLET/CUSTOM) |
+| DUP | ⧉ дубль stcKey | несколько Excel → один ключ |
+| PENDING | · сетка не считалась (имя) | нет stcKey |
+
+Панель под обзором: путь домена, глубина, недостающий родитель, `actionHint` (RU).
+
+SHALLOWER/DEEPER/DUP — **мягкие**: hint предлагает сменить узел или принять и «Подготовить», а не «обязательно добавить родителя».
+
+---
+
+## 12. Ручной выбор «Имя → домен» (§6.6.9.7) · 2026-12-10
+
+**Проблема:** exact-name без пути (r9/r10→182 DUP; плоский бланк под «Всего») — оператор не чинит домен, а **привязку строки**.
+
+**Решение**
+
+| Элемент | Содержание |
+|---------|------------|
+| DDL | `iilmarStcSource` `AUTO\|MANUAL`, `iilmarStcAutoKey`; SQL `26-1210-imp-ipg-load-monf-agg-row-stc-override/` (на noM6 применено) |
+| Mutation | `setImpIpgLoadMonfAggRowStc(id, stcKey, resetToAuto)` → пересчёт B1s, clear+insert |
+| Recognize | MANUAL по `excelRow` **сохраняется** при повторном «Распознать cost» |
+| UI | Обзор: колонка «Источник»; деталь «Выбрать в домене…» / «Сбросить к авто»; модалка `FemsqTreeList` + все имена (`monfLoadableStCosts.names`) |
+| Завершение | **«Подготовить»** = оператор **принимает** текущее AggRow-сопоставление как вход ProgPrep (диалог-сводка: штамп / ручных / soft-сетка). Отдельный флаг «принято» не вводим — ответственность оператора. Структура правится в «Структура затрат», затем снова «Распознать» / ручной выбор |
+
+Цикл: AGG → Распознать → (правка домена вне Monf) → ручной выбор узлов → **Подготовить**.
+
+**Хвост UI:** отдельная sibling-вкладка «имена / синонимы» в Monf — **бэклог** (CRUD имён остаётся в «Структура затрат»).
+
+---
+
+## 13. Лог «Ход» B0…B2 · 6.6.9.10 ✅ 2026-12-10
+
+| Место | Содержание |
+|-------|------------|
+| ProgPrep L2 | B0 окна r…; B1 AggRow/stamped/**manual**/сетка + reuse\|Excel; B1s сетка; B2 whitelist keys |
+| «Распознать cost» | краткий L0=2 → `iilmResults` (`logHtml` в mutation); closing «полный ProgPrep — Подготовить» |
+| Util | `MonfAggCostLogStats` · unit 1/1 |
+| Каталог | [hod-log-catalog §4](./26-1209-c2-ldm-hod-log-catalog.md#progprep) |
+
+---
+
+## 14. Разбор блоков + ∪ · 6.6.9.11 ✅ 2026-12-10
+
+| Место | Содержание |
+|-------|------------|
+| L1 | «Разбор блоков строк агрегации по агенту и по схемам» |
+| L2 | блок «в целом» / по схеме `ipgsNm` · RU сетка · Δ к агенту |
+| L2 итог | **∪** stamped → вход переноса; только агент / пересечение / только схемы |
+| Unique | ≤1 `scheme IS NULL` + ≤1 на `ipgSh` · service + UI + filtered UNIQUE |
+| Util | `MonfAggBlocksLog` · unit 7∪6→9 |
+| SQL | `docs/development/notes/sql/26-1210-imp-ipg-load-monf-agg-unique/` |

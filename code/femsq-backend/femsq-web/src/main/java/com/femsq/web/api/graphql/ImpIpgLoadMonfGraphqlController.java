@@ -91,12 +91,23 @@ public class ImpIpgLoadMonfGraphqlController {
         List<StIpgTreeNode> tree = structureService.getTree(netKey, null);
         return tree.stream()
                 .filter(n -> n.childKey() != null)
-                .map(n -> new MonfLoadableStcNodeDto(
-                        n.childKey(),
-                        n.parentKey(),
-                        n.name(),
-                        n.pnLevel(),
-                        MonfStcFilterProfile.TRIPLET_KEYS.contains(n.childKey())))
+                .map(n -> {
+                    List<String> names = structureService.listCostNodeNames(n.childKey()).stream()
+                            .map(nm -> nm.stcnNm())
+                            .filter(s -> s != null && !s.isBlank())
+                            .map(String::trim)
+                            .collect(Collectors.toList());
+                    if (names.isEmpty() && n.name() != null && !n.name().isBlank()) {
+                        names = List.of(n.name().trim());
+                    }
+                    return new MonfLoadableStcNodeDto(
+                            n.childKey(),
+                            n.parentKey(),
+                            n.name(),
+                            n.pnLevel(),
+                            MonfStcFilterProfile.TRIPLET_KEYS.contains(n.childKey()),
+                            names);
+                })
                 .collect(Collectors.toList());
     }
 
@@ -202,7 +213,8 @@ public class ImpIpgLoadMonfGraphqlController {
                 result.skippedFilter(),
                 result.ambiguousCount(),
                 result.problems(),
-                result.rows().stream().map(this::toAggCostReviewDto).collect(Collectors.toList()));
+                result.rows().stream().map(this::toAggCostReviewDto).collect(Collectors.toList()),
+                result.logHtml());
     }
 
     private ImpIpgMonfAggCostReviewRowDto toAggCostReviewDto(ImpIpgMonfAggCostReviewRow row) {

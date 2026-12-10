@@ -254,10 +254,8 @@ public class JdbcImpIpgLoadMonfRowDao implements ImpIpgLoadMonfRowDao {
         setNvarchar(statement, i, note);
     }
 
-    @Override
-    public ImpIpgLoadMonfRow update(ImpIpgLoadMonfRow row) {
-        Objects.requireNonNull(row, "row");
-        String sql = "UPDATE " + q("impIpgLoadMonfRow") + " SET"
+    private String updateSql() {
+        return "UPDATE " + q("impIpgLoadMonfRow") + " SET"
                 + " iilmrSh=?, iilmrExcelRow=?, iilmrCode=?, iilmrName=?, iilmrLimYear=?,"
                 + " iilmrQ1=?, iilmrQ2=?, iilmrQ3=?, iilmrQ4=?,"
                 + " iilmrM01=?, iilmrM02=?, iilmrM03=?, iilmrM04=?, iilmrM05=?, iilmrM06=?,"
@@ -265,49 +263,103 @@ public class JdbcImpIpgLoadMonfRowDao implements ImpIpgLoadMonfRowDao {
                 + " iilmrCstAgPn=?, iilmrStcKey=?, iilmrIpgPn=?, iilmrOgKey=?, iilmrRole=?,"
                 + " iilmrMergedInto=?, iilmrBlockHard=?, iilmrBlockStart=?, iilmrBlockEnd=?, iilmrNote=?"
                 + " WHERE iilmrKey=?";
+    }
+
+    private static void bindUpdate(PreparedStatement statement, ImpIpgLoadMonfRow row)
+            throws SQLException {
+        int i = 1;
+        statement.setInt(i++, row.iilmrSh());
+        statement.setInt(i++, row.iilmrExcelRow());
+        setNvarchar(statement, i++, row.iilmrCode());
+        setNvarchar(statement, i++, row.iilmrName());
+        setDecimal(statement, i++, row.iilmrLimYear());
+        setDecimal(statement, i++, row.iilmrQ1());
+        setDecimal(statement, i++, row.iilmrQ2());
+        setDecimal(statement, i++, row.iilmrQ3());
+        setDecimal(statement, i++, row.iilmrQ4());
+        setDecimal(statement, i++, row.iilmrM01());
+        setDecimal(statement, i++, row.iilmrM02());
+        setDecimal(statement, i++, row.iilmrM03());
+        setDecimal(statement, i++, row.iilmrM04());
+        setDecimal(statement, i++, row.iilmrM05());
+        setDecimal(statement, i++, row.iilmrM06());
+        setDecimal(statement, i++, row.iilmrM07());
+        setDecimal(statement, i++, row.iilmrM08());
+        setDecimal(statement, i++, row.iilmrM09());
+        setDecimal(statement, i++, row.iilmrM10());
+        setDecimal(statement, i++, row.iilmrM11());
+        setDecimal(statement, i++, row.iilmrM12());
+        setInt(statement, i++, row.iilmrCstAgPn());
+        setInt(statement, i++, row.iilmrStcKey());
+        setInt(statement, i++, row.iilmrIpgPn());
+        setInt(statement, i++, row.iilmrOgKey());
+        setNvarchar(statement, i++, row.iilmrRole());
+        setInt(statement, i++, row.iilmrMergedInto());
+        statement.setBoolean(i++, row.iilmrBlockHard());
+        setInt(statement, i++, row.iilmrBlockStart());
+        setInt(statement, i++, row.iilmrBlockEnd());
+        setNvarchar(statement, i++, row.iilmrNote());
+        statement.setInt(i, row.iilmrKey());
+    }
+
+    @Override
+    public ImpIpgLoadMonfRow update(ImpIpgLoadMonfRow row) {
+        Objects.requireNonNull(row, "row");
         try (Connection connection = connectionFactory.createConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            int i = 1;
-            statement.setInt(i++, row.iilmrSh());
-            statement.setInt(i++, row.iilmrExcelRow());
-            setNvarchar(statement, i++, row.iilmrCode());
-            setNvarchar(statement, i++, row.iilmrName());
-            setDecimal(statement, i++, row.iilmrLimYear());
-            setDecimal(statement, i++, row.iilmrQ1());
-            setDecimal(statement, i++, row.iilmrQ2());
-            setDecimal(statement, i++, row.iilmrQ3());
-            setDecimal(statement, i++, row.iilmrQ4());
-            setDecimal(statement, i++, row.iilmrM01());
-            setDecimal(statement, i++, row.iilmrM02());
-            setDecimal(statement, i++, row.iilmrM03());
-            setDecimal(statement, i++, row.iilmrM04());
-            setDecimal(statement, i++, row.iilmrM05());
-            setDecimal(statement, i++, row.iilmrM06());
-            setDecimal(statement, i++, row.iilmrM07());
-            setDecimal(statement, i++, row.iilmrM08());
-            setDecimal(statement, i++, row.iilmrM09());
-            setDecimal(statement, i++, row.iilmrM10());
-            setDecimal(statement, i++, row.iilmrM11());
-            setDecimal(statement, i++, row.iilmrM12());
-            setInt(statement, i++, row.iilmrCstAgPn());
-            setInt(statement, i++, row.iilmrStcKey());
-            setInt(statement, i++, row.iilmrIpgPn());
-            setInt(statement, i++, row.iilmrOgKey());
-            setNvarchar(statement, i++, row.iilmrRole());
-            setInt(statement, i++, row.iilmrMergedInto());
-            statement.setBoolean(i++, row.iilmrBlockHard());
-            setInt(statement, i++, row.iilmrBlockStart());
-            setInt(statement, i++, row.iilmrBlockEnd());
-            setNvarchar(statement, i++, row.iilmrNote());
-            statement.setInt(i, row.iilmrKey());
+             PreparedStatement statement = connection.prepareStatement(updateSql())) {
+            bindUpdate(statement, row);
             if (statement.executeUpdate() == 0) {
                 throw new DaoException("impIpgLoadMonfRow не найден: " + row.iilmrKey());
             }
-            return findByKey(row.iilmrKey()).orElseThrow();
+            // Без повторного findByKey: поля уже в {@code row}; ProgPrep/batch-путь.
+            return row;
         } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
             throw exception;
         } catch (SQLException exception) {
             throw new DaoException("Не удалось обновить impIpgLoadMonfRow=" + row.iilmrKey(), exception);
+        }
+    }
+
+    @Override
+    public int updateBatch(List<ImpIpgLoadMonfRow> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(updateSql())) {
+            boolean prevAuto = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                int pending = 0;
+                int total = 0;
+                for (ImpIpgLoadMonfRow row : rows) {
+                    Objects.requireNonNull(row, "row");
+                    bindUpdate(statement, row);
+                    statement.addBatch();
+                    pending++;
+                    total++;
+                    if (pending >= BATCH_CHUNK) {
+                        statement.executeBatch();
+                        pending = 0;
+                    }
+                }
+                if (pending > 0) {
+                    statement.executeBatch();
+                }
+                connection.commit();
+                final int updated = total;
+                log.info(() -> "updateBatch impIpgLoadMonfRow n=" + updated);
+                return updated;
+            } catch (SQLException exception) {
+                connection.rollback();
+                throw exception;
+            } finally {
+                connection.setAutoCommit(prevAuto);
+            }
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException("Не удалось пакетно обновить impIpgLoadMonfRow", exception);
         }
     }
 

@@ -10,7 +10,6 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.ERROR;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.INFO;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.SUCCESS;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.WARNING;
-import static com.femsq.database.ipglog.ImpIpgLoadLogScope.LOAD;
 import static com.femsq.database.ipglog.ImpIpgLoadLogScope.MERGE;
 
 import com.femsq.database.exception.DaoException;
@@ -33,17 +32,19 @@ import java.util.logging.Logger;
 import org.springframework.stereotype.Service;
 
 /**
- * Set-based MERGE Monf staging → {@code ipgUtPlP} / LmMn@212 (C2 §6.6.7 · §6.8 HTML-лог).
+ * Set-based MERGE Monf staging → {@code ipgUtPlP} / LmMn@212 (C2 §6.6.7 · §6.10.6.3 «Ход»).
  *
  * <p>Читает строки после ProgPrep G+H (не re-parse Excel). Кандидаты — через
  * {@link MonfStagingWriteSelector}; запись — {@link IpgUtPlService#applyTotalMonths212}.
- * Журнал каждого вызова (в т.ч. dry-run) <strong>перезаписывает</strong> {@code iilmResults}.
+ * Журнал каждого вызова (в т.ч. dry-run) <strong>перезаписывает</strong> этап 3 в
+ * {@code iilmResults} (префикс L0 1–2 сохраняется).
  */
 @Service
 public class ImpIpgLoadMonfApplyService {
 
     private static final Logger log = Logger.getLogger(ImpIpgLoadMonfApplyService.class.getName());
     private static final int MAX_PROBLEMS = 40;
+    private static final int TOP_N = 15;
 
     private final ImpIpgLoadMonfService monfService;
     private final ImpIpgLoadService loadService;
@@ -65,7 +66,7 @@ public class ImpIpgLoadMonfApplyService {
      * MERGE из staging (или dryRun).
      *
      * @param monfKey ключ Monf ({@code iilmUtPl} обязателен; staging после ProgPrep)
-     * @param dryRun  true — только отбор, без записи и без persist лога
+     * @param dryRun  true — только отбор (домен не пишет); журнал этапа 3 персистится
      */
     public ImpIpgMonfApplyResult apply(int monfKey, boolean dryRun) {
         ImpIpgLoadMonf monf = monfService.get(monfKey)
@@ -88,7 +89,7 @@ public class ImpIpgLoadMonfApplyService {
         ImpIpgMonfStageLog.Frame frame = ImpIpgMonfStageLog.begin(
                 logCtx,
                 Stage.APPLY,
-                monfLabel(monf) + " · строк " + staging.size(),
+                monfLabel(monf),
                 dryRun,
                 monf.iilmResults());
         String root = frame.activeSpanId();
@@ -96,32 +97,49 @@ public class ImpIpgLoadMonfApplyService {
         log.info(() -> "mergeMonf monf=" + monfKey + " utPl=" + utPlKey
                 + " ipg=" + ipgKey + " staging=" + staging.size() + " dryRun=" + dryRun);
 
-        String mergeSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START,
-                dryRun ? "Отбор строк к записи" : "Запись строк плана");
+        // L1 Режим (§6.10.6.3)
+        String modeSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, "Режим");
+        logCtx.append(INFO, MERGE, MERGE_STATS,
+                "dryRun=" + dryRun + " · utPl=" + utPlKey + " · staging=" + staging.size());
+        logCtx.endSpan(modeSpan, SUCCESS, MERGE, MERGE_END,
+                dryRun ? "Проверка (без записи)" : "Запись в план");
+
+        // L1 Отбор @212
+        String selectSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, "Отбор @212");
         MonfStagingWriteSelector.Result selected = MonfStagingWriteSelector.select(staging);
         logCtx.append(INFO, MERGE, MERGE_STATS,
                 "кандидаты=" + selected.candidateCount()
                         + " · к записи=" + selected.writers().size()
                         + " · блок=" + selected.blockedCount()
-                        + " · пропуск (слияние)=" + selected.mergedSkipCount()
-                        + " · пропуск (дубль)=" + selected.duplicateSkipCount());
+                        + " · dualSkip=" + selected.duplicateSkipCount()
+                        + " · mergedSkip=" + selected.mergedSkipCount());
+        List<String> selectNotes = selected.logLines() == null
+                ? List.of()
+                : selected.logLines();
+        if (!selectNotes.isEmpty()) {
+            String skipSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, "Блок / пропуск · top-N");
+            appendTopN(logCtx, INFO, selectNotes, TOP_N);
+            logCtx.endSpan(skipSpan, SUCCESS, MERGE, MERGE_END,
+                    "строк " + Math.min(selectNotes.size(), TOP_N)
+                            + (selectNotes.size() > TOP_N ? "+" : ""));
+        }
+        logCtx.endSpan(selectSpan, SUCCESS, MERGE, MERGE_END,
+                "к записи " + selected.writers().size()
+                        + " из " + selected.candidateCount());
 
+        // L1 Запись @212 (dry: «к записи»)
+        String writeTitle = dryRun ? "К записи @212" : "Запись @212";
+        String writeSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, writeTitle);
         int applied = 0;
         int errors = 0;
         List<String> problems = new ArrayList<>();
-        for (String line : selected.logLines()) {
-            addProblem(problems, line);
-            logCtx.append(INFO, MERGE, MERGE_STATS, ImpIpgLoadLogContext.esc(line));
-        }
+        List<String> rowErrors = new ArrayList<>();
 
         for (ImpIpgLoadMonfRow row : selected.writers()) {
             String label = "row " + row.iilmrExcelRow() + " " + row.iilmrCode()
                     + " pn=" + row.iilmrIpgPn();
             if (dryRun) {
                 applied++;
-                if (problems.size() < 8) {
-                    addProblem(problems, "ok " + label);
-                }
                 continue;
             }
             try {
@@ -135,25 +153,40 @@ public class ImpIpgLoadMonfApplyService {
                 log.fine(() -> "mergeMonf " + label);
             } catch (RuntimeException ex) {
                 errors++;
-                addProblem(problems, label + ": " + ex.getMessage());
-                logCtx.append(ERROR, MERGE, MERGE_ROW_ERR,
-                        ImpIpgLoadLogContext.esc(label + ": " + ex.getMessage()));
+                String msg = label + ": " + ex.getMessage();
+                addProblem(problems, msg);
+                rowErrors.add(msg);
+                logCtx.append(ERROR, MERGE, MERGE_ROW_ERR, ImpIpgLoadLogContext.esc(msg));
                 log.log(Level.WARNING, "mergeMonf row failed monf=" + monfKey
                         + " code=" + row.iilmrCode(), ex);
             }
         }
+        logCtx.append(INFO, MERGE, MERGE_STATS,
+                "applied=" + applied + " · errors=" + errors);
+        if (!rowErrors.isEmpty()) {
+            String errSpan = logCtx.beginSpan(ERROR, MERGE, MERGE_START, "Ошибки строк · top-N");
+            appendTopN(logCtx, ERROR, rowErrors, TOP_N);
+            logCtx.endSpan(errSpan, ERROR, MERGE, MERGE_END, "ошибок " + rowErrors.size());
+        }
+        logCtx.endSpan(
+                writeSpan,
+                errors > 0 ? WARNING : SUCCESS,
+                MERGE,
+                MERGE_END,
+                (dryRun ? "к записи " : "applied=") + applied
+                        + (errors > 0 ? " · errors=" + errors : ""));
 
+        // L1 PART
+        String partSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, "PART");
         MonfStagingPartWriteSelector.Result parts = MonfStagingPartWriteSelector.select(staging);
         logCtx.append(INFO, MERGE, MERGE_STATS,
-                "PART select: candidates=" + parts.candidateCount()
+                "select: candidates=" + parts.candidateCount()
                         + " · writers=" + parts.writers().size()
                         + " · blocked=" + parts.blockedCount()
                         + " · dupSkip=" + parts.duplicateSkipCount());
-        for (String line : parts.logLines()) {
-            addProblem(problems, line);
-            logCtx.append(INFO, MERGE, MERGE_STATS, ImpIpgLoadLogContext.esc(line));
-        }
+        List<String> partNotes = parts.logLines() == null ? List.of() : parts.logLines();
         int partApplied = 0;
+        List<String> partErrors = new ArrayList<>();
         for (ImpIpgLoadMonfRow row : parts.writers()) {
             String label = "PART row " + row.iilmrExcelRow()
                     + " stc=" + row.iilmrStcKey() + " pn=" + row.iilmrIpgPn();
@@ -172,31 +205,41 @@ public class ImpIpgLoadMonfApplyService {
                 partApplied++;
             } catch (RuntimeException ex) {
                 errors++;
-                addProblem(problems, label + ": " + ex.getMessage());
-                logCtx.append(ERROR, MERGE, MERGE_ROW_ERR,
-                        ImpIpgLoadLogContext.esc(label + ": " + ex.getMessage()));
+                String msg = label + ": " + ex.getMessage();
+                addProblem(problems, msg);
+                partErrors.add(msg);
+                logCtx.append(ERROR, MERGE, MERGE_ROW_ERR, ImpIpgLoadLogContext.esc(msg));
             }
         }
         logCtx.append(INFO, MERGE, MERGE_STATS, "PART applied=" + partApplied);
+        if (!partNotes.isEmpty() || !partErrors.isEmpty()) {
+            String partDetail = logCtx.beginSpan(
+                    partErrors.isEmpty() ? INFO : WARNING,
+                    MERGE,
+                    MERGE_START,
+                    partErrors.isEmpty() ? "PART заметки · top-N" : "Ошибки PART · top-N");
+            List<String> detail = new ArrayList<>(partNotes);
+            detail.addAll(partErrors);
+            appendTopN(logCtx, partErrors.isEmpty() ? INFO : ERROR, detail, TOP_N);
+            logCtx.endSpan(
+                    partDetail,
+                    partErrors.isEmpty() ? SUCCESS : WARNING,
+                    MERGE,
+                    MERGE_END,
+                    "строк " + Math.min(detail.size(), TOP_N));
+        }
+        logCtx.endSpan(partSpan, SUCCESS, MERGE, MERGE_END, "PART applied=" + partApplied);
+
+        // L1 Проблемы (только реальные; WARN → open через level)
+        if (!problems.isEmpty()) {
+            String probSpan = logCtx.beginSpan(WARNING, MERGE, MERGE_START,
+                    "Проблемы · " + problems.size());
+            appendTopN(logCtx, WARNING, problems, Math.min(MAX_PROBLEMS, TOP_N));
+            logCtx.endSpan(probSpan, WARNING, MERGE, MERGE_END,
+                    "проблем " + problems.size());
+        }
 
         ImpIpgLoadLogLevel endLevel = errors > 0 ? WARNING : SUCCESS;
-        logCtx.append(endLevel, MERGE, MERGE_STATS,
-                "applied=" + applied
-                        + " · blocked=" + selected.blockedCount()
-                        + " · dualSkip=" + selected.duplicateSkipCount()
-                        + " · mergedSkip=" + selected.mergedSkipCount()
-                        + " · errors=" + errors);
-        int shown = Math.min(problems.size(), MAX_PROBLEMS);
-        for (int i = 0; i < shown; i++) {
-            logCtx.append(INFO, MERGE, MERGE_STATS,
-                    ImpIpgLoadLogContext.esc(problems.get(i)));
-        }
-        if (problems.size() > shown) {
-            logCtx.append(INFO, MERGE, MERGE_STATS,
-                    "… ещё " + (problems.size() - shown) + " строк");
-        }
-        logCtx.endSpan(mergeSpan, endLevel, MERGE, MERGE_END,
-                dryRun ? "Проверка завершена" : "Запись строк завершена");
         ImpIpgMonfStageLog.endActive(
                 logCtx,
                 root,
@@ -207,7 +250,6 @@ public class ImpIpgLoadMonfApplyService {
                         + (errors > 0 ? " · ошибок " + errors : ""),
                 Stage.APPLY);
 
-        // Префикс 1..2 сохранён; этап 3 новый; этап 4 — заглушка (в т.ч. dry-run пишет iilmResults).
         String logHtml = ImpIpgMonfStageLog.persist(
                 logCtx, frame, true, monfService::updateResults, monfKey, log);
 
@@ -232,6 +274,21 @@ public class ImpIpgLoadMonfApplyService {
             return ImpIpgLoadLogContext.esc(nm.trim());
         }
         return "#" + monf.iilmKey();
+    }
+
+    private static void appendTopN(
+            ImpIpgLoadLogContext logCtx,
+            ImpIpgLoadLogLevel level,
+            List<String> lines,
+            int limit) {
+        int shown = Math.min(lines.size(), limit);
+        for (int i = 0; i < shown; i++) {
+            logCtx.append(level, MERGE, MERGE_STATS, ImpIpgLoadLogContext.esc(lines.get(i)));
+        }
+        if (lines.size() > shown) {
+            logCtx.append(level, MERGE, MERGE_STATS,
+                    "… ещё " + (lines.size() - shown) + " строк");
+        }
     }
 
     private static List<BigDecimal> monthsOf(ImpIpgLoadMonfRow row) {

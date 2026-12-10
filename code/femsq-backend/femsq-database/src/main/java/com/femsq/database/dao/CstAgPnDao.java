@@ -4,7 +4,9 @@ import com.femsq.database.exception.DaoException;
 import com.femsq.database.model.CstAgPn;
 import com.femsq.database.model.CstAgPnCode;
 import com.femsq.database.model.CstAgPnSiteLookup;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -23,6 +25,14 @@ public interface CstAgPnDao {
      * @param code код САК из Excel / staging
      */
     Optional<CstAgPn> findByCodeExact(String code);
+
+    /**
+     * Пакетный exact-lookup код → {@code cstapKey} (ProgPrep C; чанки ≤500).
+     *
+     * @param codes коды из staging (дубликаты игнорируются)
+     * @return карта найденных кодов; отсутствующие не входят
+     */
+    Map<String, Integer> findKeysByCodesExact(Collection<String> codes);
 
     /**
      * Возвращает САК для агента на стройке, упорядоченные по коду.

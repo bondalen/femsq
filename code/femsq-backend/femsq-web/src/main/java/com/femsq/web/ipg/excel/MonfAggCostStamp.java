@@ -28,9 +28,24 @@ public final class MonfAggCostStamp {
     public static final String NAME_FILTERED = "FILTERED";
     public static final String NAME_WARN_FILTER = "WARN_FILTER";
 
+    /** @deprecated совместимость; новые записи — {@link #GRID_MATCH} */
     public static final String GRID_OK = "OK";
+    /** Путь к пункту соответствует (родители в AGG / корень). */
+    public static final String GRID_MATCH = "MATCH";
+    /** Имя не опознано — сетка ещё не применима. */
     public static final String GRID_PENDING = "PENDING";
+    /** @deprecated → {@link #GRID_HOLE} */
     public static final String GRID_MISSING = "MISSING";
+    /** Ожидался в scope / у stamped-родителя, в файле нет. */
+    public static final String GRID_HOLE = "HOLE";
+    /** Ближе/выше: в AGG нет непосредственного родителя (часто плоский список). */
+    public static final String GRID_SHALLOWER = "SHALLOWER";
+    /** Дальше по ветви опознанного предка (промежуточный уровень пропущен в файле). */
+    public static final String GRID_DEEPER = "DEEPER";
+    /** Вне ветвей остальных опознанных / ключ вне DAG. */
+    public static final String GRID_SIDE = "SIDE";
+    /** Несколько строк Excel → один stcKey. */
+    public static final String GRID_DUP = "DUP";
 
     private MonfAggCostStamp() {
     }
@@ -119,7 +134,7 @@ public final class MonfAggCostStamp {
             }
             foundInAgg.add(key);
             stamped++;
-            out.add(insertOf(draft, key, NAME_OK, GRID_OK));
+            out.add(insertOf(draft, key, NAME_OK, GRID_MATCH));
         }
 
         List<String> warns = buildFilterWarns(filter, foundInAgg);
@@ -233,7 +248,7 @@ public final class MonfAggCostStamp {
 
     private static ImpIpgLoadMonfAggRowInsert insertOf(
             AggDraft draft, Integer stcKey, String nameStatus, String gridStatus) {
-        return new ImpIpgLoadMonfAggRowInsert(
+        return ImpIpgLoadMonfAggRowInsert.auto(
                 draft.monfKey(),
                 draft.aggKey(),
                 draft.excelRow(),

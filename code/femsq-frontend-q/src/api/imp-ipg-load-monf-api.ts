@@ -247,7 +247,7 @@ export interface ImpIpgMonfAggCostReviewRowDto {
   schemeKey?: number | null;
 }
 
-/** Итог «Распознать cost» B0+B1 (§6.6.9 UX C). */
+/** Итог «Распознать cost» B0+B1 (§6.6.9 UX C / .10 лог). */
 export interface ImpIpgMonfAggCostRecognizeResultDto {
   monfKey: number;
   filter: string;
@@ -258,6 +258,7 @@ export interface ImpIpgMonfAggCostRecognizeResultDto {
   ambiguousCount: number;
   problems: string[];
   rows: ImpIpgMonfAggCostReviewRowDto[];
+  logHtml?: string | null;
 }
 
 const RECOGNIZE_IMP_IPG_LOAD_MONF_AGG_COST = gql`
@@ -281,6 +282,7 @@ const RECOGNIZE_IMP_IPG_LOAD_MONF_AGG_COST = gql`
         aggNum
         schemeKey
       }
+      logHtml
     }
   }
 `;
@@ -810,7 +812,7 @@ const DELETE_IMP_IPG_LOAD_MONF_AGG = gql`
   }
 `;
 
-/** Staging-строка cost ∈ AGG (ags.impIpgLoadMonfAggRow), C2 §6.6.9.5. */
+/** Staging-строка cost ∈ AGG (ags.impIpgLoadMonfAggRow), C2 §6.6.9.5 / .7. */
 export interface ImpIpgLoadMonfAggRowDto {
   id: number;
   monfKey: number;
@@ -820,25 +822,52 @@ export interface ImpIpgLoadMonfAggRowDto {
   code?: string | null;
   limYear?: number | null;
   stcKey?: number | null;
+  /** AUTO | MANUAL */
+  stcSource: string;
+  stcAutoKey?: number | null;
   nameStatus: string;
   gridStatus: string;
   created?: string | null;
+  domainPath?: string | null;
+  domainDepth?: number | null;
+  missingParentKey?: number | null;
+  missingParentName?: string | null;
+  actionHint?: string | null;
 }
+
+const AGG_ROW_FIELDS = `
+  id
+  monfKey
+  aggKey
+  excelRow
+  name
+  code
+  limYear
+  stcKey
+  stcSource
+  stcAutoKey
+  nameStatus
+  gridStatus
+  created
+  domainPath
+  domainDepth
+  missingParentKey
+  missingParentName
+  actionHint
+`;
 
 const IMP_IPG_LOAD_MONF_AGG_ROWS = gql`
   query ImpIpgLoadMonfAggRows($monfKey: Int, $aggKey: Int) {
     impIpgLoadMonfAggRows(monfKey: $monfKey, aggKey: $aggKey) {
-      id
-      monfKey
-      aggKey
-      excelRow
-      name
-      code
-      limYear
-      stcKey
-      nameStatus
-      gridStatus
-      created
+      ${AGG_ROW_FIELDS}
+    }
+  }
+`;
+
+const SET_IMP_IPG_LOAD_MONF_AGG_ROW_STC = gql`
+  mutation SetImpIpgLoadMonfAggRowStc($id: Int!, $stcKey: Int, $resetToAuto: Boolean) {
+    setImpIpgLoadMonfAggRowStc(id: $id, stcKey: $stcKey, resetToAuto: $resetToAuto) {
+      ${AGG_ROW_FIELDS}
     }
   }
 `;
@@ -881,6 +910,30 @@ export async function fetchImpIpgLoadMonfAggRows(params: {
     return (data?.impIpgLoadMonfAggRows ?? []) as ImpIpgLoadMonfAggRowDto[];
   } catch (error) {
     throw wrapApolloError(error, 'impIpgLoadMonfAggRows');
+  }
+}
+
+/**
+ * Ручной выбор / сброс stcKey на AggRow (§6.6.9.7).
+ * После вызова обновите весь список AggRow (id мог смениться после clear+insert).
+ */
+export async function setImpIpgLoadMonfAggRowStc(params: {
+  id: number;
+  stcKey?: number | null;
+  resetToAuto?: boolean;
+}): Promise<ImpIpgLoadMonfAggRowDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: SET_IMP_IPG_LOAD_MONF_AGG_ROW_STC,
+      variables: {
+        id: params.id,
+        stcKey: params.stcKey ?? null,
+        resetToAuto: params.resetToAuto ?? false
+      }
+    });
+    return data.setImpIpgLoadMonfAggRowStc as ImpIpgLoadMonfAggRowDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'setImpIpgLoadMonfAggRowStc');
   }
 }
 

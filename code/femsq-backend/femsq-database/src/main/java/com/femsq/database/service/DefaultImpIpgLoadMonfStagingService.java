@@ -98,6 +98,7 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
     public ImpIpgLoadMonfAgg createAgg(
             int monfKey, Integer schemeKey, int num, int startRow, int endRow, String note) {
         requireMonf(monfKey);
+        assertUniqueAggScheme(monfKey, schemeKey, null);
         log.info(() -> "createAgg monf=" + monfKey + " scheme=" + schemeKey
                 + " rows=" + startRow + ".." + endRow);
         return aggDao.insert(monfKey, schemeKey, num, startRow, endRow, note);
@@ -106,7 +107,37 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
     @Override
     public ImpIpgLoadMonfAgg updateAgg(
             int iilmaKey, Integer schemeKey, int num, int startRow, int endRow, String note) {
+        ImpIpgLoadMonfAgg existing = aggDao.findByKey(iilmaKey)
+                .orElseThrow(() -> new DaoException("impIpgLoadMonfAgg не найден: " + iilmaKey));
+        assertUniqueAggScheme(existing.iilmaMonf(), schemeKey, iilmaKey);
         return aggDao.update(iilmaKey, schemeKey, num, startRow, endRow, note);
+    }
+
+    /**
+     * ≤1 блок «в целом» ({@code scheme IS NULL}) и ≤1 блок на каждую схему Monf (C2 §6.6.9.11).
+     *
+     * @param monfKey    ключ Monf
+     * @param schemeKey  схема или {@code null} («в целом по агенту»)
+     * @param excludeKey PK обновляемого окна (или {@code null} при create)
+     */
+    private void assertUniqueAggScheme(int monfKey, Integer schemeKey, Integer excludeKey) {
+        for (ImpIpgLoadMonfAgg existing : aggDao.findByMonf(monfKey)) {
+            if (excludeKey != null && existing.iilmaKey() == excludeKey) {
+                continue;
+            }
+            boolean same = (schemeKey == null && existing.iilmaScheme() == null)
+                    || (schemeKey != null && schemeKey.equals(existing.iilmaScheme()));
+            if (same) {
+                if (schemeKey == null) {
+                    throw new DaoException(
+                            "На Monf уже есть блок AGG «в целом по агенту» (≤1). "
+                                    + "Измените существующее окно или удалите его");
+                }
+                throw new DaoException(
+                        "На Monf уже есть блок AGG для схемы ipgsKey=" + schemeKey
+                                + " (≤1 на схему). Измените существующее окно или удалите его");
+            }
+        }
     }
 
     @Override
@@ -124,6 +155,11 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
     @Override
     public List<ImpIpgLoadMonfAggRow> listAggRowsByAgg(int aggKey) {
         return aggRowDao.findByAgg(aggKey);
+    }
+
+    @Override
+    public Optional<ImpIpgLoadMonfAggRow> findAggRow(int iilmarKey) {
+        return aggRowDao.findByKey(iilmarKey);
     }
 
     @Override
@@ -192,6 +228,14 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
     @Override
     public ImpIpgLoadMonfRow updateRow(ImpIpgLoadMonfRow row) {
         return rowDao.update(row);
+    }
+
+    @Override
+    public int updateRowsBatch(List<ImpIpgLoadMonfRow> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        return rowDao.updateBatch(rows);
     }
 
     @Override

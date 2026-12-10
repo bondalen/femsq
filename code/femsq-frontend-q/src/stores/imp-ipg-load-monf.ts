@@ -276,6 +276,9 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     try {
       const result = await recognizeImpIpgLoadMonfAggCost(selectedId.value);
       aggCostRecognizeResult.value = result;
+      if (result.logHtml) {
+        patchSelectedLog(result.logHtml);
+      }
       return result;
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err);

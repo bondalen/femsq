@@ -80,6 +80,11 @@ public interface ImpIpgLoadMonfStagingService {
     List<ImpIpgLoadMonfAggRow> listAggRowsByAgg(int aggKey);
 
     /**
+     * AggRow по PK.
+     */
+    Optional<ImpIpgLoadMonfAggRow> findAggRow(int iilmarKey);
+
+    /**
      * Пакетная вставка AggRow («Распознать cost»).
      *
      * @return число вставленных
@@ -137,6 +142,13 @@ public interface ImpIpgLoadMonfStagingService {
      * Полное обновление строки staging.
      */
     ImpIpgLoadMonfRow updateRow(ImpIpgLoadMonfRow row);
+
+    /**
+     * Пакетное обновление строк staging (ProgPrep B–PART).
+     *
+     * @return число обновлённых
+     */
+    int updateRowsBatch(List<ImpIpgLoadMonfRow> rows);
 
     /**
      * Удалить строку.

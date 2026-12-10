@@ -157,6 +157,8 @@ type Mutation {
   progPrepImpIpgLoadMonf(id: Int!): ImpIpgMonfProgPrepResult!
   """§6.6.9 UX C: итеративное «Распознать cost» — Gate AGG + B0+B1 (без C…H / PART)."""
   recognizeImpIpgLoadMonfAggCost(id: Int!): ImpIpgMonfAggCostRecognizeResult!
+  """§6.6.9.7: ручной выбор / сброс stcKey на AggRow; пересчёт сетки B1s."""
+  setImpIpgLoadMonfAggRowStc(id: Int!, stcKey: Int, resetToAuto: Boolean): ImpIpgLoadMonfAggRow!
   """§6.7: Sum compare / G-ip — UtPlLim vs Σ LmMn vs Sm (диагностика, без silent fix)."""
   compareImpIpgLoadMonf(id: Int!): ImpIpgMonfCompareResult!
   """§6.9.1.4: сохранить профиль фильтра PART (ALL|TRIPLET|CUSTOM:…)."""
@@ -639,6 +641,8 @@ type MonfLoadableStcNode {
   level: Int
   """Входит в пресет тройки 195/172/187."""
   triplet: Boolean!
+  """Все имена узла (stCostNm), для модалки выбора домена."""
+  names: [String!]!
 }
 
 """Диапазон схемы под Monf (ags.impIpgLoadMonfSh). C2 §6.6.3."""
@@ -703,7 +707,7 @@ input UpdateImpIpgLoadMonfAggInput {
   note: String
 }
 
-"""Staging-строка cost ∈ AGG (ags.impIpgLoadMonfAggRow). C2 §6.6.9.5."""
+"""Staging-строка cost ∈ AGG (ags.impIpgLoadMonfAggRow). C2 §6.6.9.5 / .7."""
 type ImpIpgLoadMonfAggRow {
   id: Int!
   monfKey: Int!
@@ -713,11 +717,24 @@ type ImpIpgLoadMonfAggRow {
   code: String
   limYear: Float
   stcKey: Int
+  """AUTO|MANUAL — источник штампа."""
+  stcSource: String!
+  """Авто-кандидат до ручного выбора."""
+  stcAutoKey: Int
   """OK|NONE|AMBIGUOUS|FILTERED|WARN_FILTER."""
   nameStatus: String!
-  """OK|PENDING|MISSING."""
+  """MATCH|SHALLOWER|DEEPER|SIDE|HOLE|DUP|PENDING (+OK/MISSING legacy)."""
   gridStatus: String!
   created: String
+  """Путь в DAG stCost (имена через ›)."""
+  domainPath: String
+  """Глубина в DAG (корень = 0)."""
+  domainDepth: Int
+  """Недостающий непосредственный родитель (SHALLOWER/DEEPER)."""
+  missingParentKey: Int
+  missingParentName: String
+  """Подсказка действия для оператора (RU)."""
+  actionHint: String
 }
 
 """Строка staging Monf (ags.impIpgLoadMonfRow). C2 §6.6.3."""
@@ -959,7 +976,7 @@ type ImpIpgMonfAggCostReviewRow {
   schemeKey: Int
 }
 
-"""Итог «Распознать cost» B0+B1 (без C…H), C2 §6.6.9 UX C."""
+"""Итог «Распознать cost» B0+B1 (без C…H), C2 §6.6.9 UX C / .10 лог «Ход»."""
 type ImpIpgMonfAggCostRecognizeResult {
   monfKey: Int!
   filter: String!
@@ -970,6 +987,8 @@ type ImpIpgMonfAggCostRecognizeResult {
   ambiguousCount: Int!
   problems: [String!]!
   rows: [ImpIpgMonfAggCostReviewRow!]!
+  """Краткий HTML L0=2 после распознавания (iilmResults)."""
+  logHtml: String
 }
 
 """Строка staging разбора Excel (ags.impIpg). rowKind: S=раздел, L=стройка."""

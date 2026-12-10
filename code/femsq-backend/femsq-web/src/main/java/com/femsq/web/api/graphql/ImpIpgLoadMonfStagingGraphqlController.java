@@ -5,15 +5,25 @@ import com.femsq.database.model.ImpIpgLoadMonfAggRow;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgLoadMonfRowRev;
 import com.femsq.database.model.ImpIpgLoadMonfSh;
+import com.femsq.database.model.StIpgTreeNode;
+import com.femsq.database.model.StNetworkFull;
+import com.femsq.database.model.ImpIpgLoadMonfAggRowInsert;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
+import com.femsq.database.service.StIpgStructureService;
 import com.femsq.web.api.dto.ImpIpgLoadMonfAggDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfAggRowDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfRowDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfRowRevDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfShDto;
+import com.femsq.web.ipg.excel.ImpIpgLoadMonfProgPrepService;
+import com.femsq.web.ipg.excel.MonfAggCostStructureCheck;
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.springframework.graphql.data.method.annotation.Argument;
@@ -31,9 +41,16 @@ public class ImpIpgLoadMonfStagingGraphqlController {
             Logger.getLogger(ImpIpgLoadMonfStagingGraphqlController.class.getName());
 
     private final ImpIpgLoadMonfStagingService stagingService;
+    private final StIpgStructureService structureService;
+    private final ImpIpgLoadMonfProgPrepService progPrepService;
 
-    public ImpIpgLoadMonfStagingGraphqlController(ImpIpgLoadMonfStagingService stagingService) {
+    public ImpIpgLoadMonfStagingGraphqlController(
+            ImpIpgLoadMonfStagingService stagingService,
+            StIpgStructureService structureService,
+            ImpIpgLoadMonfProgPrepService progPrepService) {
         this.stagingService = stagingService;
+        this.structureService = structureService;
+        this.progPrepService = progPrepService;
     }
 
     @QueryMapping
@@ -140,17 +157,16 @@ public class ImpIpgLoadMonfStagingGraphqlController {
     public List<ImpIpgLoadMonfAggRowDto> impIpgLoadMonfAggRows(
             @Argument("monfKey") Integer monfKey,
             @Argument("aggKey") Integer aggKey) {
+        List<ImpIpgLoadMonfAggRow> rows;
         if (aggKey != null) {
-            return stagingService.listAggRowsByAgg(aggKey).stream()
-                    .map(this::toAggRowDto)
-                    .collect(Collectors.toList());
-        }
-        if (monfKey == null) {
+            rows = stagingService.listAggRowsByAgg(aggKey);
+        } else if (monfKey == null) {
             throw new IllegalArgumentException("Нужен monfKey или aggKey");
+        } else {
+            rows = stagingService.listAggRowsByMonf(monfKey);
         }
-        return stagingService.listAggRowsByMonf(monfKey).stream()
-                .map(this::toAggRowDto)
-                .collect(Collectors.toList());
+        CostInsightCtx ctx = loadCostInsightCtx(rows);
+        return rows.stream().map(r -> toAggRowDto(r, ctx)).collect(Collectors.toList());
     }
 
     @MutationMapping
@@ -182,6 +198,23 @@ public class ImpIpgLoadMonfStagingGraphqlController {
     @MutationMapping
     public Boolean deleteImpIpgLoadMonfAgg(@Argument("id") int id) {
         return stagingService.deleteAgg(id);
+    }
+
+    /**
+     * Ручной выбор / сброс stcKey на AggRow (§6.6.9.7).
+     */
+    @MutationMapping
+    public ImpIpgLoadMonfAggRowDto setImpIpgLoadMonfAggRowStc(
+            @Argument("id") int id,
+            @Argument("stcKey") Integer stcKey,
+            @Argument("resetToAuto") Boolean resetToAuto) {
+        boolean reset = Boolean.TRUE.equals(resetToAuto);
+        log.info(() -> "setImpIpgLoadMonfAggRowStc id=" + id
+                + " stcKey=" + stcKey + " reset=" + reset);
+        ImpIpgLoadMonfAggRow updated = progPrepService.setAggRowStc(id, stcKey, reset);
+        List<ImpIpgLoadMonfAggRow> monfRows = stagingService.listAggRowsByMonf(updated.iilmarMonf());
+        CostInsightCtx ctx = loadCostInsightCtx(monfRows);
+        return toAggRowDto(updated, ctx);
     }
 
     @MutationMapping
@@ -280,7 +313,15 @@ public class ImpIpgLoadMonfStagingGraphqlController {
                 row.iilmaCreated() != null ? row.iilmaCreated().toString() : null);
     }
 
-    private ImpIpgLoadMonfAggRowDto toAggRowDto(ImpIpgLoadMonfAggRow row) {
+    private ImpIpgLoadMonfAggRowDto toAggRowDto(ImpIpgLoadMonfAggRow row, CostInsightCtx ctx) {
+        Integer stc = row.iilmarStcKey();
+        Integer missing = MonfAggCostStructureCheck.missingParentKey(
+                stc, ctx.found(), ctx.parentByChild());
+        String missingName = missing == null ? null : ctx.nameByKey().get(missing);
+        String source = row.iilmarStcSource();
+        if (source == null || source.isBlank()) {
+            source = ImpIpgLoadMonfAggRowInsert.STC_AUTO;
+        }
         return new ImpIpgLoadMonfAggRowDto(
                 row.iilmarKey(),
                 row.iilmarMonf(),
@@ -289,10 +330,63 @@ public class ImpIpgLoadMonfStagingGraphqlController {
                 row.iilmarName(),
                 row.iilmarCode(),
                 toDouble(row.iilmarLimYear()),
-                row.iilmarStcKey(),
+                stc,
+                source,
+                row.iilmarStcAutoKey(),
                 row.iilmarNameStatus(),
                 row.iilmarGridStatus(),
-                row.iilmarCreated() != null ? row.iilmarCreated().toString() : null);
+                row.iilmarCreated() != null ? row.iilmarCreated().toString() : null,
+                MonfAggCostStructureCheck.domainPath(stc, ctx.parentByChild(), ctx.nameByKey()),
+                MonfAggCostStructureCheck.domainDepth(stc, ctx.parentByChild()),
+                missing,
+                missingName,
+                MonfAggCostStructureCheck.actionHintRu(
+                        row.iilmarGridStatus(), missing, missingName));
+    }
+
+    private CostInsightCtx loadCostInsightCtx(List<ImpIpgLoadMonfAggRow> rows) {
+        Set<Integer> found = new HashSet<>();
+        for (ImpIpgLoadMonfAggRow row : rows) {
+            if (row.iilmarStcKey() != null && row.iilmarExcelRow() >= 0) {
+                found.add(row.iilmarStcKey());
+            }
+        }
+        Map<Integer, Integer> parentByChild = new HashMap<>();
+        Map<Integer, String> nameByKey = new HashMap<>();
+        try {
+            int netKey = resolveDefaultCostNet();
+            for (StIpgTreeNode node : structureService.getTree(netKey, null)) {
+                if (node.childKey() == null) {
+                    continue;
+                }
+                parentByChild.put(node.childKey(), node.parentKey());
+                if (node.name() != null && !node.name().isBlank()) {
+                    nameByKey.put(node.childKey(), node.name().trim());
+                }
+            }
+        } catch (RuntimeException ex) {
+            log.warning(() -> "cost insight DAG unavailable: " + ex.getMessage());
+        }
+        return new CostInsightCtx(found, parentByChild, nameByKey);
+    }
+
+    private int resolveDefaultCostNet() {
+        for (StNetworkFull net : structureService.listCostNetworks()) {
+            if (net.stnType() != null && net.stnType() == 2) {
+                return net.stnKey();
+            }
+        }
+        List<StNetworkFull> all = structureService.listCostNetworks();
+        if (all.isEmpty()) {
+            throw new IllegalStateException("Нет stNet type=cost для AggRow insight");
+        }
+        return all.get(0).stnKey();
+    }
+
+    private record CostInsightCtx(
+            Set<Integer> found,
+            Map<Integer, Integer> parentByChild,
+            Map<Integer, String> nameByKey) {
     }
 
     private ImpIpgLoadMonfRowDto toRowDto(ImpIpgLoadMonfRow row) {

@@ -13,9 +13,14 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -102,6 +107,59 @@ public class JdbcCstAgPnDao implements CstAgPnDao {
         } catch (SQLException exception) {
             throw new DaoException("Не удалось найти САК по коду " + code, exception);
         }
+    }
+
+    private static final int CODE_LOOKUP_CHUNK = 500;
+
+    @Override
+    public Map<String, Integer> findKeysByCodesExact(Collection<String> codes) {
+        if (codes == null || codes.isEmpty()) {
+            return Map.of();
+        }
+        Set<String> unique = new LinkedHashSet<>();
+        for (String code : codes) {
+            if (code != null && !code.isBlank()) {
+                unique.add(code.trim());
+            }
+        }
+        if (unique.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Integer> out = new HashMap<>();
+        List<String> list = new ArrayList<>(unique);
+        try (Connection connection = connectionFactory.createConnection()) {
+            for (int from = 0; from < list.size(); from += CODE_LOOKUP_CHUNK) {
+                int to = Math.min(from + CODE_LOOKUP_CHUNK, list.size());
+                List<String> chunk = list.subList(from, to);
+                StringBuilder sql = new StringBuilder(
+                        "SELECT cstapIpgPnN, cstapKey FROM " + getTableName() + " WHERE cstapIpgPnN IN (");
+                for (int i = 0; i < chunk.size(); i++) {
+                    if (i > 0) {
+                        sql.append(',');
+                    }
+                    sql.append('?');
+                }
+                sql.append(')');
+                try (PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+                    for (int i = 0; i < chunk.size(); i++) {
+                        statement.setNString(i + 1, chunk.get(i));
+                    }
+                    try (ResultSet resultSet = statement.executeQuery()) {
+                        while (resultSet.next()) {
+                            String code = resultSet.getNString(1);
+                            if (code != null) {
+                                out.put(code.trim(), resultSet.getInt(2));
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException("Не удалось пакетно найти САК по кодам n=" + unique.size(), exception);
+        }
+        return Map.copyOf(out);
     }
 
     @Override

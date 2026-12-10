@@ -29,6 +29,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -308,6 +309,24 @@ class DefaultImpIpgPointsApplyServiceTest {
         @Override
         public Optional<CstAgPn> findByCodeExact(String code) {
             return Optional.ofNullable(byCode.get(code));
+        }
+
+        @Override
+        public Map<String, Integer> findKeysByCodesExact(Collection<String> codes) {
+            Map<String, Integer> out = new HashMap<>();
+            if (codes == null) {
+                return out;
+            }
+            for (String code : codes) {
+                if (code == null) {
+                    continue;
+                }
+                CstAgPn pn = byCode.get(code);
+                if (pn != null) {
+                    out.put(code, pn.cstapKey());
+                }
+            }
+            return out;
         }
 
         @Override

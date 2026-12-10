@@ -17,10 +17,15 @@ BEGIN
         /* млн ₽, scale 8 (R-MONEY-AGG) */
         iilmarLimYear      decimal(23, 8) NULL,
         iilmarStcKey       int NULL,
+        /* AUTO | MANUAL — источник штампа stcKey (§6.6.9.7 override) */
+        iilmarStcSource    nvarchar(8) NOT NULL
+            CONSTRAINT DF_impIpgLoadMonfAggRow_stcSource DEFAULT (N'AUTO'),
+        /* Авто-кандидат (до ручного выбора); NULL если авто не нашёл */
+        iilmarStcAutoKey   int NULL,
         /* OK | NONE | AMBIGUOUS | FILTERED | WARN_FILTER */
         iilmarNameStatus   nvarchar(16) NOT NULL
             CONSTRAINT DF_impIpgLoadMonfAggRow_nameStatus DEFAULT (N'NONE'),
-        /* OK | PENDING | MISSING */
+        /* MATCH|SHALLOWER|DEEPER|SIDE|HOLE|DUP|PENDING (+OK/MISSING legacy) */
         iilmarGridStatus   nvarchar(16) NOT NULL
             CONSTRAINT DF_impIpgLoadMonfAggRow_gridStatus DEFAULT (N'PENDING'),
         iilmarCreated      datetime NOT NULL
@@ -35,7 +40,13 @@ BEGIN
             iilmarNameStatus IN (N'OK', N'NONE', N'AMBIGUOUS', N'FILTERED', N'WARN_FILTER')
         ),
         CONSTRAINT CK_impIpgLoadMonfAggRow_gridStatus CHECK (
-            iilmarGridStatus IN (N'OK', N'PENDING', N'MISSING')
+            iilmarGridStatus IN (
+                N'OK', N'MATCH', N'PENDING', N'MISSING',
+                N'HOLE', N'SHALLOWER', N'DEEPER', N'SIDE', N'DUP'
+            )
+        ),
+        CONSTRAINT CK_impIpgLoadMonfAggRow_stcSource CHECK (
+            iilmarStcSource IN (N'AUTO', N'MANUAL')
         )
     );
 END

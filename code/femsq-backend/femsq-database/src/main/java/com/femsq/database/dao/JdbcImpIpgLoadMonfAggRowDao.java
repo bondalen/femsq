@@ -20,7 +20,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * JDBC {@link ImpIpgLoadMonfAggRowDao} (C2 §6.6.9.5).
+ * JDBC {@link ImpIpgLoadMonfAggRowDao} (C2 §6.6.9.5 / .7).
  */
 public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
 
@@ -57,15 +57,17 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
 
     private String selectCols() {
         return "SELECT iilmarKey, iilmarMonf, iilmarAgg, iilmarExcelRow, iilmarName, iilmarCode,"
-                + " iilmarLimYear, iilmarStcKey, iilmarNameStatus, iilmarGridStatus, iilmarCreated"
+                + " iilmarLimYear, iilmarStcKey, iilmarStcSource, iilmarStcAutoKey,"
+                + " iilmarNameStatus, iilmarGridStatus, iilmarCreated"
                 + " FROM " + q("impIpgLoadMonfAggRow");
     }
 
     private String insertSql() {
         return "INSERT INTO " + q("impIpgLoadMonfAggRow")
                 + " (iilmarMonf, iilmarAgg, iilmarExcelRow, iilmarName, iilmarCode,"
-                + " iilmarLimYear, iilmarStcKey, iilmarNameStatus, iilmarGridStatus)"
-                + " VALUES (?,?,?,?,?,?,?,?,?)";
+                + " iilmarLimYear, iilmarStcKey, iilmarStcSource, iilmarStcAutoKey,"
+                + " iilmarNameStatus, iilmarGridStatus)"
+                + " VALUES (?,?,?,?,?,?,?,?,?,?,?)";
     }
 
     @Override
@@ -203,6 +205,8 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
         setNvarchar(statement, i++, row.code());
         setDecimal(statement, i++, row.limYear());
         setIntOrNull(statement, i++, row.stcKey());
+        statement.setString(i++, row.stcSource());
+        setIntOrNull(statement, i++, row.stcAutoKey());
         statement.setString(i++, row.nameStatus());
         statement.setString(i, row.gridStatus());
     }
@@ -211,6 +215,12 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
         Timestamp created = rs.getTimestamp("iilmarCreated");
         int stc = rs.getInt("iilmarStcKey");
         Integer stcKey = rs.wasNull() ? null : stc;
+        int auto = rs.getInt("iilmarStcAutoKey");
+        Integer stcAutoKey = rs.wasNull() ? null : auto;
+        String source = rs.getString("iilmarStcSource");
+        if (source == null || source.isBlank()) {
+            source = ImpIpgLoadMonfAggRowInsert.STC_AUTO;
+        }
         return new ImpIpgLoadMonfAggRow(
                 rs.getInt("iilmarKey"),
                 rs.getInt("iilmarMonf"),
@@ -220,6 +230,8 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
                 rs.getString("iilmarCode"),
                 rs.getBigDecimal("iilmarLimYear"),
                 stcKey,
+                source,
+                stcAutoKey,
                 rs.getString("iilmarNameStatus"),
                 rs.getString("iilmarGridStatus"),
                 created == null ? null : created.toLocalDateTime());

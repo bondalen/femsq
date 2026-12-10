@@ -485,7 +485,7 @@
                   >
                     Окна = география декомпозиции лимита по stCost (≥1; без схемы =
                     общий блок). Не путать с «Окна схем». Цикл: окна → «Распознать
-                    cost» → синонимы / filter → повтор → «Подготовить».
+                    cost» → ручной выбор в домене → «Подготовить» (= принятие сопоставления).
                   </QTooltip>
                 </QBtn>
                 <QBtn
@@ -517,6 +517,14 @@
                     :outline="aggCostSummary.stampedCount === 0"
                     :color="aggCostSummary.stampedCount > 0 ? 'positive' : 'warning'"
                     :label="`штамп ${aggCostSummary.stampedCount}`"
+                  />
+                  <QChip
+                    dense
+                    size="sm"
+                    outline
+                    :color="aggCostSummary.manualCount > 0 ? 'secondary' : 'grey-7'"
+                    :label="`ручных ${aggCostSummary.manualCount}`"
+                    data-test="investment-programs-monf-agg-manual-chip"
                   />
                   <QChip
                     dense
@@ -575,9 +583,16 @@
                         outlined
                         emit-value
                         map-options
-                        clearable
-                        label="Схема (пусто = общий)"
-                        :options="schemeOptions"
+                        :clearable="canPickAggAgentWide"
+                        label="Схема (пусто = в целом по агенту)"
+                        :options="aggSchemeOptions"
+                        :hint="
+                          !canPickAggAgentWide && aggForm.schemeKey == null
+                            ? 'Блок «в целом» уже есть — ≤1 на Monf'
+                            : occupiedAggSchemeKeys.size > 0
+                              ? '≤1 блок на схему / на «в целом»'
+                              : undefined
+                        "
                         data-test="investment-programs-monf-agg-scheme"
                       />
                     </div>
@@ -698,7 +713,9 @@
                 >
                   <div class="text-caption q-mb-xs shrink-0">
                     Обзор распознавания
-                    <span class="text-grey-7">· имя → домен · сетка — каркас до B1s</span>
+                    <span class="text-grey-7"
+                      >· имя → домен · сетка B1s · клик — панель · смена узла в домене</span
+                    >
                   </div>
                   <FemsqTable
                     v-if="aggCostReviewRows.length > 0"
@@ -712,16 +729,87 @@
                     :rows="aggCostReviewRows"
                     :columns="aggCostReviewColumns"
                     :loading="monfStore.recognizingAggCost"
+                    :pagination="{ rowsPerPage: 0 }"
+                    :row-class="aggReviewRowClass"
                     data-test="investment-programs-monf-agg-review-table"
+                    @row-click="onAggReviewRowClick"
                   >
+                    <template #body-cell-excelRow="props">
+                      <QTd
+                        :props="props"
+                        class="cursor-pointer"
+                        :class="{ 'bg-blue-1': isAggReviewRowSelected(props.row) }"
+                        :data-test="`investment-programs-monf-agg-review-excel-${props.row.excelRow}`"
+                        @click="selectAggReviewRow(props.row)"
+                      >
+                        {{
+                          props.row.excelRow != null && props.row.excelRow < 0
+                            ? 'дыра'
+                            : props.row.excelRow
+                        }}
+                      </QTd>
+                    </template>
+                    <template #body-cell-name="props">
+                      <QTd
+                        :props="props"
+                        class="cursor-pointer"
+                        :class="{ 'bg-blue-1': isAggReviewRowSelected(props.row) }"
+                        @click="selectAggReviewRow(props.row)"
+                      >
+                        {{ props.row.name }}
+                      </QTd>
+                    </template>
+                    <template #body-cell-stcKey="props">
+                      <QTd
+                        :props="props"
+                        class="text-right"
+                        :class="{ 'bg-blue-1': isAggReviewRowSelected(props.row) }"
+                      >
+                        {{ props.row.stcKey ?? '—' }}
+                      </QTd>
+                    </template>
                     <template #body-cell-scheme="props">
-                      <QTd :props="props">{{ aggSchemeLabel(props.row.schemeKey) }}</QTd>
+                      <QTd
+                        :props="props"
+                        :class="{ 'bg-blue-1': isAggReviewRowSelected(props.row) }"
+                      >
+                        {{ aggSchemeLabel(props.row.schemeKey) }}
+                      </QTd>
+                    </template>
+                    <template #body-cell-stcSource="props">
+                      <QTd
+                        :props="props"
+                        :class="{ 'bg-blue-1': isAggReviewRowSelected(props.row) }"
+                      >
+                        {{ props.row.stcSource === 'MANUAL' ? 'ручной' : 'авто' }}
+                      </QTd>
                     </template>
                     <template #body-cell-nameStatus="props">
-                      <QTd :props="props">{{ aggNameStatusLabel(props.row.nameStatus) }}</QTd>
+                      <QTd
+                        :props="props"
+                        :class="{ 'bg-blue-1': isAggReviewRowSelected(props.row) }"
+                      >
+                        {{ aggNameStatusLabel(props.row.nameStatus) }}
+                      </QTd>
                     </template>
                     <template #body-cell-gridStatus="props">
-                      <QTd :props="props">{{ aggGridStatusLabel(props.row.gridStatus) }}</QTd>
+                      <QTd
+                        :props="props"
+                        class="cursor-pointer"
+                        :class="{ 'bg-blue-1': isAggReviewRowSelected(props.row) }"
+                        @click="selectAggReviewRow(props.row)"
+                      >
+                        {{ aggGridStatusLabel(props.row.gridStatus) }}
+                      </QTd>
+                    </template>
+                    <template #body-cell-domainDepth="props">
+                      <QTd
+                        :props="props"
+                        class="text-right"
+                        :class="{ 'bg-blue-1': isAggReviewRowSelected(props.row) }"
+                      >
+                        {{ props.row.domainDepth ?? '—' }}
+                      </QTd>
                     </template>
                   </FemsqTable>
                   <div
@@ -731,6 +819,86 @@
                   >
                     Нет AggRow — нажмите «Распознать cost» (читается Excel ∈ AGG, F5
                     подтянет обзор из БД).
+                  </div>
+                  <div
+                    v-if="selectedAggReviewRow"
+                    class="shrink-0 q-pa-sm q-mt-xs rounded-borders bg-grey-2 investment-programs-monf-agg__review-detail"
+                    data-test="investment-programs-monf-agg-review-detail"
+                  >
+                    <div class="text-subtitle2 q-mb-xs">
+                      Пункт
+                      <span v-if="selectedAggReviewRow.excelRow != null && selectedAggReviewRow.excelRow >= 0">
+                        · Excel {{ selectedAggReviewRow.excelRow }}
+                      </span>
+                      <span v-else-if="selectedAggReviewRow.gridStatus === 'HOLE'"> · дыра scope</span>
+                    </div>
+                    <div class="text-body2">
+                      <div>
+                        <span class="text-grey-7">Имя:</span>
+                        {{ selectedAggReviewRow.name || '—' }}
+                        <span v-if="selectedAggReviewRow.stcKey != null" class="q-ml-sm">
+                          · stc {{ selectedAggReviewRow.stcKey }}
+                        </span>
+                        <span class="q-ml-sm text-grey-7">
+                          ·
+                          {{
+                            selectedAggReviewRow.stcSource === 'MANUAL' ? 'ручной' : 'авто'
+                          }}
+                        </span>
+                      </div>
+                      <div>
+                        <span class="text-grey-7">Имя→домен:</span>
+                        {{ aggNameStatusLabel(selectedAggReviewRow.nameStatus) }}
+                        ·
+                        <span class="text-grey-7">Сетка:</span>
+                        {{ aggGridStatusLabel(selectedAggReviewRow.gridStatus) }}
+                      </div>
+                      <div>
+                        <span class="text-grey-7">Путь домена:</span>
+                        {{ selectedAggReviewRow.domainPath || '—' }}
+                        <span v-if="selectedAggReviewRow.domainDepth != null" class="q-ml-sm">
+                          · глубина {{ selectedAggReviewRow.domainDepth }}
+                        </span>
+                      </div>
+                      <div v-if="selectedAggReviewRow.missingParentKey != null">
+                        <span class="text-grey-7">Нет в AGG родителя:</span>
+                        {{ selectedAggReviewRow.missingParentName || selectedAggReviewRow.missingParentKey }}
+                        ({{ selectedAggReviewRow.missingParentKey }})
+                      </div>
+                      <div class="q-mt-xs text-weight-medium">
+                        {{ selectedAggReviewRow.actionHint || '—' }}
+                      </div>
+                      <div
+                        v-if="
+                          selectedAggReviewRow.id != null &&
+                          selectedAggReviewRow.excelRow != null &&
+                          selectedAggReviewRow.excelRow >= 0
+                        "
+                        class="row q-gutter-sm q-mt-sm"
+                      >
+                        <QBtn
+                          unelevated
+                          color="primary"
+                          no-caps
+                          dense
+                          label="Выбрать в домене…"
+                          :loading="aggDomainPickerBusy"
+                          data-test="investment-programs-monf-agg-pick-domain"
+                          @click="openAggDomainPicker(selectedAggReviewRow)"
+                        />
+                        <QBtn
+                          v-if="selectedAggReviewRow.stcSource === 'MANUAL'"
+                          flat
+                          dense
+                          no-caps
+                          color="grey-8"
+                          label="Сбросить к авто"
+                          :loading="aggDomainPickerBusy"
+                          data-test="investment-programs-monf-agg-reset-auto"
+                          @click="onResetAggRowToAuto(selectedAggReviewRow)"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </QTabPanel>
               </QTabPanels>
@@ -1072,6 +1240,111 @@
         </FemsqTable>
       </QTabPanel>
     </QTabPanels>
+
+    <QDialog
+      v-model="aggDomainPickerOpen"
+      persistent
+      data-test="investment-programs-monf-agg-domain-dialog"
+    >
+      <QCard
+        class="column no-wrap investment-programs-monf-agg-domain-card"
+        style="min-width: 640px; max-width: 960px; width: 92vw; height: 85vh"
+      >
+        <QCardSection class="row items-center q-pb-none shrink-0">
+          <div class="text-h6 col">Выбор пункта домена</div>
+          <QBtn flat round dense icon="close" v-close-popup />
+        </QCardSection>
+        <QCardSection class="shrink-0">
+          <div class="text-body2">
+            Строка Excel
+            <strong>{{ aggDomainPickerExcelRow ?? '—' }}</strong>
+            · «{{ aggDomainPickerFileName || '—' }}»
+          </div>
+          <div v-if="aggDomainPickerCurrentStc != null" class="text-caption text-grey-7">
+            Сейчас: stc {{ aggDomainPickerCurrentStc }}
+            <span v-if="aggDomainPickerAutoStc != null">
+              · авто {{ aggDomainPickerAutoStc }}
+            </span>
+          </div>
+          <QInput
+            v-model="aggDomainPickerFilter"
+            dense
+            outlined
+            clearable
+            class="q-mt-sm"
+            label="Поиск по имени / stcKey"
+            data-test="investment-programs-monf-agg-domain-filter"
+          />
+        </QCardSection>
+        <QCardSection class="col column q-pt-none" style="min-height: 0">
+          <div v-if="aggDomainPickerLoading" class="text-grey-7 q-pa-md">Загрузка дерева…</div>
+          <FemsqTreeList
+            v-else
+            class="col"
+            style="min-height: 0; height: 100%"
+            :nodes="aggDomainPickerTree"
+            node-key="key"
+            children-key="children"
+            leaf-key="leaf"
+            :columns="aggDomainPickerColumns"
+            expand-on-click
+            fill
+            v-model:selected-key="aggDomainPickerSelectedKey"
+            v-model:expanded-keys="aggDomainPickerExpandedKeys"
+            data-test="investment-programs-monf-agg-domain-tree"
+          >
+            <template #empty>Нет узлов (проверьте сеть затрат)</template>
+          </FemsqTreeList>
+        </QCardSection>
+        <QCardSection
+          v-if="aggDomainPickerSelectedNode"
+          class="shrink-0 bg-grey-2 investment-programs-monf-agg-domain-names"
+          data-test="investment-programs-monf-agg-domain-names"
+        >
+          <div class="text-subtitle2">
+            Выбран: stc {{ aggDomainPickerSelectedNode.stcKey }} ·
+            {{ aggDomainPickerSelectedNode.label }}
+          </div>
+          <div class="text-caption text-grey-8 q-mt-xs">Имена (для распознавания Excel)</div>
+          <ul
+            v-if="aggDomainPickerSelectedNames.length"
+            class="investment-programs-monf-agg-domain-names__list q-mt-xs q-mb-none"
+          >
+            <li
+              v-for="(nm, idx) in aggDomainPickerSelectedNames"
+              :key="nm + '-' + idx"
+              class="investment-programs-monf-agg-domain-names__item"
+            >
+              {{ nm }}
+            </li>
+          </ul>
+          <div v-else class="text-caption text-grey-7 q-mt-xs">—</div>
+        </QCardSection>
+        <QCardActions align="right" class="shrink-0">
+          <QBtn flat no-caps label="Отмена" v-close-popup />
+          <QBtn
+            flat
+            no-caps
+            color="grey-8"
+            label="Сбросить к авто"
+            :loading="aggDomainPickerBusy"
+            :disable="aggDomainPickerRowId == null"
+            data-test="investment-programs-monf-agg-domain-reset"
+            @click="onConfirmAggDomainReset"
+          />
+          <QBtn
+            unelevated
+            no-caps
+            color="primary"
+            label="Выбрать"
+            :loading="aggDomainPickerBusy"
+            :disable="aggDomainPickerSelectedNode == null || aggDomainPickerRowId == null"
+            data-test="investment-programs-monf-agg-domain-apply"
+            @click="onConfirmAggDomainPick"
+          />
+        </QCardActions>
+      </QCard>
+    </QDialog>
   </div>
 </template>
 
@@ -1079,11 +1352,15 @@
 /**
  * Вкладка «Загрузка помесячных планов» — раскладка §6.13.3 (Файл / Покрытие / Настройки).
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import {
   QBanner,
   QBtn,
+  QCard,
+  QCardActions,
+  QCardSection,
   QChip,
+  QDialog,
   QInput,
   QSelect,
   QTab,
@@ -1097,9 +1374,12 @@ import {
 import {
   FemsqCardStrip,
   FemsqTable,
+  FemsqTreeList,
   actionsColumn,
   formatMln,
-  type FemsqTableColumn
+  type FemsqTableColumn,
+  type FemsqTreeKey,
+  type FemsqTreeListColumn
 } from 'fequlib';
 
 import { useIpgLeavesStore } from '@/stores/ipg-leaves';
@@ -1136,6 +1416,7 @@ import {
   fetchImpIpgLoadMonfRowRevs,
   fetchImpIpgLoadMonfRows,
   fetchImpIpgLoadMonfShs,
+  setImpIpgLoadMonfAggRowStc,
   updateImpIpgLoadMonfAgg,
   updateImpIpgLoadMonfSh,
   type ImpIpgLoadMonfAggDto,
@@ -1201,6 +1482,8 @@ const aggCostRows = ref<ImpIpgLoadMonfAggRowDto[]>([]);
 const aggBusy = ref(false);
 /** Внутренние вкладки AGG: окна vs обзор распознавания. */
 const aggInnerTab = ref<'windows' | 'review'>('windows');
+/** Выбранная строка обзора (панель детали). */
+const selectedAggReviewKey = ref<string | null>(null);
 const aggForm = reactive({
   editId: null as number | null,
   schemeKey: null as number | null,
@@ -1210,8 +1493,29 @@ const aggForm = reactive({
   note: ''
 });
 
-/** Строка обзора cost с ключом для FemsqTable. */
-type AggCostReviewViewRow = ImpIpgMonfAggCostReviewRowDto & { reviewKey: string };
+/** Строка обзора cost с ключом для FemsqTable + insight. */
+type AggCostReviewViewRow = ImpIpgMonfAggCostReviewRowDto & {
+  reviewKey: string;
+  id?: number | null;
+  stcSource?: string | null;
+  stcAutoKey?: number | null;
+  domainPath?: string | null;
+  domainDepth?: number | null;
+  missingParentKey?: number | null;
+  missingParentName?: string | null;
+  actionHint?: string | null;
+};
+
+/** Узел дерева выбора домена (модалки). */
+type AggDomainPickerNode = {
+  key: number;
+  stcKey: number;
+  label: string;
+  names: string[];
+  parentKey: number | null;
+  leaf?: boolean;
+  children?: AggDomainPickerNode[];
+};
 
 /**
  * Обзор из AggRow (БД) + синтетика WARN_FILTER из последнего recognize.
@@ -1229,17 +1533,35 @@ const aggCostReviewRows = computed<AggCostReviewViewRow[]>(() => {
       gridStatus: row.gridStatus,
       aggNum: window?.num ?? null,
       schemeKey: window?.schemeKey ?? null,
-      reviewKey: `ar-${row.id}`
+      id: row.id,
+      stcSource: row.stcSource ?? 'AUTO',
+      stcAutoKey: row.stcAutoKey,
+      domainPath: row.domainPath,
+      domainDepth: row.domainDepth,
+      missingParentKey: row.missingParentKey,
+      missingParentName: row.missingParentName,
+      actionHint: row.actionHint,
+      // excelRow стабилен; id меняется после setAggRowStc (clear+insert).
+      reviewKey: aggReviewKeyForExcel(row.excelRow)
     };
   });
+  const holeKeys = new Set(
+    out.filter((r) => r.gridStatus === 'HOLE' && r.stcKey != null).map((r) => r.stcKey as number)
+  );
   const recognize = monfStore.aggCostRecognizeResult;
   if (recognize != null) {
     for (const row of recognize.rows) {
       if (row.nameStatus !== 'WARN_FILTER') {
         continue;
       }
+      if (row.stcKey != null && holeKeys.has(row.stcKey)) {
+        continue;
+      }
       out.push({
         ...row,
+        id: null,
+        stcSource: 'AUTO',
+        gridStatus: row.gridStatus === 'MISSING' ? 'HOLE' : row.gridStatus,
         reviewKey: `w-${row.stcKey ?? 'x'}-${row.nameStatus}`
       });
     }
@@ -1247,13 +1569,78 @@ const aggCostReviewRows = computed<AggCostReviewViewRow[]>(() => {
   return out;
 });
 
+const selectedAggReviewRow = computed(() => {
+  const key = selectedAggReviewKey.value;
+  if (key == null) {
+    return null;
+  }
+  return aggCostReviewRows.value.find((r) => r.reviewKey === key) ?? null;
+});
+
+/**
+ * Стабильный ключ строки обзора (не зависит от PK после clear+insert).
+ */
+function aggReviewKeyForExcel(excelRow: number): string {
+  return `ex-${excelRow}`;
+}
+
+/**
+ * Выделить строку обзора.
+ */
+function selectAggReviewRow(row: AggCostReviewViewRow): void {
+  selectedAggReviewKey.value = row.reviewKey;
+}
+
+/**
+ * Выделить строку по excelRow и прокрутить к ней (после модалки / F5).
+ */
+async function focusAggReviewByExcelRow(excelRow: number | null | undefined): Promise<void> {
+  if (excelRow == null) {
+    selectedAggReviewKey.value = null;
+    return;
+  }
+  const found = aggCostReviewRows.value.find((r) => r.excelRow === excelRow);
+  selectedAggReviewKey.value = found?.reviewKey ?? aggReviewKeyForExcel(excelRow);
+  await nextTick();
+  const el = document.querySelector(
+    `[data-test="investment-programs-monf-agg-review-excel-${excelRow}"]`
+  );
+  if (el instanceof HTMLElement) {
+    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+/**
+ * Клик по строке обзора AGG.
+ */
+function onAggReviewRowClick(_evt: Event, row: AggCostReviewViewRow): void {
+  selectAggReviewRow(row);
+}
+
+/**
+ * Подсветка выбранной строки обзора (QTable row-class + ячейки).
+ */
+function isAggReviewRowSelected(row: AggCostReviewViewRow): boolean {
+  return selectedAggReviewKey.value === row.reviewKey;
+}
+
+/**
+ * Класс строки обзора для QTable.
+ */
+function aggReviewRowClass(row: AggCostReviewViewRow): string {
+  return isAggReviewRowSelected(row)
+    ? 'bg-blue-1 investment-programs-monf-agg__review-row--selected'
+    : '';
+}
+
 /** Сводка chips: из AggRow (F5) или последнего recognize. */
 const aggCostSummary = computed(() => {
   const rows = aggCostRows.value;
   if (rows.length > 0) {
     return {
       inAggCount: rows.length,
-      stampedCount: rows.filter((r) => r.stcKey != null).length,
+      stampedCount: rows.filter((r) => r.stcKey != null && r.excelRow >= 0).length,
+      manualCount: rows.filter((r) => r.stcSource === 'MANUAL' && r.excelRow >= 0).length,
       skippedFilter: rows.filter((r) => r.nameStatus === 'FILTERED').length,
       ambiguousCount: rows.filter((r) => r.nameStatus === 'AMBIGUOUS').length
     };
@@ -1265,10 +1652,98 @@ const aggCostSummary = computed(() => {
   return {
     inAggCount: result.inAggCount,
     stampedCount: result.stampedCount,
+    manualCount: 0,
     skippedFilter: result.skippedFilter,
     ambiguousCount: result.ambiguousCount
   };
 });
+
+const aggDomainPickerOpen = ref(false);
+const aggDomainPickerBusy = ref(false);
+const aggDomainPickerLoading = ref(false);
+const aggDomainPickerFilter = ref('');
+const aggDomainPickerRowId = ref<number | null>(null);
+const aggDomainPickerExcelRow = ref<number | null>(null);
+const aggDomainPickerFileName = ref('');
+const aggDomainPickerCurrentStc = ref<number | null>(null);
+const aggDomainPickerAutoStc = ref<number | null>(null);
+const aggDomainPickerSelectedKey = ref<FemsqTreeKey | null>(null);
+/** Развёрнутые узлы — путь к текущему/выбранному stc. */
+const aggDomainPickerExpandedKeys = ref<FemsqTreeKey[]>([]);
+const aggDomainPickerFlat = ref<MonfLoadableStcNodeDto[]>([]);
+
+/** Узкая data-колонка stc справа (lib min=96px перебиваем CSS). */
+const AGG_DOMAIN_STC_COL_PX = 56;
+
+/**
+ * Дерево модалки: nav = Пункт (без ellipsis в lib), data = stc узкая справа;
+ * имена — списком под деревом (алфавит). Без H-scroll.
+ */
+const aggDomainPickerColumns: FemsqTreeListColumn<AggDomainPickerNode>[] = [
+  { name: 'label', label: 'Пункт', field: 'label', align: 'left' },
+  {
+    name: 'stcKey',
+    label: 'stc',
+    field: 'stcKey',
+    align: 'right',
+    width: `${AGG_DOMAIN_STC_COL_PX}px`
+  }
+];
+
+/**
+ * Дерево домена с фильтром по имени / ключу.
+ */
+const aggDomainPickerTree = computed(() => {
+  const q = aggDomainPickerFilter.value.trim().toLowerCase();
+  const flat = aggDomainPickerFlat.value;
+  if (!q) {
+    return buildAggDomainPickerTree(flat);
+  }
+  const matched = new Set<number>();
+  for (const n of flat) {
+    const hay = [
+      String(n.stcKey),
+      n.name ?? '',
+      ...(n.names ?? [])
+    ]
+      .join(' ')
+      .toLowerCase();
+    if (hay.includes(q)) {
+      matched.add(n.stcKey);
+      let p = n.parentKey ?? null;
+      const guard = new Set<number>();
+      while (p != null && guard.add(p)) {
+        matched.add(p);
+        const parent = flat.find((x) => x.stcKey === p);
+        p = parent?.parentKey ?? null;
+      }
+    }
+  }
+  return buildAggDomainPickerTree(flat.filter((n) => matched.has(n.stcKey)));
+});
+
+const aggDomainPickerSelectedNode = computed(() => {
+  const key = aggDomainPickerSelectedKey.value;
+  if (key == null) {
+    return null;
+  }
+  return findAggDomainPickerNode(aggDomainPickerTree.value, key);
+});
+
+/** Имена выбранного узла по алфавиту (ru, без учёта регистра). */
+const aggDomainPickerSelectedNames = computed(() => {
+  const names = aggDomainPickerSelectedNode.value?.names ?? [];
+  return sortAggDomainNames(names);
+});
+
+/**
+ * Сортировка имён узла для отображения в модалке.
+ */
+function sortAggDomainNames(names: readonly string[]): string[] {
+  return [...names].sort((a, b) =>
+    a.localeCompare(b, 'ru', { sensitivity: 'base', numeric: true })
+  );
+}
 
 const selectedLoadKey = computed(
   () => monfStore.filterLoadKey ?? store.selectedLoadKey
@@ -1544,12 +2019,61 @@ const canSaveSh = computed(
     shForm.endRow >= shForm.startRow
 );
 
-const canSaveAgg = computed(
-  () =>
-    monfStore.selectedId != null &&
-    aggForm.startRow > 0 &&
-    aggForm.endRow >= aggForm.startRow
-);
+/**
+ * Занятые schemeKey AGG-окон текущего Monf (кроме редактируемого).
+ * Ключ {@code 'null'} = блок «в целом по агенту».
+ */
+const occupiedAggSchemeKeys = computed(() => {
+  const out = new Set<string>();
+  for (const row of aggRows.value) {
+    if (aggForm.editId != null && row.id === aggForm.editId) {
+      continue;
+    }
+    out.add(row.schemeKey == null ? 'null' : String(row.schemeKey));
+  }
+  return out;
+});
+
+/** Опции схемы AGG: свободные + текущая при правке; пусто = «в целом». */
+const aggSchemeOptions = computed(() => {
+  const occupied = occupiedAggSchemeKeys.value;
+  const current =
+    aggForm.editId != null
+      ? aggForm.schemeKey == null
+        ? 'null'
+        : String(aggForm.schemeKey)
+      : null;
+  return schemeOptions.value.filter((opt) => {
+    const key = String(opt.value);
+    return !occupied.has(key) || key === current;
+  });
+});
+
+/** Можно ли оставить/выбрать «в целом по агенту» (scheme = null). */
+const canPickAggAgentWide = computed(() => {
+  const occupied = occupiedAggSchemeKeys.value;
+  if (!occupied.has('null')) {
+    return true;
+  }
+  return aggForm.editId != null && aggForm.schemeKey == null;
+});
+
+const canSaveAgg = computed(() => {
+  if (monfStore.selectedId == null) {
+    return false;
+  }
+  if (!(aggForm.startRow > 0 && aggForm.endRow >= aggForm.startRow)) {
+    return false;
+  }
+  const key = aggForm.schemeKey == null ? 'null' : String(aggForm.schemeKey);
+  if (occupiedAggSchemeKeys.value.has(key)) {
+    return false;
+  }
+  if (aggForm.schemeKey == null && !canPickAggAgentWide.value) {
+    return false;
+  }
+  return true;
+});
 
 const aliasColumns: FemsqTableColumn<IpgLdMOgAliasDto>[] = [
   { name: 'alias', label: 'Алиас', field: 'alias', align: 'left' },
@@ -1687,10 +2211,12 @@ const aggColumns: FemsqTableColumn<ImpIpgLoadMonfAggDto>[] = [
 
 const aggCostReviewColumns: FemsqTableColumn<AggCostReviewViewRow>[] = [
   { name: 'excelRow', label: 'Excel', field: 'excelRow', align: 'right' },
-  { name: 'name', label: 'Имя', field: 'name', align: 'left' },
+  { name: 'name', label: 'Имя файла', field: 'name', align: 'left' },
   { name: 'stcKey', label: 'stcKey', field: 'stcKey', align: 'right' },
-  { name: 'nameStatus', label: 'Имя', field: 'nameStatus', align: 'left' },
+  { name: 'stcSource', label: 'Источник', field: 'stcSource', align: 'left' },
+  { name: 'nameStatus', label: 'Имя→домен', field: 'nameStatus', align: 'left' },
   { name: 'gridStatus', label: 'Сетка', field: 'gridStatus', align: 'left' },
+  { name: 'domainDepth', label: 'Глуб.', field: 'domainDepth', align: 'right' },
   { name: 'aggNum', label: 'AGG №', field: 'aggNum', align: 'right' },
   { name: 'scheme', label: 'Схема', field: 'schemeKey', align: 'left' },
   {
@@ -1723,16 +2249,26 @@ function aggNameStatusLabel(status: string): string {
 }
 
 /**
- * Подпись статуса сетки (каркас до B1s).
+ * Подпись статуса сетки B1s (русификация таксономии).
  */
 function aggGridStatusLabel(status: string): string {
   switch (status) {
+    case 'MATCH':
     case 'OK':
-      return '✅ ок';
-    case 'PENDING':
-      return '… ожидает';
+      return '✓ путь соответствует';
+    case 'SHALLOWER':
+      return '↑ ближе (нет родителя в AGG)';
+    case 'DEEPER':
+      return '↓ дальше по ветви';
+    case 'SIDE':
+      return '↔ вне ветви опознанных';
+    case 'HOLE':
     case 'MISSING':
-      return '❌ нет в файле';
+      return '○ нет в файле (дыра)';
+    case 'DUP':
+      return '⧉ дубль stcKey';
+    case 'PENDING':
+      return '· сетка не считалась (имя)';
     default:
       return status;
   }
@@ -2447,17 +2983,53 @@ async function onProgPrepMonf(): Promise<void> {
     $q.notify({ type: 'warning', message: 'Укажите путь Excel' });
     return;
   }
-  const lastRecognize = monfStore.aggCostRecognizeResult;
-  if (
-    lastRecognize != null &&
-    lastRecognize.inAggCount > 0 &&
-    lastRecognize.stampedCount === 0
-  ) {
-    $q.notify({
-      type: 'warning',
-      message:
-        'Последнее «Распознать cost» дало 0 штампов — подготовка продолжится с soft WARN'
+  const dataRows = aggCostRows.value.filter((r) => r.excelRow >= 0);
+  const stamped = dataRows.filter((r) => r.stcKey != null).length;
+  const manual = dataRows.filter((r) => r.stcSource === 'MANUAL').length;
+  const unresolved = dataRows.filter(
+    (r) => r.nameStatus === 'NONE' || r.nameStatus === 'AMBIGUOUS'
+  ).length;
+  const softGrid = dataRows.filter(
+    (r) =>
+      r.gridStatus === 'SHALLOWER' ||
+      r.gridStatus === 'DEEPER' ||
+      r.gridStatus === 'DUP' ||
+      r.gridStatus === 'SIDE'
+  ).length;
+  if (dataRows.length > 0) {
+    const ok = await new Promise<boolean>((resolve) => {
+      $q.dialog({
+        title: 'Подготовить — принять сопоставление?',
+        message:
+          `Текущий обзор AggRow будет входом ProgPrep (ответственность оператора).\n` +
+          `Штамп ${stamped}/${dataRows.length}, ручных ${manual}` +
+          (unresolved > 0 ? `, нераспознанных ${unresolved}` : '') +
+          (softGrid > 0 ? `, сетка≠MATCH ${softGrid}` : '') +
+          `.\nПродолжить?`,
+        cancel: { flat: true, label: 'Отмена', noCaps: true },
+        ok: { unelevated: true, label: 'Подготовить', color: 'primary', noCaps: true },
+        persistent: true
+      })
+        .onOk(() => resolve(true))
+        .onCancel(() => resolve(false))
+        .onDismiss(() => resolve(false));
     });
+    if (!ok) {
+      return;
+    }
+  } else {
+    const lastRecognize = monfStore.aggCostRecognizeResult;
+    if (
+      lastRecognize != null &&
+      lastRecognize.inAggCount > 0 &&
+      lastRecognize.stampedCount === 0
+    ) {
+      $q.notify({
+        type: 'warning',
+        message:
+          'Последнее «Распознать cost» дало 0 штампов — подготовка продолжится с soft WARN'
+      });
+    }
   }
   try {
     await saveMonfForm();
@@ -2473,6 +3045,199 @@ async function onProgPrepMonf(): Promise<void> {
   } catch {
     $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка подготовки Monf' });
   }
+}
+
+/**
+ * Открыть модалку выбора пункта домена для строки обзора.
+ */
+async function openAggDomainPicker(row: AggCostReviewViewRow): Promise<void> {
+  if (row.id == null || row.excelRow == null || row.excelRow < 0) {
+    return;
+  }
+  aggDomainPickerRowId.value = row.id;
+  aggDomainPickerExcelRow.value = row.excelRow;
+  aggDomainPickerFileName.value = row.name ?? '';
+  aggDomainPickerCurrentStc.value = row.stcKey ?? null;
+  aggDomainPickerAutoStc.value = row.stcAutoKey ?? null;
+  aggDomainPickerSelectedKey.value = row.stcKey ?? null;
+  aggDomainPickerFilter.value = '';
+  aggDomainPickerExpandedKeys.value = [];
+  aggDomainPickerOpen.value = true;
+  aggDomainPickerLoading.value = true;
+  try {
+    aggDomainPickerFlat.value = await fetchMonfLoadableStCosts();
+    aggDomainPickerExpandedKeys.value = buildAggDomainExpandPath(
+      aggDomainPickerFlat.value,
+      row.stcKey ?? null
+    );
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Не удалось загрузить дерево затрат'
+    });
+    aggDomainPickerOpen.value = false;
+  } finally {
+    aggDomainPickerLoading.value = false;
+  }
+}
+
+/**
+ * Применить выбранный узел домена.
+ */
+async function onConfirmAggDomainPick(): Promise<void> {
+  const id = aggDomainPickerRowId.value;
+  const node = aggDomainPickerSelectedNode.value;
+  if (id == null || node == null) {
+    return;
+  }
+  const excelRow = aggDomainPickerExcelRow.value;
+  aggDomainPickerBusy.value = true;
+  try {
+    await setImpIpgLoadMonfAggRowStc({ id, stcKey: node.stcKey, resetToAuto: false });
+    await refreshAgg();
+    aggDomainPickerOpen.value = false;
+    await focusAggReviewByExcelRow(excelRow);
+    $q.notify({ type: 'positive', message: `Строка → stc ${node.stcKey} (ручной)` });
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка выбора домена'
+    });
+  } finally {
+    aggDomainPickerBusy.value = false;
+  }
+}
+
+/**
+ * Сброс к авто из модалки.
+ */
+async function onConfirmAggDomainReset(): Promise<void> {
+  const id = aggDomainPickerRowId.value;
+  if (id == null) {
+    return;
+  }
+  await applyAggRowResetToAuto(id, aggDomainPickerExcelRow.value);
+  aggDomainPickerOpen.value = false;
+}
+
+/**
+ * Сброс к авто из панели детали.
+ */
+async function onResetAggRowToAuto(row: AggCostReviewViewRow): Promise<void> {
+  if (row.id == null) {
+    return;
+  }
+  await applyAggRowResetToAuto(row.id, row.excelRow);
+}
+
+/**
+ * Сброс AggRow к авто-штампу по имени.
+ */
+async function applyAggRowResetToAuto(
+  id: number,
+  excelRow: number | null | undefined
+): Promise<void> {
+  aggDomainPickerBusy.value = true;
+  try {
+    await setImpIpgLoadMonfAggRowStc({ id, resetToAuto: true });
+    await refreshAgg();
+    await focusAggReviewByExcelRow(excelRow);
+    $q.notify({ type: 'positive', message: 'Сброшено к авто-распознаванию' });
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка сброса'
+    });
+  } finally {
+    aggDomainPickerBusy.value = false;
+  }
+}
+
+/**
+ * Ключи предков (и сам узел) для авто-раскрытия пути в модалке.
+ */
+function buildAggDomainExpandPath(
+  flat: MonfLoadableStcNodeDto[],
+  stcKey: number | null
+): FemsqTreeKey[] {
+  if (stcKey == null) {
+    const roots = flat.filter((n) => n.parentKey == null).map((n) => n.stcKey);
+    return roots.length > 0 ? roots : [];
+  }
+  const byKey = new Map(flat.map((n) => [n.stcKey, n]));
+  const path: FemsqTreeKey[] = [];
+  let cur: number | null = stcKey;
+  const guard = new Set<number>();
+  while (cur != null && guard.add(cur)) {
+    path.push(cur);
+    cur = byKey.get(cur)?.parentKey ?? null;
+  }
+  return path.reverse();
+}
+
+/**
+ * Плоский monfLoadable → дерево для FemsqTreeList.
+ */
+function buildAggDomainPickerTree(flat: MonfLoadableStcNodeDto[]): AggDomainPickerNode[] {
+  const byKey = new Map<number, AggDomainPickerNode>();
+  for (const n of flat) {
+    const names = sortAggDomainNames((n.names ?? []).filter((s) => s && s.trim()));
+    const primary = n.name?.trim() || names[0] || `stc ${n.stcKey}`;
+    byKey.set(n.stcKey, {
+      key: n.stcKey,
+      stcKey: n.stcKey,
+      label: primary,
+      names: names.length > 0 ? names : [primary],
+      parentKey: n.parentKey ?? null,
+      children: []
+    });
+  }
+  const roots: AggDomainPickerNode[] = [];
+  for (const node of byKey.values()) {
+    const parent = node.parentKey != null ? byKey.get(node.parentKey) : null;
+    if (parent != null) {
+      parent.children = parent.children ?? [];
+      parent.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+  const markLeaf = (node: AggDomainPickerNode): void => {
+    if (!node.children || node.children.length === 0) {
+      node.leaf = true;
+      delete node.children;
+      return;
+    }
+    node.leaf = false;
+    for (const c of node.children) {
+      markLeaf(c);
+    }
+  };
+  for (const r of roots) {
+    markLeaf(r);
+  }
+  return roots;
+}
+
+/**
+ * Поиск узла в дереве выбора домена.
+ */
+function findAggDomainPickerNode(
+  nodes: AggDomainPickerNode[],
+  key: FemsqTreeKey
+): AggDomainPickerNode | null {
+  for (const n of nodes) {
+    if (n.key === key) {
+      return n;
+    }
+    if (n.children?.length) {
+      const found = findAggDomainPickerNode(n.children, key);
+      if (found != null) {
+        return found;
+      }
+    }
+  }
+  return null;
 }
 
 async function onCompareMonf(): Promise<void> {
@@ -2646,5 +3411,85 @@ onMounted(async () => {
   border-radius: 4px;
   padding: 12px;
   min-height: 8rem;
+}
+
+:deep(.investment-programs-monf-agg__review-row--selected) {
+  outline: 1px solid rgba(25, 118, 210, 0.45);
+}
+
+.investment-programs-monf-agg-domain-names__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 8.5rem;
+  overflow: auto;
+}
+
+.investment-programs-monf-agg-domain-names__item {
+  padding: 0.15rem 0;
+  line-height: 1.35;
+  word-break: break-word;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.investment-programs-monf-agg-domain-names__item:last-child {
+  border-bottom: none;
+}
+
+/*
+ * Пункт = nav (растягивается); stc = узкая data справа.
+ * Lib data min=96px → перебиваем, иначе H-scroll.
+ */
+.investment-programs-monf-agg-domain-card :deep(.femsq-tree-list) {
+  --fequlib-tree-list-data-min-width: 56px;
+}
+
+.investment-programs-monf-agg-domain-card :deep(.femsq-tree-list__scroll) {
+  overflow-x: hidden;
+}
+
+.investment-programs-monf-agg-domain-card :deep(.femsq-tree-list__line) {
+  width: 100%;
+  min-width: 0 !important;
+}
+
+.investment-programs-monf-agg-domain-card :deep(.femsq-tree-list__nav) {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  max-width: none;
+  min-width: 0;
+}
+
+.investment-programs-monf-agg-domain-card :deep(.femsq-tree-list__nav-label) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.investment-programs-monf-agg-domain-card :deep(.femsq-tree-list__resize--zone) {
+  display: none;
+}
+
+.investment-programs-monf-agg-domain-card :deep(.femsq-tree-list__data) {
+  flex: 0 0 56px !important;
+  width: 56px !important;
+  min-width: 56px !important;
+  max-width: 56px;
+  grid-template-columns: 56px !important;
+}
+
+.investment-programs-monf-agg-domain-card :deep(.femsq-tree-list__data .femsq-tree-list__cell) {
+  width: 56px !important;
+  min-width: 0 !important;
+  max-width: 56px;
+  padding-inline: 2px 4px;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+
+.investment-programs-monf-agg-domain-card :deep(.femsq-tree-list__data .femsq-tree-list__resize) {
+  display: none;
 }
 </style>
