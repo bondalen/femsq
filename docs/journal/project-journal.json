@@ -3,7 +3,7 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-10"
+      "lastUpdated": "2026-12-11"
     },
     "sessions": [
       {
@@ -1171,7 +1171,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-10",
+            "lastUpdated": "2026-12-11",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1200,6 +1200,600 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 UI full-cycle smoke monf3 — Apply abort (perf). № log-2026-12-11-016",
+                "log-attributes": {
+                  "id": "log-2026-12-11-016",
+                  "timestamp": "2026-12-11T16:46:00+03:00",
+                  "level": "warning",
+                  "effort": "1.5h",
+                  "status": "paused",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "UI",
+                    "smoke",
+                    "Apply",
+                    "perf",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-66912-ui-full-cycle-smoke.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Полный UI-цикл monf3; Apply прерван",
+                    "details": "Parse/Prep/Verify/Compare ✅. Apply ~31м на upsertLmMnCell (new JDBC на ячейку) — kill Boot. utPl=206 частично записан.",
+                    "outcome": "Блокер perf Apply; next — batch LmMn / одна connection, не повтор длинного Apply."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.12.5 smoke ProgPrep «Ход» (completed). № log-2026-12-11-015",
+                "log-attributes": {
+                  "id": "log-2026-12-11-015",
+                  "timestamp": "2026-12-11T15:40:00+03:00",
+                  "level": "info",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "Ход",
+                    "smoke",
+                    "ProgPrep",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-669125-progprep-hod-smoke.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-66912-progprep-hod-inventory.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Smoke TRIPLET+ALL monf3 после поднятия Boot",
+                    "details": "ALL ~242с stc=29; TRIPLET restore; маркеры G′/H/блоки/PART; без D row; скрин 669125; §6.6.9.12 закрыт.",
+                    "outcome": "6.6.9.12.5 ✅; next хвост .9 / 6.10.6.4 Compare."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.12.4 G/H/блоки/PART лог «Ход» (completed). № log-2026-12-11-014",
+                "log-attributes": {
+                  "id": "log-2026-12-11-014",
+                  "timestamp": "2026-12-11T15:10:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "Ход",
+                    "G",
+                    "H",
+                    "PART",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-66912-progprep-hod-inventory.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "G′/H/блоки/PART — RU-сводки «Ход»",
+                    "details": "MonfGhpHodLog; H Result +quantum/author; G′ даже при 0; блоки «уже были»; PART к записи/вне профиля; unit 7.",
+                    "outcome": "6.6.9.12.4 ✅; next 6.6.9.12.5 smoke TRIPLET+ALL."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.12.3 F лог «Ход» (completed). № log-2026-12-11-013",
+                "log-attributes": {
+                  "id": "log-2026-12-11-013",
+                  "timestamp": "2026-12-11T15:00:00+03:00",
+                  "level": "info",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "Ход",
+                    "F",
+                    "корзина4",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-66912-progprep-hod-inventory.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "F Прочее / нераспознанное — классификация",
+                    "details": "MonfFHodLog: PENDING/COST_FILTERED/доноры/сироты · разрез fSh; не путать с D; unit 1.",
+                    "outcome": "6.6.9.12.3 ✅; next 6.6.9.12.4 G/H/блоки/PART."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.12.2 C/D лог «Ход» (completed). № log-2026-12-11-012",
+                "log-attributes": {
+                  "id": "log-2026-12-11-012",
+                  "timestamp": "2026-12-11T14:55:00+03:00",
+                  "level": "info",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "Ход",
+                    "C",
+                    "D",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-66912-progprep-hod-inventory.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "L2 C/D — RU + top кодов",
+                    "details": "MonfCdHodLog; C без построчных проблем; D промахи top по коду + корзина 2; unit 2.",
+                    "outcome": "6.6.9.12.2 ✅; next 6.6.9.12.3 F лог."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.12.1 B2 L2 лог «Ход» (completed). № log-2026-12-11-011",
+                "log-attributes": {
+                  "id": "log-2026-12-11-011",
+                  "timestamp": "2026-12-11T14:50:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "Ход",
+                    "B2",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-66912-progprep-hod-inventory.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "L2 Перенос на стройки — RU-сводка",
+                    "details": "MonfB2HodLog: ∪/COST/по stc/схемам/строек с·без COST/PENDING; без whitelist jargon; unit 2.",
+                    "outcome": "6.6.9.12.1 ✅; next 6.6.9.12.2 C/D лог."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.13.5 smoke 2→1 / §6.6.9.13 закрыт (completed). № log-2026-12-11-010",
+                "log-attributes": {
+                  "id": "log-2026-12-11-010",
+                  "timestamp": "2026-12-11T14:45:00+03:00",
+                  "level": "info",
+                  "effort": "0.9h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "smoke",
+                    "accept-lim",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-669135-passport-accept-smoke.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-progprep-four-baskets.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Smoke 051 очередь 2→1 + фикс persist accept",
+                    "details": "Фикстура 051-2006154/14129/22255; basket2 33→32; lim 0.63→0.631 SE M12; baseline dirty до SE; multi donors в корз.4; note 669135.",
+                    "outcome": "6.6.9.13.5 ✅; §6.6.9.13 закрыт; next 6.6.9.12 лог."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.13.4 «Ход» сводки корзин 2/4 (completed). № log-2026-12-11-009",
+                "log-attributes": {
+                  "id": "log-2026-12-11-009",
+                  "timestamp": "2026-12-11T14:35:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "Ход",
+                    "корзины",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-progprep-four-baskets.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Сводки корзин 2/4 в ProgPrep «Ход»",
+                    "details": "MonfPassportBasketLog; D=корзина2 (A/B+top коды), без простыни D row; F после PART=корзина4 по ролям; unit 3.",
+                    "outcome": "6.6.9.13.4 ✅; next 6.6.9.13.5 smoke."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.13.3 accept lim + SE (completed). № log-2026-12-11-008",
+                "log-attributes": {
+                  "id": "log-2026-12-11-008",
+                  "timestamp": "2026-12-11T14:25:00+03:00",
+                  "level": "info",
+                  "effort": "0.8h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "accept-lim",
+                    "SE",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-progprep-four-baskets.md",
+                      "docs/project/decisions/012-money-agg-axes.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Accept lim из ipgPn",
+                    "details": "MonfAcceptLimSe (δ→последний M, cascade влево); mutation acceptImpIpgLoadMonfPassportLim; PART rebind; FE кнопка; unit 6.",
+                    "outcome": "6.6.9.13.3 ✅; next 6.6.9.13.4 «Ход»; хвост SE PART↑."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.13.2 UI Паспорта rebind/АД-ИД (completed). № log-2026-12-11-007",
+                "log-attributes": {
+                  "id": "log-2026-12-11-007",
+                  "timestamp": "2026-12-11T14:20:00+03:00",
+                  "level": "info",
+                  "effort": "0.6h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "UI",
+                    "Паспорта",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-progprep-four-baskets.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "UI rebind + фильтр схем",
+                    "details": "Диалог смены ROOT-кандидата (локально); schemeKey/Name в GQL; фильтр АД/ИД; выделение строк; колонка схемы.",
+                    "outcome": "6.6.9.13.2 ✅; next 6.6.9.13.3 accept lim + SE."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.13.1 GraphQL корзины 2/4 (completed). № log-2026-12-11-006",
+                "log-attributes": {
+                  "id": "log-2026-12-11-006",
+                  "timestamp": "2026-12-11T14:15:00+03:00",
+                  "level": "info",
+                  "effort": "0.7h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "GraphQL",
+                    "Паспорта",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-progprep-four-baskets.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Контракт корзин 2 и 4",
+                    "details": "MonfPassportBaskets + Service; query impIpgLoadMonfPassportBaskets; FE fetch + refresh после ProgPrep; unit 4/4.",
+                    "outcome": "6.6.9.13.1 ✅; next 6.6.9.13.2 rebind/polish."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.13.0a конвейер E→G′→D (completed). № log-2026-12-11-005",
+                "log-attributes": {
+                  "id": "log-2026-12-11-005",
+                  "timestamp": "2026-12-11T14:05:00+03:00",
+                  "level": "info",
+                  "effort": "0.8h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "ProgPrep",
+                    "G′",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-progprep-four-baskets.md",
+                      "docs/project/decisions/013-utpl-branch-multi-defer.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Сдвиг G′ до D в ProgPrep",
+                    "details": "B→C → E → G′(код+≥2 og) → D(ipgPn, skip merged_into) → F→H…; stampRowsThroughC/stampIpgPn; F orphans без доноров; MonfDualBranchMergerTest 5/5.",
+                    "outcome": "6.6.9.13.0a ✅; next 6.6.9.13.1 GraphQL корзин; хвост filter→D."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.14.4 accept раскладки / §6.6.9.14 закрыт (completed). № log-2026-12-11-004",
+                "log-attributes": {
+                  "id": "log-2026-12-11-004",
+                  "timestamp": "2026-12-11T13:55:00+03:00",
+                  "level": "info",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "UI",
+                    "accept",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-ui-phases.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-612-ui-layout.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1204-c2-ldm-613-ui-polish.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Accept фазовой раскладки + канон §6.12",
+                    "details": "Checklist 9/9 monf3; иерархия §6.12/§6.13 → фазы+липкий тулбар; блок 6.6.9.14 закрыт.",
+                    "outcome": "6.6.9.14.4 ✅; next 6.6.9.13.0a."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.14.3 каркас Паспорта (completed). № log-2026-12-11-003",
+                "log-attributes": {
+                  "id": "log-2026-12-11-003",
+                  "timestamp": "2026-12-11T13:24:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "UI",
+                    "Паспорта",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-ui-phases.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-progprep-four-baskets.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Каркас фазы «Паспорта»",
+                    "details": "Бейджи корз.2/4, фильтры схемы/вида/ролей, FemsqTable колонок по эскизу four-baskets §4; accept/rebind disabled до 13.2/13.3. UI-smoke monf3.",
+                    "outcome": "6.6.9.14.3 ✅; next 6.6.9.14.4 accept раскладки."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.14.2 липкий тулбар Файл (completed). № log-2026-12-11-002",
+                "log-attributes": {
+                  "id": "log-2026-12-11-002",
+                  "timestamp": "2026-12-11T13:20:00+03:00",
+                  "level": "info",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "UI",
+                    "тулбар",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-ui-phases.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Липкий пайплайн на всём «Файл»",
+                    "details": "Meta+Разобрать/Подготовить/Проверить/Применить/Сравнить над фазами; pipelinePhaseHint; «Ход»=лог. UI-smoke monf3.",
+                    "outcome": "6.6.9.14.2 ✅; next 6.6.9.14.3 каркас Паспорта."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.14.1 фазы UI Файл (completed). № log-2026-12-11-001",
+                "log-attributes": {
+                  "id": "log-2026-12-11-001",
+                  "timestamp": "2026-12-11T13:15:00+03:00",
+                  "level": "info",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "tags": [
+                    "C2",
+                    "§6.6.9",
+                    "UI",
+                    "фазы",
+                    "LdM"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-ui-phases.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Перегруппировка вкладок Файл → фазы",
+                    "details": "IpgLoadMonfPanel: Параметры|Разбор|Статьи cost|Паспорта|Ход; AGG вынесен из Параметров; Разбор=Промежуточная|На проверку; stub Паспорта. UI-smoke monf3 на :5175.",
+                    "outcome": "6.6.9.14.1 ✅; next 6.6.9.14.2 липкий тулбар."
+                  }
+                ]
+              }
+            },
             {
               "log": {
                 "displayName": "C2 §6.6.9.11 разбор блоков AGG + ∪ (completed). № log-2026-12-10-005",

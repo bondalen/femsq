@@ -118,7 +118,7 @@
     </QTabs>
 
     <QTabPanels v-model="ldmOuterTab" animated class="bg-transparent col column">
-      <!-- Файл: Общая | Ход -->
+      <!-- Файл: Параметры | Разбор | Статьи cost | Паспорта | Ход (§6.6.9.14.1) -->
       <QTabPanel name="file" class="q-pa-none column fill-pane no-wrap">
         <QTabs
           v-model="fileInnerTab"
@@ -126,22 +126,143 @@
           class="text-primary shrink-0"
           data-test="investment-programs-monf-file-tabs"
         >
-          <QTab name="general" label="Общая" data-test="investment-programs-monf-tab-general" />
+          <QTab
+            name="params"
+            label="Параметры"
+            data-test="investment-programs-monf-tab-params"
+          />
+          <QTab
+            name="parse"
+            label="Разбор"
+            data-test="investment-programs-monf-tab-parse"
+          />
+          <QTab
+            name="cost"
+            label="Статьи cost"
+            data-test="investment-programs-monf-tab-cost"
+          />
+          <QTab
+            name="passports"
+            :label="passportsTabLabel"
+            data-test="investment-programs-monf-tab-passports"
+          />
           <QTab name="run" label="Ход" data-test="investment-programs-monf-tab-run" />
-          <QTab
-            name="staging"
-            label="Промежуточная"
-            data-test="investment-programs-monf-tab-staging"
-          />
-          <QTab
-            name="review"
-            label="На проверку"
-            data-test="investment-programs-monf-tab-review"
-          />
         </QTabs>
+        <!-- Липкий пайплайн на всём «Файл» (§6.6.9.14.2) -->
+        <div
+          class="shrink-0 q-px-xs q-pt-xs investment-programs-monf-pipeline"
+          data-test="investment-programs-monf-pipeline"
+        >
+        <div
+          class="row items-center no-wrap q-mb-xs shrink-0 investment-programs-monf-run-meta"
+          data-test="investment-programs-monf-run-meta"
+        >
+          <div
+            class="col ellipsis text-body2 investment-programs-apply-summary"
+            data-test="investment-programs-monf-run-header"
+            :title="monfRunHeader"
+          >
+            {{ monfRunHeader }}
+          </div>
+          <div
+            class="col-auto q-ml-sm text-body2 text-right investment-programs-apply-summary"
+            :class="monfSummaryToneClass"
+            data-test="investment-programs-monf-summary"
+          >
+            {{ monfRunFooter }}
+          </div>
+        </div>
+        <div
+          class="row items-stretch q-gutter-xs no-wrap shrink-0 q-mb-xs full-width investment-programs-load-toolbar investment-programs-monf-toolbar"
+          data-test="investment-programs-monf-toolbar"
+        >
+          <QBtn
+            class="col investment-programs-monf-toolbar__stage"
+            unelevated
+            color="secondary"
+            no-caps
+            :loading="monfStore.parsing"
+            :disable="!monfStore.selected || !monfForm.filePath || monfStore.busy"
+            data-test="investment-programs-monf-parse"
+            @click="onParseMonf"
+          >
+            <div class="column items-center justify-center no-wrap">
+              <div class="text-weight-medium">Разобрать</div>
+              <div class="investment-programs-monf-toolbar__hint">Excel → Row / RowRev</div>
+            </div>
+          </QBtn>
+          <QBtn
+            class="col investment-programs-monf-toolbar__stage"
+            outline
+            color="secondary"
+            no-caps
+            :loading="monfStore.progPrepping"
+            :disable="!monfStore.selected || !monfForm.filePath || monfStore.busy"
+            data-test="investment-programs-monf-progprep"
+            @click="onProgPrepMonf"
+          >
+            <div class="column items-center justify-center no-wrap">
+              <div class="text-weight-medium">Подготовить</div>
+              <div class="investment-programs-monf-toolbar__hint">коды, суммы, ROOT</div>
+            </div>
+          </QBtn>
+          <div
+            class="col column no-wrap investment-programs-monf-toolbar__write"
+            data-test="investment-programs-monf-write-stack"
+          >
+            <QBtn
+              class="col investment-programs-monf-toolbar__write-btn"
+              outline
+              color="secondary"
+              no-caps
+              dense
+              :loading="monfStore.applying"
+              :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
+              data-test="investment-programs-monf-apply-dry"
+              @click="onApplyMonfDry"
+            >
+              <span class="text-weight-medium ellipsis">Проверить · без записи</span>
+            </QBtn>
+            <QBtn
+              class="col investment-programs-monf-toolbar__write-btn investment-programs-monf-toolbar__apply"
+              unelevated
+              no-caps
+              dense
+              :loading="monfStore.applying"
+              :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
+              data-test="investment-programs-monf-apply"
+              @click="onApplyMonf"
+            >
+              <span class="text-weight-medium ellipsis">Применить · запись в план</span>
+            </QBtn>
+          </div>
+          <QBtn
+            class="col investment-programs-monf-toolbar__stage"
+            outline
+            color="primary"
+            no-caps
+            :loading="monfStore.comparing"
+            :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
+            data-test="investment-programs-monf-compare"
+            @click="onCompareMonf"
+          >
+            <div class="column items-center justify-center no-wrap">
+              <div class="text-weight-medium">Сравнить</div>
+              <div class="investment-programs-monf-toolbar__hint">Excel ↔ UtPl</div>
+            </div>
+          </QBtn>
+        </div>
+          <div
+            v-if="pipelinePhaseHint"
+            class="text-caption q-mt-xs investment-programs-muted"
+            data-test="investment-programs-monf-pipeline-hint"
+          >
+            {{ pipelinePhaseHint }}
+          </div>
+        </div>
         <QTabPanels v-model="fileInnerTab" animated class="bg-transparent col column">
-      <!-- Общая: поля + подвкладки (CRUD Monf — на полосе B) -->
-      <QTabPanel name="general" class="q-pa-none column fill-pane no-wrap">
+      <!-- 1. Параметры: поля + Алиасы/Окна/Заметка (§6.6.9.14) -->
+      <QTabPanel name="params" class="q-pa-none column fill-pane no-wrap">
         <template v-if="monfStore.selected">
           <div class="row q-col-gutter-sm shrink-0 investment-programs-monf-form">
             <div class="col-6">
@@ -214,17 +335,16 @@
           </div>
 
           <QTabs
-            v-model="generalSubTab"
+            v-model="paramsSubTab"
             dense
             class="text-primary shrink-0 q-mt-sm"
-            data-test="investment-programs-monf-general-subtabs"
+            data-test="investment-programs-monf-params-subtabs"
           >
             <QTab name="aliases" label="Алиасы филиалов" />
             <QTab name="fsh" label="Окна схем" />
-            <QTab name="agg" label="AGG cost" data-test="investment-programs-monf-tab-agg" />
             <QTab name="note" label="Заметка" data-test="investment-programs-monf-tab-note" />
           </QTabs>
-          <QTabPanels v-model="generalSubTab" animated class="bg-transparent col column">
+          <QTabPanels v-model="paramsSubTab" animated class="bg-transparent col column">
             <QTabPanel name="aliases" class="q-pa-none column fill-pane no-wrap">
               <div class="text-caption q-mb-xs shrink-0">
                 Зона агента
@@ -458,10 +578,19 @@
               </FemsqTable>
             </QTabPanel>
 
-            <QTabPanel
-              name="agg"
-              class="q-pa-none column fill-pane no-wrap investment-programs-monf-agg"
-            >
+          </QTabPanels>
+        </template>
+        <div v-else class="investment-programs-muted q-mt-sm">
+          Выберите карточку Monf или создайте новую строку (нужна сессия load).
+        </div>
+      </QTabPanel>
+
+      <!-- 3. Статьи cost (§6.6.9.14) -->
+      <QTabPanel
+        name="cost"
+        class="q-pa-none column fill-pane no-wrap investment-programs-monf-agg"
+        data-test="investment-programs-monf-tab-agg"
+      >
               <!-- Toolbar: действие + chips + справка -->
               <div
                 class="row items-center no-wrap q-gutter-xs q-mb-xs shrink-0"
@@ -902,134 +1031,28 @@
                   </div>
                 </QTabPanel>
               </QTabPanels>
-            </QTabPanel>
-          </QTabPanels>
-        </template>
-        <div v-else class="investment-programs-muted q-mt-sm">
-          Выберите карточку Monf или создайте новую строку (нужна сессия load).
-        </div>
       </QTabPanel>
 
-      <!-- Ход: контекст → пайплайн → лог последнего шага -->
-      <QTabPanel name="run" class="q-pa-none column fill-pane no-wrap">
-        <div
-          class="row items-center no-wrap q-mb-xs shrink-0 investment-programs-monf-run-meta"
-          data-test="investment-programs-monf-run-meta"
+      <!-- 2. Разбор: Промежуточная | На проверку (§6.6.9.14) -->
+      <QTabPanel name="parse" class="q-pa-none column fill-pane no-wrap">
+        <QTabs
+          v-model="parseSubTab"
+          dense
+          class="text-primary shrink-0"
+          data-test="investment-programs-monf-parse-subtabs"
         >
-          <div
-            class="col ellipsis text-body2 investment-programs-apply-summary"
-            data-test="investment-programs-monf-run-header"
-            :title="monfRunHeader"
-          >
-            {{ monfRunHeader }}
-          </div>
-          <div
-            class="col-auto q-ml-sm text-body2 text-right investment-programs-apply-summary"
-            :class="monfSummaryToneClass"
-            data-test="investment-programs-monf-summary"
-          >
-            {{ monfRunFooter }}
-          </div>
-        </div>
-        <div
-          class="row items-stretch q-gutter-xs no-wrap shrink-0 q-mb-xs full-width investment-programs-load-toolbar investment-programs-monf-toolbar"
-          data-test="investment-programs-monf-toolbar"
-        >
-          <QBtn
-            class="col investment-programs-monf-toolbar__stage"
-            unelevated
-            color="secondary"
-            no-caps
-            :loading="monfStore.parsing"
-            :disable="!monfStore.selected || !monfForm.filePath || monfStore.busy"
-            data-test="investment-programs-monf-parse"
-            @click="onParseMonf"
-          >
-            <div class="column items-center justify-center no-wrap">
-              <div class="text-weight-medium">Разобрать</div>
-              <div class="investment-programs-monf-toolbar__hint">Excel → Row / RowRev</div>
-            </div>
-          </QBtn>
-          <QBtn
-            class="col investment-programs-monf-toolbar__stage"
-            outline
-            color="secondary"
-            no-caps
-            :loading="monfStore.progPrepping"
-            :disable="!monfStore.selected || !monfForm.filePath || monfStore.busy"
-            data-test="investment-programs-monf-progprep"
-            @click="onProgPrepMonf"
-          >
-            <div class="column items-center justify-center no-wrap">
-              <div class="text-weight-medium">Подготовить</div>
-              <div class="investment-programs-monf-toolbar__hint">коды, суммы, ROOT</div>
-            </div>
-          </QBtn>
-          <div
-            class="col column no-wrap investment-programs-monf-toolbar__write"
-            data-test="investment-programs-monf-write-stack"
-          >
-            <QBtn
-              class="col investment-programs-monf-toolbar__write-btn"
-              outline
-              color="secondary"
-              no-caps
-              dense
-              :loading="monfStore.applying"
-              :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
-              data-test="investment-programs-monf-apply-dry"
-              @click="onApplyMonfDry"
-            >
-              <span class="text-weight-medium ellipsis">Проверить · без записи</span>
-            </QBtn>
-            <QBtn
-              class="col investment-programs-monf-toolbar__write-btn investment-programs-monf-toolbar__apply"
-              unelevated
-              no-caps
-              dense
-              :loading="monfStore.applying"
-              :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
-              data-test="investment-programs-monf-apply"
-              @click="onApplyMonf"
-            >
-              <span class="text-weight-medium ellipsis">Применить · запись в план</span>
-            </QBtn>
-          </div>
-          <QBtn
-            class="col investment-programs-monf-toolbar__stage"
-            outline
-            color="primary"
-            no-caps
-            :loading="monfStore.comparing"
-            :disable="!monfStore.selected || monfForm.utPlKey == null || monfStore.busy"
-            data-test="investment-programs-monf-compare"
-            @click="onCompareMonf"
-          >
-            <div class="column items-center justify-center no-wrap">
-              <div class="text-weight-medium">Сравнить</div>
-              <div class="investment-programs-monf-toolbar__hint">Excel ↔ UtPl</div>
-            </div>
-          </QBtn>
-        </div>
-        <div
-          class="col column no-wrap investment-programs-load-log-wrap"
-          data-test="investment-programs-monf-log"
-        >
-          <div class="col scroll investment-programs-load-log">
-            <div class="audit-log-surface">
-              <div
-                v-if="monfStore.logHtml"
-                class="audit-log-html"
-                v-html="monfStore.logHtml"
-              />
-              <div v-else class="audit-log-empty text-body2">
-                Журнал появится после нажатия этапа. Каждый этап заменяет журнал целиком.
-              </div>
-            </div>
-          </div>
-        </div>
-      </QTabPanel>
-
+          <QTab
+            name="staging"
+            label="Промежуточная"
+            data-test="investment-programs-monf-tab-staging"
+          />
+          <QTab
+            name="review"
+            label="На проверку"
+            data-test="investment-programs-monf-tab-review"
+          />
+        </QTabs>
+        <QTabPanels v-model="parseSubTab" animated class="bg-transparent col column">
       <QTabPanel name="staging" class="q-pa-none column fill-pane no-wrap">
         <div class="text-caption q-px-sm q-pt-sm shrink-0">
           Основной staging после «Разобрать» (MASK / DETAIL, lim≠0). Excel-строка · код · имя · lim.
@@ -1069,6 +1092,283 @@
           />
         </div>
       </QTabPanel>
+        </QTabPanels>
+      </QTabPanel>
+
+      <!-- 4. Паспорта: каркас гридов 2+4 (§6.6.9.14.3 → данные в 13.1/13.2) -->
+      <QTabPanel
+        name="passports"
+        class="q-pa-none column fill-pane no-wrap"
+        data-test="investment-programs-monf-passports"
+      >
+        <div
+          class="row items-center no-wrap q-gutter-xs q-px-sm q-pt-sm shrink-0"
+          data-test="investment-programs-monf-passports-summary"
+        >
+          <div class="text-caption investment-programs-muted">После «Подготовить»</div>
+          <QChip
+            dense
+            size="sm"
+            outline
+            :color="passportBasket2Count > 0 ? 'warning' : 'grey-7'"
+            :label="`корз.2: ${passportBasket2Count}`"
+            data-test="investment-programs-monf-passports-badge-2"
+          />
+          <QChip
+            dense
+            size="sm"
+            outline
+            :color="passportBasket4Count > 0 ? 'secondary' : 'grey-7'"
+            :label="`корз.4: ${passportBasket4Count}`"
+            data-test="investment-programs-monf-passports-badge-4"
+          />
+          <QBtnToggle
+            v-model="passportSchemeFilter"
+            dense
+            unelevated
+            toggle-color="primary"
+            :options="passportSchemeFilterOptions"
+            data-test="investment-programs-monf-passports-scheme-filter"
+          />
+          <QInput
+            v-model="passportSearch"
+            dense
+            outlined
+            clearable
+            class="col"
+            label="Код / имя"
+            data-test="investment-programs-monf-passports-search"
+          />
+        </div>
+
+        <div
+          class="col column no-wrap q-px-sm q-pt-xs investment-programs-monf-passports-basket2"
+          data-test="investment-programs-monf-passports-basket2"
+        >
+          <div class="text-body2 text-weight-medium shrink-0">
+            Очередь паспортов · корзина 2
+          </div>
+          <div
+            class="row items-center no-wrap q-gutter-xs q-mb-xs shrink-0"
+            data-test="investment-programs-monf-passports-basket2-toolbar"
+          >
+            <QBtnToggle
+              v-model="passportBasket2View"
+              dense
+              unelevated
+              toggle-color="primary"
+              :options="passportBasket2ViewOptions"
+              data-test="investment-programs-monf-passports-basket2-view"
+            />
+            <QSpace />
+            <QBtn
+              flat
+              dense
+              no-caps
+              color="primary"
+              label="Обновить"
+              :disable="monfStore.selectedId == null"
+              :loading="passportBasketsLoading"
+              data-test="investment-programs-monf-passports-refresh"
+              @click="onRefreshPassports"
+            />
+            <QBtn
+              outline
+              dense
+              no-caps
+              color="secondary"
+              label="Сменить привязку"
+              :disable="!passportCanRebind"
+              data-test="investment-programs-monf-passports-rebind"
+              @click="openPassportRebind"
+            >
+              <QTooltip>
+                {{
+                  passportCanRebind
+                    ? 'Выбор ROOT-кандидата (локально до accept)'
+                    : 'Выберите строку вида A с кандидатами'
+                }}
+              </QTooltip>
+            </QBtn>
+            <QBtn
+              unelevated
+              dense
+              no-caps
+              color="primary"
+              label="Принять lim из ipgPn"
+              :disable="!passportCanAcceptLim"
+              :loading="passportAcceptLimLoading"
+              data-test="investment-programs-monf-passports-accept-lim"
+              @click="onAcceptPassportLim"
+            >
+              <QTooltip>
+                {{
+                  passportCanAcceptLim
+                    ? 'lim←SmTtl · SE месяцы · stamp ipgPn · PART'
+                    : 'Нужна строка вида A с привязкой staging'
+                }}
+              </QTooltip>
+            </QBtn>
+            <QBtn
+              flat
+              dense
+              no-caps
+              color="grey-8"
+              label="Открыть в Разборе"
+              data-test="investment-programs-monf-passports-open-parse"
+              @click="onOpenPassportsInParse"
+            />
+          </div>
+          <div
+            v-if="passportSelectedBasket2"
+            class="text-caption investment-programs-muted q-mb-xs shrink-0"
+            data-test="investment-programs-monf-passports-selection"
+          >
+            Выбрано: {{ passportSelectedBasket2.code || '—' }}
+            · {{ passportSelectedBasket2.ipgPnLabel || passportSelectedBasket2.status }}
+            <span v-if="passportSelectedBasket2.stagingLabel">
+              · {{ passportSelectedBasket2.stagingLabel }}
+            </span>
+          </div>
+          <div class="col column no-wrap">
+            <FemsqTable
+              class="col"
+              root-class="col"
+              dense
+              flat
+              bordered
+              fill
+              row-key="rowKey"
+              :rows="passportBasket2Rows"
+              :columns="passportBasket2Columns"
+              :row-class="passportBasket2RowClass"
+              data-test="investment-programs-monf-passports-basket2-table"
+              @row-click="onPassportBasket2RowClick"
+            />
+            <div
+              v-if="passportBasket2Rows.length === 0"
+              class="investment-programs-muted text-caption q-mt-xs shrink-0"
+              data-test="investment-programs-monf-passports-basket2-empty"
+            >
+              Пусто: выполните «Подготовить», затем «Обновить». Accept lim — 6.6.9.13.3.
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="col column no-wrap q-px-sm q-pb-sm q-pt-xs investment-programs-monf-passports-basket4"
+          data-test="investment-programs-monf-passports-basket4"
+        >
+          <div class="text-body2 text-weight-medium shrink-0">
+            Прочее / вне паспорта · корзина 4
+          </div>
+          <div
+            class="row items-center no-wrap q-gutter-xs q-mb-xs shrink-0"
+            data-test="investment-programs-monf-passports-basket4-toolbar"
+          >
+            <QBtnToggle
+              v-model="passportBasket4RoleFilter"
+              dense
+              unelevated
+              toggle-color="primary"
+              :options="passportBasket4RoleOptions"
+              data-test="investment-programs-monf-passports-basket4-roles"
+            />
+          </div>
+          <div class="col column no-wrap">
+            <FemsqTable
+              class="col"
+              root-class="col"
+              dense
+              flat
+              bordered
+              fill
+              row-key="rowKey"
+              :rows="passportBasket4Rows"
+              :columns="passportBasket4Columns"
+              :row-class="passportBasket4RowClass"
+              data-test="investment-programs-monf-passports-basket4-table"
+              @row-click="onPassportBasket4RowClick"
+            />
+            <div
+              v-if="passportBasket4Rows.length === 0"
+              class="investment-programs-muted text-caption q-mt-xs shrink-0"
+              data-test="investment-programs-monf-passports-basket4-empty"
+            >
+              Пусто в корзине 4 (или фильтр роли / схемы ничего не оставил).
+            </div>
+          </div>
+        </div>
+
+        <QDialog
+          v-model="passportRebindOpen"
+          persistent
+          data-test="investment-programs-monf-passports-rebind-dialog"
+        >
+          <QCard style="min-width: 28rem; max-width: 40rem">
+            <QCardSection class="text-subtitle2">
+              Сменить привязку staging
+            </QCardSection>
+            <QCardSection class="q-pt-none">
+              <div class="text-caption q-mb-sm investment-programs-muted">
+                {{ passportSelectedBasket2?.ipgPnLabel || passportSelectedBasket2?.code || '—' }}
+                · кандидатов {{ passportSelectedBasket2?.candidatesCount ?? 0 }}
+              </div>
+              <QSelect
+                v-model="passportRebindStagingKey"
+                dense
+                outlined
+                emit-value
+                map-options
+                clearable
+                label="ROOT-носитель"
+                :options="passportRebindOptions"
+                data-test="investment-programs-monf-passports-rebind-select"
+              />
+            </QCardSection>
+            <QCardActions align="right">
+              <QBtn
+                flat
+                no-caps
+                label="Отмена"
+                data-test="investment-programs-monf-passports-rebind-cancel"
+                @click="passportRebindOpen = false"
+              />
+              <QBtn
+                unelevated
+                no-caps
+                color="primary"
+                label="Применить"
+                data-test="investment-programs-monf-passports-rebind-apply"
+                @click="applyPassportRebind"
+              />
+            </QCardActions>
+          </QCard>
+        </QDialog>
+      </QTabPanel>
+
+      <!-- 5. Ход: полный лог (тулбар липкий на Файл, §6.6.9.14.2) -->
+      <QTabPanel name="run" class="q-pa-none column fill-pane no-wrap">
+        <div
+          class="col column no-wrap investment-programs-load-log-wrap"
+          data-test="investment-programs-monf-log"
+        >
+          <div class="col scroll investment-programs-load-log">
+            <div class="audit-log-surface">
+              <div
+                v-if="monfStore.logHtml"
+                class="audit-log-html"
+                v-html="monfStore.logHtml"
+              />
+              <div v-else class="audit-log-empty text-body2">
+                Журнал появится после нажатия этапа. Каждый этап заменяет журнал целиком.
+              </div>
+            </div>
+          </div>
+        </div>
+      </QTabPanel>
+
+
 
         </QTabPanels>
       </QTabPanel>
@@ -1356,6 +1656,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import {
   QBanner,
   QBtn,
+  QBtnToggle,
   QCard,
   QCardActions,
   QCardSection,
@@ -1363,6 +1664,7 @@ import {
   QDialog,
   QInput,
   QSelect,
+  QSpace,
   QTab,
   QTabPanel,
   QTabPanels,
@@ -1413,6 +1715,8 @@ import {
   deleteImpIpgLoadMonfSh,
   fetchImpIpgLoadMonfAggRows,
   fetchImpIpgLoadMonfAggs,
+  acceptImpIpgLoadMonfPassportLim,
+  fetchImpIpgLoadMonfPassportBaskets,
   fetchImpIpgLoadMonfRowRevs,
   fetchImpIpgLoadMonfRows,
   fetchImpIpgLoadMonfShs,
@@ -1424,7 +1728,10 @@ import {
   type ImpIpgLoadMonfRowDto,
   type ImpIpgLoadMonfRowRevDto,
   type ImpIpgLoadMonfShDto,
-  type ImpIpgMonfAggCostReviewRowDto
+  type ImpIpgMonfAggCostReviewRowDto,
+  type ImpIpgMonfPassportBasket2RowDto,
+  type ImpIpgMonfPassportBasket4RowDto,
+  type ImpIpgMonfPassportStagingRefDto
 } from '@/api/imp-ipg-load-monf-api';
 import { getOrganizationsLookup } from '@/api/organizations-api';
 import type { OrganizationLookupDto } from '@/types/files';
@@ -1435,8 +1742,462 @@ const utPlStore = useIpgUtPlStore();
 const $q = useQuasar();
 
 const ldmOuterTab = ref<'file' | 'coverage' | 'settings'>('file');
-const fileInnerTab = ref<'general' | 'run' | 'staging' | 'review'>('general');
-const generalSubTab = ref<'aliases' | 'fsh' | 'agg' | 'note'>('aliases');
+const fileInnerTab = ref<'params' | 'parse' | 'cost' | 'passports' | 'run'>('params');
+const paramsSubTab = ref<'aliases' | 'fsh' | 'note'>('aliases');
+const parseSubTab = ref<'staging' | 'review'>('staging');
+
+/** Подсказка липкого тулбара по текущей фазе «Файл» (§6.6.9.14.2). */
+const pipelinePhaseHint = computed(() => {
+  switch (fileInnerTab.value) {
+    case 'params':
+      return 'Фаза «Параметры»: настройте Monf, затем «Разобрать».';
+    case 'parse':
+      return 'Фаза «Разбор»: «Разобрать» → таблицы Промежуточная / На проверку.';
+    case 'cost':
+      return 'Фаза «Статьи cost»: сначала «Распознать cost» на этой вкладке, затем «Подготовить».';
+    case 'passports':
+      return 'Фаза «Паспорта»: после «Подготовить» — очередь ROOT↔ipgPn и accept lim (корзины 2/4).';
+    case 'run':
+      return 'Фаза «Ход»: полный журнал последнего шага; Проверить / Применить / Сравнить.';
+    default:
+      return '';
+  }
+});
+
+/** Сырые корзины с бэка (§6.6.9.13.1); фильтры / rebind UI — §6.6.9.13.2. */
+const passportBasket2All = ref<ImpIpgMonfPassportBasket2RowDto[]>([]);
+const passportBasket4All = ref<ImpIpgMonfPassportBasket4RowDto[]>([]);
+const passportBasketsLoading = ref(false);
+const passportSelectedBasket2Key = ref<string | null>(null);
+const passportSelectedBasket4Key = ref<string | null>(null);
+const passportRebindOpen = ref(false);
+const passportRebindStagingKey = ref<number | null>(null);
+const passportAcceptLimLoading = ref(false);
+const passportBasket2Count = computed(() => passportBasket2All.value.length);
+const passportBasket4Count = computed(() => passportBasket4All.value.length);
+const passportsTabLabel = computed(() => {
+  const b2 = passportBasket2Count.value;
+  const b4 = passportBasket4Count.value;
+  if (b2 === 0 && b4 === 0) {
+    return 'Паспорта';
+  }
+  return `Паспорта · 2:${b2} · 4:${b4}`;
+});
+const passportSchemeFilter = ref<'all' | 'ad' | 'id'>('all');
+const passportSchemeFilterOptions = [
+  { label: 'Все', value: 'all' },
+  { label: 'АД', value: 'ad' },
+  { label: 'ИД', value: 'id' }
+];
+const passportSearch = ref('');
+const passportBasket2View = ref<'all' | 'unbound' | 'noIpg'>('all');
+const passportBasket2ViewOptions = [
+  { label: 'Все', value: 'all' },
+  { label: 'Без привязки', value: 'unbound' },
+  { label: 'Нет пункта (B)', value: 'noIpg' }
+];
+const passportBasket4RoleFilter = ref<'all' | 'PENDING' | 'COST_FILTERED' | 'SKIP'>('all');
+const passportBasket4RoleOptions = [
+  { label: 'Все', value: 'all' },
+  { label: 'PENDING', value: 'PENDING' },
+  { label: 'COST_FILTERED', value: 'COST_FILTERED' },
+  { label: 'SKIP', value: 'SKIP' }
+];
+
+/**
+ * АД = Агентская, ИД = Инвестиционная (по имени ipgSh).
+ */
+function passportMatchesScheme(
+  schemeKey: number | null | undefined,
+  schemeName: string | null | undefined
+): boolean {
+  const filter = passportSchemeFilter.value;
+  if (filter === 'all') {
+    return true;
+  }
+  let nm = (schemeName ?? '').trim();
+  if (!nm && schemeKey != null) {
+    nm = store.schemes.find((s) => s.ipgsKey === schemeKey)?.ipgsNm ?? '';
+  }
+  if (!nm) {
+    return false;
+  }
+  if (filter === 'ad') {
+    return /агент/i.test(nm);
+  }
+  if (filter === 'id') {
+    return /инвест/i.test(nm);
+  }
+  return true;
+}
+
+const passportBasket2Rows = computed(() => {
+  const q = (passportSearch.value ?? '').trim().toLowerCase();
+  const view = passportBasket2View.value;
+  return passportBasket2All.value.filter((row) => {
+    if (view === 'unbound' && (row.view !== 'A' || row.stagingRowKey != null)) {
+      return false;
+    }
+    if (view === 'noIpg' && row.view !== 'B') {
+      return false;
+    }
+    if (!passportMatchesScheme(row.schemeKey, row.schemeName)) {
+      return false;
+    }
+    if (!q) {
+      return true;
+    }
+    const hay =
+      `${row.code ?? ''} ${row.ipgPnLabel ?? ''} ${row.stagingLabel ?? ''} ${row.schemeName ?? ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+});
+
+const passportBasket4Rows = computed(() => {
+  const q = (passportSearch.value ?? '').trim().toLowerCase();
+  const role = passportBasket4RoleFilter.value;
+  return passportBasket4All.value.filter((row) => {
+    if (role !== 'all' && row.role !== role) {
+      return false;
+    }
+    if (!passportMatchesScheme(row.schemeKey, row.schemeName)) {
+      return false;
+    }
+    if (!q) {
+      return true;
+    }
+    const hay =
+      `${row.code ?? ''} ${row.name ?? ''} ${row.hint ?? ''} ${row.role ?? ''} ${row.schemeName ?? ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+});
+
+const passportSelectedBasket2 = computed(() => {
+  const key = passportSelectedBasket2Key.value;
+  if (key == null) {
+    return null;
+  }
+  return passportBasket2All.value.find((r) => r.rowKey === key) ?? null;
+});
+
+const passportCanRebind = computed(() => {
+  const row = passportSelectedBasket2.value;
+  return row != null && row.view === 'A' && row.candidatesCount > 0;
+});
+
+const passportCanAcceptLim = computed(() => {
+  const row = passportSelectedBasket2.value;
+  return (
+    row != null &&
+    row.view === 'A' &&
+    row.ipgpKey != null &&
+    row.stagingRowKey != null &&
+    monfStore.selectedId != null
+  );
+});
+
+const passportRebindOptions = computed(() => {
+  const row = passportSelectedBasket2.value;
+  if (row == null) {
+    return [];
+  }
+  return row.candidates.map((c) => ({
+    label: c.label,
+    value: c.rowKey
+  }));
+});
+
+const passportBasket2Columns: FemsqTableColumn<ImpIpgMonfPassportBasket2RowDto>[] = [
+  { name: 'code', label: 'Код', field: 'code', align: 'left', style: 'width: 8rem' },
+  {
+    name: 'schemeName',
+    label: 'Схема',
+    field: 'schemeName',
+    align: 'left',
+    style: 'width: 7rem',
+    format: (v: string | null) => v || '—'
+  },
+  { name: 'ipgPnLabel', label: 'ipgPn', field: 'ipgPnLabel', align: 'left' },
+  {
+    name: 'smTtl',
+    label: 'SmTtl',
+    field: 'smTtl',
+    align: 'right',
+    format: (v: number | null) => formatLimCell(v)
+  },
+  { name: 'stagingLabel', label: 'Привязка staging', field: 'stagingLabel', align: 'left' },
+  {
+    name: 'limExcel',
+    label: 'Lim Excel',
+    field: 'limExcel',
+    align: 'right',
+    format: (v: number | null) => formatLimCell(v)
+  },
+  {
+    name: 'delta',
+    label: 'δ Excel−ИП',
+    field: 'delta',
+    align: 'right',
+    format: (v: number | null) => formatLimCell(v)
+  },
+  {
+    name: 'candidatesCount',
+    label: 'Канд.',
+    field: 'candidatesCount',
+    align: 'right',
+    style: 'width: 4rem'
+  },
+  { name: 'status', label: 'Статус', field: 'status', align: 'left', style: 'width: 8rem' }
+];
+
+const passportBasket4Columns: FemsqTableColumn<ImpIpgMonfPassportBasket4RowDto>[] = [
+  {
+    name: 'excelRow',
+    label: 'Excel',
+    field: 'excelRow',
+    align: 'right',
+    style: 'width: 5rem'
+  },
+  {
+    name: 'schemeName',
+    label: 'Схема',
+    field: 'schemeName',
+    align: 'left',
+    style: 'width: 7rem',
+    format: (v: string | null) => v || '—'
+  },
+  { name: 'role', label: 'Роль', field: 'role', align: 'left', style: 'width: 8rem' },
+  { name: 'code', label: 'Код', field: 'code', align: 'left', style: 'width: 8rem' },
+  { name: 'name', label: 'Имя', field: 'name', align: 'left' },
+  {
+    name: 'limYear',
+    label: 'Lim',
+    field: 'limYear',
+    align: 'right',
+    format: (v: number | null) => formatLimCell(v)
+  },
+  {
+    name: 'stcKey',
+    label: 'stc',
+    field: 'stcKey',
+    align: 'right',
+    style: 'width: 4rem'
+  },
+  { name: 'hint', label: 'Подсказка', field: 'hint', align: 'left' }
+];
+
+/**
+ * Статус очереди после локального rebind.
+ */
+function passportBindStatus(
+  staging: ImpIpgMonfPassportStagingRefDto | null,
+  smTtl: number | null
+): { limExcel: number | null; delta: number | null; status: string } {
+  if (staging == null) {
+    return { limExcel: null, delta: null, status: 'нет привязки' };
+  }
+  const lim = staging.limYear;
+  if (lim == null || smTtl == null) {
+    return { limExcel: lim, delta: null, status: 'ок к accept' };
+  }
+  const delta = lim - smTtl;
+  return {
+    limExcel: lim,
+    delta,
+    status: Math.abs(delta) < 1e-12 ? 'ок к accept' : 'δ≠0'
+  };
+}
+
+/**
+ * Загрузить корзины 2/4 с бэка (§6.6.9.13.1).
+ */
+async function onRefreshPassports(): Promise<void> {
+  const monfKey = monfStore.selectedId;
+  if (monfKey == null) {
+    passportBasket2All.value = [];
+    passportBasket4All.value = [];
+    passportSelectedBasket2Key.value = null;
+    passportSelectedBasket4Key.value = null;
+    return;
+  }
+  passportBasketsLoading.value = true;
+  try {
+    const data = await fetchImpIpgLoadMonfPassportBaskets(monfKey);
+    passportBasket2All.value = data.basket2 ?? [];
+    passportBasket4All.value = data.basket4 ?? [];
+    if (
+      passportSelectedBasket2Key.value != null &&
+      !passportBasket2All.value.some((r) => r.rowKey === passportSelectedBasket2Key.value)
+    ) {
+      passportSelectedBasket2Key.value = null;
+    }
+    if (
+      passportSelectedBasket4Key.value != null &&
+      !passportBasket4All.value.some((r) => r.rowKey === passportSelectedBasket4Key.value)
+    ) {
+      passportSelectedBasket4Key.value = null;
+    }
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: error instanceof Error ? error.message : String(error)
+    });
+  } finally {
+    passportBasketsLoading.value = false;
+  }
+}
+
+/**
+ * Перейти в фазу «Разбор» (навигация; при выборе — excel row в подсказке).
+ */
+function onOpenPassportsInParse(): void {
+  fileInnerTab.value = 'parse';
+  parseSubTab.value = 'staging';
+  const b2 = passportSelectedBasket2.value;
+  const b4 = passportBasket4All.value.find(
+    (r) => r.rowKey === passportSelectedBasket4Key.value
+  );
+  const excel =
+    b2?.stagingExcelRow ?? b4?.excelRow ?? null;
+  if (excel != null) {
+    $q.notify({
+      type: 'info',
+      message: `Разбор: ориентир Excel row ${excel}`
+    });
+  }
+}
+
+/**
+ * Выделение строки корзины 2.
+ */
+function onPassportBasket2RowClick(
+  _evt: Event,
+  row: ImpIpgMonfPassportBasket2RowDto
+): void {
+  passportSelectedBasket2Key.value = row.rowKey;
+  passportSelectedBasket4Key.value = null;
+}
+
+/**
+ * Выделение строки корзины 4.
+ */
+function onPassportBasket4RowClick(
+  _evt: Event,
+  row: ImpIpgMonfPassportBasket4RowDto
+): void {
+  passportSelectedBasket4Key.value = row.rowKey;
+  passportSelectedBasket2Key.value = null;
+}
+
+/**
+ * CSS выделения строк корзин.
+ */
+function passportBasket2RowClass(row: ImpIpgMonfPassportBasket2RowDto): string {
+  return row.rowKey === passportSelectedBasket2Key.value ? 'bg-blue-1' : '';
+}
+
+/**
+ * CSS выделения строк корзины 4.
+ */
+function passportBasket4RowClass(row: ImpIpgMonfPassportBasket4RowDto): string {
+  return row.rowKey === passportSelectedBasket4Key.value ? 'bg-blue-1' : '';
+}
+
+/**
+ * Открыть диалог смены привязки.
+ */
+function openPassportRebind(): void {
+  const row = passportSelectedBasket2.value;
+  if (row == null || !passportCanRebind.value) {
+    return;
+  }
+  passportRebindStagingKey.value = row.stagingRowKey;
+  passportRebindOpen.value = true;
+}
+
+/**
+ * Принять lim из ipgPn (SmTtl) + SE + stamp (§6.6.9.13.3).
+ */
+async function onAcceptPassportLim(): Promise<void> {
+  const monfKey = monfStore.selectedId;
+  const row = passportSelectedBasket2.value;
+  if (
+    monfKey == null ||
+    row == null ||
+    row.view !== 'A' ||
+    row.ipgpKey == null ||
+    row.stagingRowKey == null
+  ) {
+    return;
+  }
+  passportAcceptLimLoading.value = true;
+  try {
+    const result = await acceptImpIpgLoadMonfPassportLim(
+      monfKey,
+      row.ipgpKey,
+      row.stagingRowKey
+    );
+    passportBasket2All.value = result.baskets?.basket2 ?? [];
+    passportBasket4All.value = result.baskets?.basket4 ?? [];
+    passportSelectedBasket2Key.value = null;
+    await refreshStagingTables();
+    $q.notify({
+      type: result.blocked ? 'warning' : 'positive',
+      message: result.message
+    });
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: error instanceof Error ? error.message : String(error)
+    });
+  } finally {
+    passportAcceptLimLoading.value = false;
+  }
+}
+
+/**
+ * Применить локальный rebind (до accept 13.3).
+ */
+function applyPassportRebind(): void {
+  const key = passportSelectedBasket2Key.value;
+  if (key == null) {
+    passportRebindOpen.value = false;
+    return;
+  }
+  const idx = passportBasket2All.value.findIndex((r) => r.rowKey === key);
+  if (idx < 0) {
+    passportRebindOpen.value = false;
+    return;
+  }
+  const row = passportBasket2All.value[idx];
+  const candKey = passportRebindStagingKey.value;
+  const staging =
+    candKey == null
+      ? null
+      : (row.candidates.find((c) => c.rowKey === candKey) ?? null);
+  const bind = passportBindStatus(staging, row.smTtl);
+  const next: ImpIpgMonfPassportBasket2RowDto = {
+    ...row,
+    stagingRowKey: staging?.rowKey ?? null,
+    stagingExcelRow: staging?.excelRow ?? null,
+    stagingShKey: staging?.shKey ?? null,
+    stagingLabel: staging?.label ?? null,
+    limExcel: bind.limExcel,
+    delta: bind.delta,
+    status: bind.status
+  };
+  const copy = passportBasket2All.value.slice();
+  copy[idx] = next;
+  passportBasket2All.value = copy;
+  passportRebindOpen.value = false;
+  $q.notify({
+    type: 'positive',
+    message: staging
+      ? `Привязка: ${staging.label} · ${bind.status}`
+      : 'Привязка снята'
+  });
+}
+
 const stagingRows = ref<ImpIpgLoadMonfRowDto[]>([]);
 const reviewRows = ref<ImpIpgLoadMonfRowRevDto[]>([]);
 
@@ -2483,7 +3244,7 @@ async function openCreateMonf(): Promise<void> {
     });
     syncMonfForm();
     ldmOuterTab.value = 'file';
-    fileInnerTab.value = 'general';
+    fileInnerTab.value = 'params';
     $q.notify({ type: 'positive', message: `Monf ${created.id} создан` });
   } catch {
     $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка создания Monf' });
@@ -2938,9 +3699,10 @@ async function onParseMonf(): Promise<void> {
         type: 'positive',
         message:
           `Разбор: Row=${result.loadedCount}, отсев≈${result.skippedCount}` +
-          ` · вкладки «Промежуточная» / «На проверку»`
+          ` · фаза «Разбор» · Промежуточная / На проверку`
       });
-      fileInnerTab.value = 'staging';
+      fileInnerTab.value = 'parse';
+      parseSubTab.value = 'staging';
     }
   } catch {
     $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка разбора Monf' });
@@ -3036,6 +3798,7 @@ async function onProgPrepMonf(): Promise<void> {
     const result = await monfStore.progPrep();
     syncMonfForm();
     await refreshStagingTables();
+    await onRefreshPassports();
     if (result) {
       $q.notify({
         type: result.hBlocked > 0 || result.problems.length > 0 ? 'warning' : 'positive',
@@ -3347,6 +4110,24 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.investment-programs-monf-pipeline {
+  border-bottom: 1px solid rgba(127, 127, 127, 0.25);
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+}
+
+/* Паспорта §6.6.9.14.3: ~60% очередь / ~40% аудит. */
+.investment-programs-monf-passports-basket2 {
+  flex: 3 1 0;
+  min-height: 0;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+}
+
+.investment-programs-monf-passports-basket4 {
+  flex: 2 1 0;
+  min-height: 0;
+}
+
 .investment-programs-monf-run-meta {
   min-height: 1.5rem;
   gap: 8px;

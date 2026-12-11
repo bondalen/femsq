@@ -57,6 +57,8 @@ public final class MonfAggBlocksLog {
 
     /**
      * Параметры разбора блоков для «Ход».
+     *
+     * @param profileKeys ключи PART-профиля ({@code TRIPLET}/{@code CUSTOM}); пусто = ALL
      */
     public record Input(
             List<ImpIpgLoadMonfAgg> windows,
@@ -64,12 +66,43 @@ public final class MonfAggBlocksLog {
             Map<Integer, String> nameByKey,
             Map<Integer, String> schemeNameByKey,
             String filterLabel,
+            Set<Integer> profileKeys,
             boolean reused,
             int skippedFilter,
             int ambiguous,
             List<String> warnLines,
             List<String> structureLines,
             boolean structureOk) {
+    }
+
+    /**
+     * Подпись фильтра для leaf «Ход».
+     */
+    public static String formatFilterLabel(MonfStcFilterProfile filter) {
+        if (filter == null) {
+            return "—";
+        }
+        return switch (filter.mode()) {
+            case ALL -> "ALL (без ограничения ключей)";
+            case TRIPLET -> "Тройка (195+172+187)";
+            case CUSTOM -> {
+                Set<Integer> keys = filter.effectivePartWhitelist();
+                if (keys.isEmpty()) {
+                    yield "CUSTOM (пусто)";
+                }
+                List<Integer> sorted = new ArrayList<>(keys);
+                sorted.sort(Integer::compareTo);
+                StringBuilder sb = new StringBuilder("CUSTOM (");
+                for (int i = 0; i < sorted.size(); i++) {
+                    if (i > 0) {
+                        sb.append('+');
+                    }
+                    sb.append(sorted.get(i));
+                }
+                sb.append(')');
+                yield sb.toString();
+            }
+        };
     }
 
     /**
@@ -89,9 +122,11 @@ public final class MonfAggBlocksLog {
         String l1 = logCtx.beginSpan(
                 INFO, PROGPREP, PROGPREP_START,
                 "Разбор блоков строк агрегации по агенту и по схемам");
+        String filterShown = in.filterLabel() == null || in.filterLabel().isBlank()
+                ? "—"
+                : in.filterLabel();
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "фильтр=" + ImpIpgLoadLogContext.esc(
-                        in.filterLabel() == null ? "—" : in.filterLabel())
+                "фильтр=" + ImpIpgLoadLogContext.esc(filterShown)
                         + " · блоков=" + windows.size()
                         + " · "
                         + (in.reused()
@@ -176,6 +211,10 @@ public final class MonfAggBlocksLog {
             union.addAll(agentKeys);
         }
         union.addAll(allSchemeKeys);
+        Set<Integer> profileEarly = in.profileKeys() == null ? Set.of() : in.profileKeys();
+        if (!profileEarly.isEmpty()) {
+            union.retainAll(profileEarly);
+        }
 
         int onlyAgent = 0;
         int both = 0;
@@ -199,9 +238,24 @@ public final class MonfAggBlocksLog {
 
         String unionSpan = logCtx.beginSpan(
                 INFO, PROGPREP, PROGPREP_START, "Итог объединения блоков");
-        logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "пунктов для разбора строк: " + union.size()
-                        + " (= ∪ по всем блокам)");
+        Set<Integer> profile = in.profileKeys() == null ? Set.of() : in.profileKeys();
+        if (!profile.isEmpty()) {
+            Set<Integer> missingProfile = new LinkedHashSet<>(profile);
+            missingProfile.removeAll(union);
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                    "пунктов профиля для разбора строк: " + union.size()
+                            + " из " + profile.size()
+                            + " (= ∪ ∩ фильтр)");
+            if (!missingProfile.isEmpty()) {
+                logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
+                        "дыры профиля (top-" + TOP_N + "): "
+                                + formatTopNames(missingProfile, names, TOP_N));
+            }
+        } else {
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                    "пунктов для разбора строк: " + union.size()
+                            + " (= ∪ по всем блокам)");
+        }
         if (agentWin == null) {
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
                     "блока «в целом по агенту» нет · ∪ = объединение схем");

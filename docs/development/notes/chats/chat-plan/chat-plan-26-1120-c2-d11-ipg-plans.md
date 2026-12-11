@@ -1,37 +1,40 @@
 # План: C2 / D1.1 — ввод ИП, цепочек, планов и лимитов в FEMSQ (DEV)
 
 **Дата создания:** 2026-11-20  
-**Последнее обновление:** 2026-12-10  
+**Последнее обновление:** 2026-12-11  
 **Образцы загрузки ИП:** `/mnt/nb-win-share/femsq/excel/2026-1120/ipg-sql-load/` (README там же)  
 **Проект:** FEMSQ  
-**Версия плана:** 0.16.85
-**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.6.9** AGG+B 🔶 **.1–.8/.10–.11 ✅** next **6.6.9.9** · **§6.10** 🔶 **6.10.6.3 ✅** next **6.10.6.4** · **§6.11** контракт ✅ · **§6.12 ✅** · **§6.13 ✅** · **§7 ✅** · §8 после 6.10
+**Версия плана:** 0.16.107  
+**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.6.9** 🔶 **.14 ✅** · **.13 ✅** · **.12 ✅** · **§6.10** 🔶 **6.10.6.3 ✅** · **§6.11–6.13/§7 ✅**
  
+**Приоритет §6.6.9 (2026-12-11):**  
+1. ~~**6.6.9.14**~~ ✅ · 2. ~~**6.6.9.13**~~ ✅ · 3. ~~**6.6.9.12**~~ ✅ · отложено: **.9** 014 · **6.10.6.4** Compare · хвост filter→D / SE PART↑  
+**UI full-cycle smoke (monf3):** [66912-ui-full-cycle](./notes/26-1211-c2-ldm-66912-ui-full-cycle-smoke.md) — Parse…Compare ✅ · **Apply abort** (~31м) — блокер `upsertLmMnCell` (JDBC на ячейку)  
+
+
+
 **§6 LdM note:** [notes/26-1127-c2-o6-ldm-monf.md](./notes/26-1127-c2-o6-ldm-monf.md) · SQL `26-1127-imp-ipg-load-monf/` · staging `26-1202-imp-ipg-load-monf-staging/`  
 **§6.9.1 stCost:** [notes/26-1202-c2-ldm-69-stcost-part.md](./notes/26-1202-c2-ldm-69-stcost-part.md) · DDL `26-1202-imp-ipg-load-monf-stc-filter/`  
 **§6.9.2 UI-smoke A+B:** [notes/26-1202-c2-ldm-692-ui-smoke-ab.md](./notes/26-1202-c2-ldm-692-ui-smoke-ab.md) — LdM + грид «Планы» в Cursor browser  
 **§6.9.3 филиалы:** [notes/26-1203-c2-ldm-branch-alias.md](./notes/26-1203-c2-ldm-branch-alias.md) — `branchColumn` + `ipgLdMOgAlias` UNIQUE(ag, alias)  
-**§6.10 операторский accept UI:** [notes/26-1203-c2-ldm-610-operator-ui-accept.md](./notes/26-1203-c2-ldm-610-operator-ui-accept.md) — **1.4 ✅** · **6.10.6.2–.3 ✅** · next **6.10.6.4**  
-**§6.10.6 канон «Ход»:** [notes/26-1209-c2-ldm-hod-log-catalog.md](./notes/26-1209-c2-ldm-hod-log-catalog.md) — контракт + деревья; B→AGG в каталоге §4  
-**§6.6.9 AGG+cost (B0…B2):** [notes/26-1209-c2-ldm-agg-cost-b.md](./notes/26-1209-c2-ldm-agg-cost-b.md) — gate ✅ · **6.6.9.1–.8/.10–.11 ✅** · next **6.6.9.9** 014  
+**§6.10 операторский accept UI:** [notes/26-1203-c2-ldm-610-operator-ui-accept.md](./notes/26-1203-c2-ldm-610-operator-ui-accept.md) — **1.4 ✅** · **6.10.6.2–.3 ✅** · next после конвейера **.13/.14**  
+**§6.10.6 канон «Ход»:** [notes/26-1209-c2-ldm-hod-log-catalog.md](./notes/26-1209-c2-ldm-hod-log-catalog.md) — контракт + деревья; полный ProgPrep-лог → **6.6.9.12** (после .14/.13.0a)  
+**§6.6.9 AGG+cost:** [agg-cost-b](./notes/26-1209-c2-ldm-agg-cost-b.md) · инвентарь [66912](./notes/26-1211-c2-ldm-66912-progprep-hod-inventory.md)  
+**§6.6.9.13 корзины + D-финал:** [four-baskets](./notes/26-1211-c2-ldm-progprep-four-baskets.md) — **.13.0–.13.5 ✅ закрыт** · smoke [669135](./notes/26-1211-c2-ldm-669135-passport-accept-smoke.md) · фаза «Паспорта»  
+**§6.6.9.14 фазы UI Файл:** [ui-phases](./notes/26-1211-c2-ldm-ui-phases.md) — **.14.0–.14.4 ✅ закрыт**  
 **§6.10 RowRev DDL:** [sql/26-1208-imp-ipg-load-monf-row-rev](../../sql/26-1208-imp-ipg-load-monf-row-rev/) — `impIpgLoadMonfRowRev` на noM6 ✅  
 **§6.11 покрытие Rslt:** [notes/26-1203-c2-ldm-611-coverage-rslt.md](./notes/26-1203-c2-ldm-611-coverage-rslt.md) — вариант A · lazy · зерно+agg · вкладка в 6.13.3  
-**§6.12 раскладка UI LdM + сессии load:** [notes/26-1203-c2-ldm-612-ui-layout.md](./notes/26-1203-c2-ldm-612-ui-layout.md) — ✅ accept 2026-12-04 → хвост **§6.13**  
-**§6.13 UI polish UtPl/LdM:** [notes/26-1204-c2-ldm-613-ui-polish.md](./notes/26-1204-c2-ldm-613-ui-polish.md) — лукап UtPl · Планы+подвкладки Лимиты|Группы (A) · PART · Файл/Покрытие/Настройки · og-lookup · ipgSh CRUD  
+**§6.12 раскладка UI LdM:** [notes/26-1203-c2-ldm-612-ui-layout.md](./notes/26-1203-c2-ldm-612-ui-layout.md) — ✅ 2026-12-04 · **п.4 липкий тулбар + фазы** канон **6.6.9.14.4** (2026-12-11)  
+**§6.13 UI polish UtPl/LdM:** [notes/26-1204-c2-ldm-613-ui-polish.md](./notes/26-1204-c2-ldm-613-ui-polish.md) — ✅  
 **`ipgpNum` / формулы Excel:** [notes/26-1203-c2-ipgpnum-formula-cache.md](./notes/26-1203-c2-ipgpnum-formula-cache.md) — фикс парсера + renumber ipg 30 ✅  
 **§7 G5 / 2.1.0:** [notes/26-1203-c2-g5-ra-period-sender.md](./notes/26-1203-c2-g5-ra-period-sender.md) — периоды `ra_period` + отправители (MVP)  
 
 **§6.6.1 блоки:** [ldm-decomp-graph](./notes/26-1130-c2-ldm-decomp-graph.md)  
-**§6.6.2 алгоритм:** [ldm-table-to-db](./notes/26-1202-c2-ldm-table-to-db.md) — design gate ✅ · B→[AGG+B](./notes/26-1209-c2-ldm-agg-cost-b.md) · «Ход» → [каталог](./notes/26-1209-c2-ldm-hod-log-catalog.md)  
-**§6.6.3 DDL:** `impIpgLoadMonfSh`/`Row` на noM6 + тонкий GraphQL CRUD  
-**§6.6.4 ProgPrep A–F:** persist + stamps; smoke 014 monf=2 → ipgPn 32/32  
-**§6.6.5 ProgPrep G:** E Филиал→og + G merge; unit 3/3; 014 без multi → 0 groups  
-**§6.6.6 ProgPrep H:** ось T (`AggAxis.reconcileYearMonthsMln`) + `MonfStagingMoneyNormalizer`; unit AggAxis 11 + H 3  
-**§6.6.7 MERGE:** staging→UtPlP/LmMn@212; dual same `ipgPn` → max limYear; unit selector 3/3  
-**§6.6.8 smoke:** 014 monf=2 → 16/16 limMatch; 051 slice monf=3 → 7/7; NPE `List.of(null)` fixed  
-**§6.6.9 AGG+B:** **.1–.8/.10 ✅** · next **6.6.9.9** 014  
-**§6.7 compare:** `compareImpIpgLoadMonf` — axisT/excel/G-ip; 014 T=16/16 G-ip=0; 051 T=7/7 G-ip=5  
-**§6.8 HTML/UI:** spans `iilmResults` ≈ iilResults; toolbar ProgPrep/Compare; «Ход» full-height  
+**§6.6.2 алгоритм:** [ldm-table-to-db](./notes/26-1202-c2-ldm-table-to-db.md) — design gate ✅ · цель конвейера: E→G′→filter→**D**→SE ([корзины §1.3](./notes/26-1211-c2-ldm-progprep-four-baskets.md#13-конвейер-подготовки-d--финал-идентификации-одна-таблица-vs-вторая))  
+**§6.6.3–6.6.8:** DDL · ProgPrep A–H · MERGE · smoke — ✅  
+**§6.6.9:** gates **.12.0/.13.0/.14.0 ✅** · **.14 ✅** · **.13 ✅** · **.12 ✅** · **.9** 014 отложен  
+**§6.7 compare:** `compareImpIpgLoadMonf` — ✅ (глубина «Ход» Compare → 6.10.6.4 после .13/.14)  
+**§6.8 HTML/UI:** spans `iilmResults`; тулбар → липкий на Файл (**14.2**)  
 
  
  
@@ -443,51 +446,96 @@
 │  │         `MonfStagingWriteSelector` + applyTotalMonths212; dual→max lim
 │  ├─ 6.6.8 Smoke 014, затем 051 (двоящуры)                      ✅ 2026-12-02
 │  │         014: 32→16 writers limMatch; 051 slice: 9→7; G multi не в срезе
-│  ├─ 6.6.9 ProgPrep AGG + cost B0…B2                         🔶 ← next 6.6.9.9
-│  │         note: [26-1209-c2-ldm-agg-cost-b](./notes/26-1209-c2-ldm-agg-cost-b.md)
-│  │         SQL: `26-1209-imp-ipg-load-monf-agg/` · AggRow `…-agg-row/`
-│  │         параллельно допустим 6.10.6.3 (не блокер)
+│  ├─ 6.6.9 ProgPrep AGG + корзины + фазы UI                  🔶 · .12/.13/.14 ✅
+│  │         notes: [agg-cost-b](./notes/26-1209-c2-ldm-agg-cost-b.md) ·
+│  │           [four-baskets](./notes/26-1211-c2-ldm-progprep-four-baskets.md) ·
+│  │           [ui-phases](./notes/26-1211-c2-ldm-ui-phases.md) ·
+│  │           [hod §4](./notes/26-1209-c2-ldm-hod-log-catalog.md#progprep)
+│  │         приоритет: **14**✅ → **13**✅ → **12**✅ · хвост **.9** / Compare
+│  │         нумерация: только цифры; уровни = вложенность
 │  │     ├─ 6.6.9.0 Design gate (AGG ≥1 · filter∩AGG · B0…B2) ✅ 2026-12-09
 │  │     ├─ 6.6.9.1 DDL AGG-окон Monf (DEV + MSSQL2012)      ✅ 2026-12-09
 │  │     │     `ags.impIpgLoadMonfAgg` noM6 OBJECT_ID=1805222923
 │  │     ├─ 6.6.9.2 GraphQL CRUD AGG-окон                     ✅ 2026-12-09
 │  │     │     queries/mutations ImpIpgLoadMonfAgg*; DAO/service
-│  │     ├─ 6.6.9.3 UI «Общая»: AGG cost (≥1)               ✅ 2026-12-09
+│  │     ├─ 6.6.9.3 UI «Общая»: AGG cost (≥1)                 ✅ 2026-12-09
 │  │     │     вкладка + CRUD; smoke 051 r8–37 (iilmaKey=2)
 │  │     ├─ 6.6.9.4 Gate AGG в ProgPrep; снять global-B       ✅ 2026-12-09
 │  │     │     ERROR если AGG=0; L2 B0; stcStamped=0 до B1
-│  │     ├─ 6.6.9.5 B1 stamp ∈ AGG ∩ iilmStcFilter;
-│  │     │     WARN filter∖AGG; unit                         ✅ 2026-12-09
-│  │     │     `MonfAggCostStamp` + 4 unit; smoke monf8 stc=2
-│  │     ├─ 6.6.9.5a UX C «Распознать cost» + review         ✅ 2026-12-09
-│  │     │     mutation + грид имя/сетка; soft gate ProgPrep
-│  │     ├─ 6.6.9.5b Design gate AggRow (staging cost
-│  │     │     независимо от fSh)                            ✅ 2026-12-09
-│  │     │     note §9; без расширения окон схем
-│  │     ├─ 6.6.9.5c DDL `impIpgLoadMonfAggRow`
-│  │     │     (DEV + MSSQL2012)                             ✅ 2026-12-09
-│  │     │     noM6 OBJECT_ID=2125224063 · SQL `…-agg-row/`
-│  │     ├─ 6.6.9.5d DAO / GraphQL AggRow + query обзора     ✅ 2026-12-09
-│  │     │     `impIpgLoadMonfAggRows`; deleteAgg→clear AggRow
-│  │     ├─ 6.6.9.5e Extract Excel ∈ AGG → AggRow;
-│  │     │     retarget recognize + ProgPrep B1              ✅ 2026-12-09
-│  │     │     `extractAggCostWindows` + `stampAggRows`; Row clear
-│  │     ├─ 6.6.9.5f UI обзор из AggRow; smoke 051 r9–37     ✅ 2026-12-09
-│  │     │     fetch AggRows; monf3: 29/2 (172·187) WARN 195
-│  │     ├─ 6.6.9.6 B1s структура AGG↔DAG + B2 перенос
-│  │     │     whitelist на ROOT + ProgPrep updateBatch      ✅ 2026-12-10
-│  │     │     smoke monf8 11с; B1s дыра 195; dirty G–PART
-│  │     ├─ 6.6.9.7 Таксономия + detail + ручной stcKey       ✅ 2026-12-10
-│  │     │     MATCH…DUP; override AUTO/MANUAL; модалка;
-│  │     │     «Подготовить»=принятие; sibling-вкладка → бэклог
-│  │     ├─ 6.6.9.8 Smoke 051 (AGG r9–37 · ALL);
-│  │     │     UI recognize + Hod; ProgPrep ~244с reuse;
-│  │     │     060/014 кратко — хвост при 6.6.9.9           ✅ 2026-12-10
-│  │     ├─ 6.6.9.9 Хвост 014: суффикс `_Имя` / шапка колонок ☐ ← next
-│  │     ├─ 6.6.9.10 Лог «Ход» L2 B0…B2 + краткий recognize  ✅ 2026-12-10
+│  │     ├─ 6.6.9.5 B1 stamp ∈ AGG ∩ iilmStcFilter            ✅ 2026-12-09
+│  │     │     WARN filter∖AGG; `MonfAggCostStamp` + unit; monf8 stc=2
+│  │     │  ├─ 6.6.9.5.1 UX C «Распознать cost» + review      ✅ 2026-12-09
+│  │     │  │     (бывш. 5a) mutation + грид; soft gate ProgPrep
+│  │     │  ├─ 6.6.9.5.2 Design gate AggRow (cost ≠ fSh)      ✅ 2026-12-09
+│  │     │  │     (бывш. 5b) note §8/§9; без расширения окон схем
+│  │     │  ├─ 6.6.9.5.3 DDL `impIpgLoadMonfAggRow`           ✅ 2026-12-09
+│  │     │  │     (бывш. 5c) noM6 OBJECT_ID=2125224063 · SQL `…-agg-row/`
+│  │     │  ├─ 6.6.9.5.4 DAO / GraphQL AggRow + обзор         ✅ 2026-12-09
+│  │     │  │     (бывш. 5d) `impIpgLoadMonfAggRows`; deleteAgg→clear
+│  │     │  ├─ 6.6.9.5.5 Extract Excel∈AGG → AggRow; B1       ✅ 2026-12-09
+│  │     │  │     (бывш. 5e) `extractAggCostWindows` + `stampAggRows`
+│  │     │  └─ 6.6.9.5.6 UI обзор из AggRow; smoke 051 r9–37  ✅ 2026-12-09
+│  │     │        (бывш. 5f) monf3: 29/2 (172·187) WARN 195; fSh≥39
+│  │     ├─ 6.6.9.6 B1s структура + B2 перенос + perf         ✅ 2026-12-10
+│  │     │  ├─ 6.6.9.6.1 B1s AGG ↔ DAG stCost                 ✅ 2026-12-10
+│  │     │  ├─ 6.6.9.6.2 B2 перенос whitelist ∪ → ROOT        ✅ 2026-12-10
+│  │     │  └─ 6.6.9.6.3 ProgPrep updateBatch / dirty G–PART  ✅ 2026-12-10
+│  │     │        smoke monf8 11с; B1s дыра 195
+│  │     ├─ 6.6.9.7 Таксономия сетки + ручной stcKey          ✅ 2026-12-10
+│  │     │  ├─ 6.6.9.7.1 MATCH…DUP · RU UI · detail           ✅ 2026-12-10
+│  │     │  ├─ 6.6.9.7.2 Override AUTO/MANUAL + модалка       ✅ 2026-12-10
+│  │     │  └─ 6.6.9.7.3 «Подготовить»=принятие; sibling→бэклог ✅
+│  │     ├─ 6.6.9.8 Smoke 051 recognize+Hod (ALL)             ✅ 2026-12-10
+│  │     │     29/29 manual=2; ProgPrep ~244с reuse; 060/014 → .9
+│  │     ├─ 6.6.9.9 Хвост 014: суффикс `_Имя` / шапка колонок ☐ отложен
+│  │     │     (не блокер полного «Подготовить»; после 6.6.9.12)
+│  │     ├─ 6.6.9.10 Лог «Ход» L2 B0…B2 + краткий recognize   ✅ 2026-12-10
 │  │     │     MonfAggCostLogStats; recognize→iilmResults; FE patch
-│  │     └─ 6.6.9.11 Разбор блоков AGG + ∪ + unique окон     ✅ 2026-12-10
-│  │           L1 агент/схемы · Итог ∪ · UX/DDL ≤1 · RU «Ход»
+│  │     ├─ 6.6.9.11 Разбор блоков AGG + ∪ + unique окон      ✅ 2026-12-10
+│  │     │  ├─ 6.6.9.11.0 L1 агент/схемы · Итог ∪ · DDL ≤1    ✅ 2026-12-10
+│  │     │  └─ 6.6.9.11.1 ∪∩filter · «вне профиля» · problems  ✅ 2026-12-11
+│  │     │        TRIPLET smoke monf3: stamped=3 · problems=[];
+│  │     │        MANUAL∉filter вне ∪; скрин `…-triplet-051.png`
+│  │     ├─ 6.6.9.12 Читаемый «Ход» полного ProgPrep (C…PART) ✅ 2026-12-11
+│  │           note: [26-1211-…-66912-…inventory](./notes/26-1211-c2-ldm-66912-progprep-hod-inventory.md)
+│  │           smoke: [26-1211-…-669125-…](./notes/26-1211-c2-ldm-669125-progprep-hod-smoke.md)
+│  │        ├─ 6.6.9.12.0 Инвентарь «Ход» monf3 vs §4.1       ✅ 2026-12-11
+│  │        ├─ 6.6.9.12.1 B2: stCost на стройках + L2 лог     ✅ 2026-12-11
+│  │        │     MonfB2HodLog: ∪/COST/stc/схемы/строек/PENDING
+│  │        ├─ 6.6.9.12.2 C/D лог + сводка корзины 2          ✅ 2026-12-11
+│  │        │     MonfCdHodLog; top кодов; без простыни C/D
+│  │        ├─ 6.6.9.12.3 F / корзина 4 в логе                ✅ 2026-12-11
+│  │        │     MonfFHodLog: PENDING/фильтр/доноры/сироты
+│  │        ├─ 6.6.9.12.4 G / H / блоки / PART — лог RU       ✅ 2026-12-11
+│  │        │     MonfGhpHodLog; H Q/A/A-hard/struct/ок; unit 7
+│  │        └─ 6.6.9.12.5 Smoke полный «Подготовить» 051      ✅ 2026-12-11
+│  │              TRIPLET+ALL · без D row · скрин G′/H/PART
+│  │     ├─ 6.6.9.13 Четыре корзины + D-финал + Паспорта     ✅ 2026-12-11
+│  │           note: [26-1211-…-four-baskets](./notes/26-1211-c2-ldm-progprep-four-baskets.md)
+│  │           1 ROOT↔ipgPn · 2 очередь · 3 COST/PART · 4 прочее
+│  │           UI = фаза «Паспорта» (**14**), не вкладка «Стройки»
+│  │        ├─ 6.6.9.13.0 Design gate корзины + SE + UI-эскиз ✅ 2026-12-11
+│  │        ├─ 6.6.9.13.0a Конвейер E→G′→D (+H после D)       ✅ 2026-12-11
+│  │        │     G′ code+≥2 og; D skip merged_into; filter→D хвост
+│  │        ├─ 6.6.9.13.1 GraphQL контракт корзин 2 и 4       ✅ 2026-12-11
+│  │        │     `impIpgLoadMonfPassportBaskets`; unit 4/4; FE fetch
+│  │        ├─ 6.6.9.13.2 UI фазы «Паспорта» (rebind / polish) ✅ 2026-12-11
+│  │        │     rebind dialog; АД/ИД; schemeKey; row select
+│  │        ├─ 6.6.9.13.3 «Принять lim из ipgPn» + SE         ✅ 2026-12-11
+│  │        │     accept mutation; SE→last M; PART; unit 6
+│  │        ├─ 6.6.9.13.4 «Ход»: сводки корзин 2/4 в D/F      ✅ 2026-12-11
+│  │        │     MonfPassportBasketLog; F после PART; unit 3
+│  │        └─ 6.6.9.13.5 Smoke 051 очередь 2→1 (+ multi)     ✅ 2026-12-11
+│  │              persist fix accept; note 669135; §6.6.9.13 закрыт
+│  │     └─ 6.6.9.14 Фазовая раскладка UI «Файл»             ✅ 2026-12-11
+│  │           note: [26-1211-…-ui-phases](./notes/26-1211-c2-ldm-ui-phases.md)
+│  │           фазы: Параметры|Разбор|Статьи|Паспорта|Ход
+│  │           липкий тулбар; §6.12 п.4 канон
+│  │        ├─ 6.6.9.14.0 Design gate                         ✅ 2026-12-11
+│  │        ├─ 6.6.9.14.1 Перегруппировка вкладок → фазы 1–3+5 ✅ 2026-12-11
+│  │        ├─ 6.6.9.14.2 Липкий тулбар пайплайна на Файл     ✅ 2026-12-11
+│  │        ├─ 6.6.9.14.3 Каркас фазы 4 «Паспорта»            ✅ 2026-12-11
+│  │        └─ 6.6.9.14.4 Accept оператора + правка §6.12 п.4 ✅ 2026-12-11
 │  ├─ 6.7 Sum compare / G-ip                                  ✅ 2026-12-02
 │  │         `compareImpIpgLoadMonf`; 014 T/Ex 16/16 G-ip 0; 051 T/Ex 7/7
 │  ├─ 6.8 HTML-лог + polish UI                                ✅ 2026-12-02
@@ -899,6 +947,28 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-11 | 0.16.107 | **6.6.9.12.5 ✅** / **§6.6.9.12 закрыт**: smoke TRIPLET+ALL monf3; без `D row`; скрин; note 669125; next хвост **.9**/Compare |
+| 2026-12-11 | 0.16.106 | **6.6.9.12.4 ✅**: `MonfGhpHodLog` G′/H/блоки/PART RU; H quantum/author в Result; unit 7; next **.12.5** smoke |
+| 2026-12-11 | 0.16.105 | **6.6.9.12.3 ✅**: `MonfFHodLog` F PENDING/фильтр/сироты · fSh; unit 1; next **.12.4** |
+| 2026-12-11 | 0.16.104 | **6.6.9.12.2 ✅**: `MonfCdHodLog` C/D RU + top кодов; агрегаты в Проблемы; unit 2; next **.12.3** |
+| 2026-12-11 | 0.16.103 | **6.6.9.12.1 ✅**: `MonfB2HodLog` L2 перенос ∪ (COST/stc/строек/PENDING); unit 2; next **.12.2** |
+| 2026-12-11 | 0.16.102 | **6.6.9.13.5 ✅** / **§6.6.9.13 закрыт**: smoke 2→1 lim≠SmTtl; фикс persist accept; next **6.6.9.12** |
+| 2026-12-11 | 0.16.101 | **6.6.9.13.4 ✅**: «Ход» D/F сводки корзин 2/4; F после PART; без `D row` простыни; unit 3; next **.13.5** |
+| 2026-12-11 | 0.16.100 | **6.6.9.13.3 ✅**: accept lim + SE оси T + PART; unit 6; next **.13.4** «Ход» |
+| 2026-12-11 | 0.16.99 | **6.6.9.13.2 ✅**: rebind + АД/ИД + scheme в GQL/UI; next **.13.3** accept lim |
+| 2026-12-11 | 0.16.98 | **6.6.9.13.1 ✅**: GQL корзины 2/4 + FE refresh; unit 4/4; next **.13.2** rebind/polish |
+| 2026-12-11 | 0.16.97 | **6.6.9.13.0a ✅**: ProgPrep E→G′→D; merger по коду; D/F skip `merged_into`; unit 5/5; next **.13.1**; хвост filter→D |
+| 2026-12-11 | 0.16.96 | **6.6.9.14.4 ✅** / **§6.6.9.14 закрыт**: accept раскладки + канон §6.12; next **6.6.9.13.0a** |
+| 2026-12-11 | 0.16.95 | **6.6.9.14.3 ✅** каркас фазы «Паспорта» (гриды 2+4, бейджи, disabled→13.x); next **.14.4** |
+| 2026-12-11 | 0.16.94 | **6.6.9.14.2 ✅** липкий тулбар пайплайна на всём «Файл» + подсказки по фазе; next **.14.3** |
+| 2026-12-11 | 0.16.93 | **6.6.9.14.1 ✅** фазы Файл в `IpgLoadMonfPanel` (Параметры/Разбор/Статьи/Паспорта/Ход); next **.14.2** липкий тулбар |
+| 2026-12-11 | 0.16.92 | **Корректировка плана:** приоритет **14→13.0a→13→12**; note [ui-phases](./notes/26-1211-c2-ldm-ui-phases.md) **.14.0 ✅**; next **.14.1**; Compare/.9 отложены |
+| 2026-12-11 | 0.16.91 | **6.6.9.13** §1.3: D=финал ID; SE после lim; merge кодом на Row; 2-я табл. не нужна |
+| 2026-12-11 | 0.16.90 | **6.6.9.13.0a** multi G′ **до** D/корзины 2 (split lim); as-is G после D недостаточен |
+| 2026-12-11 | 0.16.89 | **6.6.9.13** уточнение UI корз.2: ведущий=`ipgPn` без bind; кандидаты=ROOT staging по коду + δ; вид B=staging без пункта |
+| 2026-12-11 | 0.16.88 | **6.6.9.13.0 ✅** четыре корзины + UI «Стройки» (очередь 2 + аудит 4) + SE-угол; note `26-1211-…-four-baskets`; next **.12.1** ‖ **.13.1** |
+| 2026-12-11 | 0.16.87 | **6.6.9.12.0 ✅** инвентарь полного ProgPrep monf3 TRIPLET (~262с): каркас=§4.1; COST=756/PENDING=185/D≈185; note `26-1211-…-66912-…inventory`; next **6.6.9.12.1** |
+| 2026-12-11 | 0.16.86 | WBS **6.6.9**: `5a–5f`→`5.1–5.6`; вложенность `.6.1–.3` / `.7.1–.3` / `.11.0–.1`; **.11.1 ✅** ∪∩filter TRIPLET; новый **6.6.9.12** полный «Подготовить»+«Ход» (`.0`…`.5`); next **6.6.9.12.0**; **.9** 014 и **6.10.6.4** отложены |
 | 2026-12-10 | 0.16.85 | **6.6.9.11 ✅** «Ход» разбор блоков AGG (агент/схемы) + L2 ∪; unique ≤1; SQL `26-1210-…-agg-unique`; unit 7∪6→9; next **6.6.9.9** или **6.10.6.4** |
 | 2026-12-10 | 0.16.84 | **6.10.6.3 ✅** «Ход» Проверить|Применить: L1 Режим/Отбор @212/К записи|Запись/PART; dry monf3 413/3649; next **6.10.6.4** или **6.6.9.9** |
 | 2026-12-10 | 0.16.83 | **6.6.9.8 ✅** smoke 051 UI: recognize 29/29 manual=2 → «Ход»; ProgPrep ~244с reuse AggRow · B0…B2 в логе (MATCH=18 soft=11); next **6.6.9.9** |

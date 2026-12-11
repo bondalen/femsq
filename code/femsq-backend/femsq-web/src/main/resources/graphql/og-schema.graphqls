@@ -72,6 +72,8 @@ type Query {
   impIpgLoadMonfRow(id: Int!): ImpIpgLoadMonfRow
   """Ревизии staging Monf (строки вне Row с причиной): по monfKey или shKey."""
   impIpgLoadMonfRowRevs(monfKey: Int, shKey: Int): [ImpIpgLoadMonfRowRev!]!
+  """Корзины 2 (очередь паспортов) и 4 (аудит) после ProgPrep. C2 §6.6.9.13.1."""
+  impIpgLoadMonfPassportBaskets(monfKey: Int!): ImpIpgMonfPassportBaskets!
   """Строки staging ags.impIpg; structureOnly=true — только ПТСФ (разделы)."""
   impIpgRows(loadKey: Int!, structureOnly: Boolean): [ImpIpgRow!]!
   impIpgRow(id: Int!): ImpIpgRow
@@ -157,6 +159,12 @@ type Mutation {
   progPrepImpIpgLoadMonf(id: Int!): ImpIpgMonfProgPrepResult!
   """§6.6.9 UX C: итеративное «Распознать cost» — Gate AGG + B0+B1 (без C…H / PART)."""
   recognizeImpIpgLoadMonfAggCost(id: Int!): ImpIpgMonfAggCostRecognizeResult!
+  """§6.6.9.13.3: принять lim из ipgPn (SmTtl) + SE оси T + stamp + PART."""
+  acceptImpIpgLoadMonfPassportLim(
+    monfKey: Int!
+    ipgpKey: Int!
+    stagingRowKey: Int!
+  ): ImpIpgMonfPassportAcceptLimResult!
   """§6.6.9.7: ручной выбор / сброс stcKey на AggRow; пересчёт сетки B1s."""
   setImpIpgLoadMonfAggRowStc(id: Int!, stcKey: Int, resetToAuto: Boolean): ImpIpgLoadMonfAggRow!
   """§6.7: Sum compare / G-ip — UtPlLim vs Σ LmMn vs Sm (диагностика, без silent fix)."""
@@ -735,6 +743,85 @@ type ImpIpgLoadMonfAggRow {
   missingParentName: String
   """Подсказка действия для оператора (RU)."""
   actionHint: String
+}
+
+"""Сводка корзин 2 и 4 ProgPrep. C2 §6.6.9.13.1 / four-baskets."""
+type ImpIpgMonfPassportBaskets {
+  monfKey: Int!
+  ipgKey: Int!
+  basket2Count: Int!
+  basket4Count: Int!
+  basket2: [ImpIpgMonfPassportBasket2Row!]!
+  basket4: [ImpIpgMonfPassportBasket4Row!]!
+}
+
+"""Очередь паспортов: A = ipgPn без bind; B = staging без пункта в ИП."""
+type ImpIpgMonfPassportBasket2Row {
+  rowKey: String!
+  """A | B"""
+  view: String!
+  code: String
+  ipgpKey: Int
+  ipgPnLabel: String
+  smTtl: Float
+  stagingRowKey: Int
+  stagingExcelRow: Int
+  stagingShKey: Int
+  stagingLabel: String
+  limExcel: Float
+  """limExcel − SmTtl (null если нет одной из сторон)."""
+  delta: Float
+  candidatesCount: Int!
+  candidates: [ImpIpgMonfPassportStagingRef!]!
+  """нет привязки | δ≠0 | ок к accept | нет пункта в ИП"""
+  status: String!
+  """Ключ ipgSh (фильтр АД/ИД)."""
+  schemeKey: Int
+  schemeName: String
+}
+
+"""Кандидат ROOT-носитель для привязки к ipgPn."""
+type ImpIpgMonfPassportStagingRef {
+  rowKey: Int!
+  excelRow: Int!
+  shKey: Int!
+  name: String
+  limYear: Float
+  ogKey: Int
+  label: String!
+}
+
+"""Аудит «прочего» вне паспорта (корзина 4)."""
+type ImpIpgMonfPassportBasket4Row {
+  rowKey: String!
+  excelRow: Int!
+  shKey: Int!
+  role: String
+  code: String
+  name: String
+  limYear: Float
+  stcKey: Int
+  hint: String
+  schemeKey: Int
+  schemeName: String
+}
+
+"""Итог «Принять lim из ipgPn» (§6.6.9.13.3)."""
+type ImpIpgMonfPassportAcceptLimResult {
+  monfKey: Int!
+  ipgpKey: Int!
+  stagingRowKey: Int!
+  limBefore: Float
+  limAfter: Float
+  deltaApplied: Float
+  """1..12 — месяц SE; null если OK без δ / STRUCT / BLOCK."""
+  seMonthIndex: Int
+  seKind: String!
+  partBound: Int!
+  blocked: Boolean!
+  message: String!
+  """Корзины после accept (строка уходит из очереди 2 при успехе)."""
+  baskets: ImpIpgMonfPassportBaskets!
 }
 
 """Строка staging Monf (ags.impIpgLoadMonfRow). C2 §6.6.3."""

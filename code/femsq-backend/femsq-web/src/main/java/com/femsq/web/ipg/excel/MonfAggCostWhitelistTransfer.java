@@ -72,9 +72,9 @@ public final class MonfAggCostWhitelistTransfer {
         }
 
         List<String> log = List.of(
-                "B2 whitelist keys=" + whitelistKeys.size()
-                        + " · names=" + whitelistNameToKey.size()
-                        + " · stamped Row COST=" + stamped);
+                "B2 ∪ пунктов=" + whitelistKeys.size()
+                        + " · имён=" + whitelistNameToKey.size()
+                        + " · COST=" + stamped);
 
         return new Result(List.copyOf(out), stamped, whitelistKeys.size(), log);
     }

@@ -136,7 +136,7 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 | [1113 обзор треков](./chat-plan-26-1113-deploy-tracks-overview.md) | — | Предшественник этой карты |
 | 0112, 0119, 0310 и другие планы до 2026-04, [0604 v1](./chat-plan-26-0604-spMstrg-2606.md) | — | Архив |
 | [C1 Инвентаризация Access](./chat-plan-26-1117-c1-access-inventory.md) | Трек C1 | ✅ completed (2026-11-17): каталог+карта; R1.1=C2, R1.2=C3 |
-| [C2 / D1.1 ввод ИП и планов](./chat-plan-26-1120-c2-d11-ipg-plans.md) | Трек C2 · веха D1.1 | 🔶 in-progress; **§7 ✅**; **§6.12 ✅**; next **§6.13.6** (accept §6.13); §6.10 ⏸ |
+| [C2 / D1.1 ввод ИП и планов](./chat-plan-26-1120-c2-d11-ipg-plans.md) | Трек C2 · веха D1.1 | 🔶 in-progress; §6.6.9 gates **.12–.14.0 ✅** next **.14.1** фазы UI; **§6.10.6.3 ✅**; **§6.12–6.13/§7 ✅** |
 | [fn2 / RS факт × stCost](./chat-plan-26-1126-fn2-stcost-fact-rs.md) | Трек C4 · early gate (0094) | ✅ completed: agency-факт RS аддитивен; хвост денег → 0095 |
 | [R-MONEY-AGG квант и оси](./chat-plan-26-1126-money-agg-axes.md) | C2 данные · 0095 · [ADR 012](../../../../project/decisions/012-money-agg-axes.md) | ✅ completed: ImpIpg/leaves/RA; UtPl Round(8)+AggAxis → O2 |
 | [_2606 cost-net correctness](./chat-plan-26-1127-c4-2606-costnet-correctness.md) | Трек C4 · early gate (**0096**) | ✅ completed 2026-11-27; P-002 resolved |

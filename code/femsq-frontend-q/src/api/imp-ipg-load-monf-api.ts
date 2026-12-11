@@ -1070,3 +1070,232 @@ export async function fetchImpIpgLoadMonfRowRevs(
     throw wrapApolloError(error, 'impIpgLoadMonfRowRevs');
   }
 }
+
+/** Кандидат ROOT-носитель для корзины 2. */
+export interface ImpIpgMonfPassportStagingRefDto {
+  rowKey: number;
+  excelRow: number;
+  shKey: number;
+  name: string | null;
+  limYear: number | null;
+  ogKey: number | null;
+  label: string;
+}
+
+/** Строка очереди паспортов (корзина 2). C2 §6.6.9.13.1. */
+export interface ImpIpgMonfPassportBasket2RowDto {
+  rowKey: string;
+  view: string;
+  code: string | null;
+  ipgpKey: number | null;
+  ipgPnLabel: string | null;
+  smTtl: number | null;
+  stagingRowKey: number | null;
+  stagingExcelRow: number | null;
+  stagingShKey: number | null;
+  stagingLabel: string | null;
+  limExcel: number | null;
+  delta: number | null;
+  candidatesCount: number;
+  candidates: ImpIpgMonfPassportStagingRefDto[];
+  status: string;
+  schemeKey: number | null;
+  schemeName: string | null;
+}
+
+/** Строка аудита «прочего» (корзина 4). */
+export interface ImpIpgMonfPassportBasket4RowDto {
+  rowKey: string;
+  excelRow: number;
+  shKey: number;
+  role: string | null;
+  code: string | null;
+  name: string | null;
+  limYear: number | null;
+  stcKey: number | null;
+  hint: string | null;
+  schemeKey: number | null;
+  schemeName: string | null;
+}
+
+/** Сводка корзин 2/4 после ProgPrep. */
+export interface ImpIpgMonfPassportBasketsDto {
+  monfKey: number;
+  ipgKey: number;
+  basket2Count: number;
+  basket4Count: number;
+  basket2: ImpIpgMonfPassportBasket2RowDto[];
+  basket4: ImpIpgMonfPassportBasket4RowDto[];
+}
+
+const IMP_IPG_LOAD_MONF_PASSPORT_BASKETS = gql`
+  query ImpIpgLoadMonfPassportBaskets($monfKey: Int!) {
+    impIpgLoadMonfPassportBaskets(monfKey: $monfKey) {
+      monfKey
+      ipgKey
+      basket2Count
+      basket4Count
+      basket2 {
+        rowKey
+        view
+        code
+        ipgpKey
+        ipgPnLabel
+        smTtl
+        stagingRowKey
+        stagingExcelRow
+        stagingShKey
+        stagingLabel
+        limExcel
+        delta
+        candidatesCount
+        candidates {
+          rowKey
+          excelRow
+          shKey
+          name
+          limYear
+          ogKey
+          label
+        }
+        status
+        schemeKey
+        schemeName
+      }
+      basket4 {
+        rowKey
+        excelRow
+        shKey
+        role
+        code
+        name
+        limYear
+        stcKey
+        hint
+        schemeKey
+        schemeName
+      }
+    }
+  }
+`;
+
+/** Корзины 2 (очередь) и 4 (аудит) после «Подготовить». */
+export async function fetchImpIpgLoadMonfPassportBaskets(
+  monfKey: number
+): Promise<ImpIpgMonfPassportBasketsDto> {
+  try {
+    const { data } = await apolloClient.query({
+      query: IMP_IPG_LOAD_MONF_PASSPORT_BASKETS,
+      variables: { monfKey },
+      fetchPolicy: 'network-only'
+    });
+    return data.impIpgLoadMonfPassportBaskets as ImpIpgMonfPassportBasketsDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'impIpgLoadMonfPassportBaskets');
+  }
+}
+
+/** Итог «Принять lim из ipgPn» (§6.6.9.13.3). */
+export interface ImpIpgMonfPassportAcceptLimResultDto {
+  monfKey: number;
+  ipgpKey: number;
+  stagingRowKey: number;
+  limBefore: number | null;
+  limAfter: number | null;
+  deltaApplied: number | null;
+  seMonthIndex: number | null;
+  seKind: string;
+  partBound: number;
+  blocked: boolean;
+  message: string;
+  baskets: ImpIpgMonfPassportBasketsDto;
+}
+
+const ACCEPT_IMP_IPG_LOAD_MONF_PASSPORT_LIM = gql`
+  mutation AcceptImpIpgLoadMonfPassportLim(
+    $monfKey: Int!
+    $ipgpKey: Int!
+    $stagingRowKey: Int!
+  ) {
+    acceptImpIpgLoadMonfPassportLim(
+      monfKey: $monfKey
+      ipgpKey: $ipgpKey
+      stagingRowKey: $stagingRowKey
+    ) {
+      monfKey
+      ipgpKey
+      stagingRowKey
+      limBefore
+      limAfter
+      deltaApplied
+      seMonthIndex
+      seKind
+      partBound
+      blocked
+      message
+      baskets {
+        monfKey
+        ipgKey
+        basket2Count
+        basket4Count
+        basket2 {
+          rowKey
+          view
+          code
+          ipgpKey
+          ipgPnLabel
+          smTtl
+          stagingRowKey
+          stagingExcelRow
+          stagingShKey
+          stagingLabel
+          limExcel
+          delta
+          candidatesCount
+          candidates {
+            rowKey
+            excelRow
+            shKey
+            name
+            limYear
+            ogKey
+            label
+          }
+          status
+          schemeKey
+          schemeName
+        }
+        basket4 {
+          rowKey
+          excelRow
+          shKey
+          role
+          code
+          name
+          limYear
+          stcKey
+          hint
+          schemeKey
+          schemeName
+        }
+      }
+    }
+  }
+`;
+
+/** Принять lim из ipgPn (SmTtl) + SE + stamp + PART. */
+export async function acceptImpIpgLoadMonfPassportLim(
+  monfKey: number,
+  ipgpKey: number,
+  stagingRowKey: number
+): Promise<ImpIpgMonfPassportAcceptLimResultDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: ACCEPT_IMP_IPG_LOAD_MONF_PASSPORT_LIM,
+      variables: { monfKey, ipgpKey, stagingRowKey }
+    });
+    return data.acceptImpIpgLoadMonfPassportLim as ImpIpgMonfPassportAcceptLimResultDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'acceptImpIpgLoadMonfPassportLim');
+  }
+}

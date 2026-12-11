@@ -21,7 +21,8 @@ public record MonfAggCostLogStats(
         int match,
         int soft,
         int hole,
-        int dup) {
+        int dup,
+        int filtered) {
 
     /**
      * Считает метрики по AggRow после B1s.
@@ -37,6 +38,7 @@ public record MonfAggCostLogStats(
         int soft = 0;
         int hole = 0;
         int dup = 0;
+        int filtered = 0;
         if (rows != null) {
             for (ImpIpgLoadMonfAggRowInsert row : rows) {
                 if (row == null) {
@@ -49,6 +51,9 @@ public record MonfAggCostLogStats(
                     continue;
                 }
                 inAgg++;
+                if (MonfAggCostStamp.NAME_FILTERED.equalsIgnoreCase(row.nameStatus())) {
+                    filtered++;
+                }
                 if (row.stcKey() != null) {
                     stamped++;
                 }
@@ -72,7 +77,8 @@ public record MonfAggCostLogStats(
                 }
             }
         }
-        return new MonfAggCostLogStats(inAgg, stamped, manual, pending, match, soft, hole, dup);
+        return new MonfAggCostLogStats(
+                inAgg, stamped, manual, pending, match, soft, hole, dup, filtered);
     }
 
     /**
@@ -87,15 +93,18 @@ public record MonfAggCostLogStats(
     }
 
     /**
-     * Операторская формулировка опознавания (§6.6.9.11).
+     * Операторская формулировка опознавания (§6.6.9.11 / фильтр PART).
+     *
+     * <p>«В профиле» = штамп к загрузке; «вне профиля» ≠ ошибка имени.
      */
     public String stampedLineRu(int skippedFilter, int ambiguous) {
-        int unrecognized = Math.max(0, inAgg - stamped);
+        int outOfProfile = Math.max(filtered, skippedFilter);
+        int unrecognized = Math.max(0, inAgg - stamped - outOfProfile);
         return "строк в блоке: " + inAgg
-                + " · опознано: " + stamped
+                + " · в профиле: " + stamped
                 + " · ручной выбор оператора: " + manual
-                + " · не опознано: " + unrecognized
-                + " · вне фильтра: " + skippedFilter
+                + " · вне профиля: " + outOfProfile
+                + " · не опознано (имя): " + unrecognized
                 + " · неоднозначно: " + ambiguous;
     }
 

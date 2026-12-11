@@ -15,8 +15,16 @@ import com.femsq.web.api.dto.ImpIpgLoadMonfAggRowDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfRowDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfRowRevDto;
 import com.femsq.web.api.dto.ImpIpgLoadMonfShDto;
+import com.femsq.web.api.dto.ImpIpgMonfPassportAcceptLimResultDto;
+import com.femsq.web.api.dto.ImpIpgMonfPassportBasket2RowDto;
+import com.femsq.web.api.dto.ImpIpgMonfPassportBasket4RowDto;
+import com.femsq.web.api.dto.ImpIpgMonfPassportBasketsDto;
+import com.femsq.web.api.dto.ImpIpgMonfPassportStagingRefDto;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfProgPrepService;
 import com.femsq.web.ipg.excel.MonfAggCostStructureCheck;
+import com.femsq.web.ipg.excel.MonfPassportAcceptLimService;
+import com.femsq.web.ipg.excel.MonfPassportBaskets;
+import com.femsq.web.ipg.excel.MonfPassportBasketsService;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -43,14 +51,20 @@ public class ImpIpgLoadMonfStagingGraphqlController {
     private final ImpIpgLoadMonfStagingService stagingService;
     private final StIpgStructureService structureService;
     private final ImpIpgLoadMonfProgPrepService progPrepService;
+    private final MonfPassportBasketsService passportBasketsService;
+    private final MonfPassportAcceptLimService passportAcceptLimService;
 
     public ImpIpgLoadMonfStagingGraphqlController(
             ImpIpgLoadMonfStagingService stagingService,
             StIpgStructureService structureService,
-            ImpIpgLoadMonfProgPrepService progPrepService) {
+            ImpIpgLoadMonfProgPrepService progPrepService,
+            MonfPassportBasketsService passportBasketsService,
+            MonfPassportAcceptLimService passportAcceptLimService) {
         this.stagingService = stagingService;
         this.structureService = structureService;
         this.progPrepService = progPrepService;
+        this.passportBasketsService = passportBasketsService;
+        this.passportAcceptLimService = passportAcceptLimService;
     }
 
     @QueryMapping
@@ -105,6 +119,28 @@ public class ImpIpgLoadMonfStagingGraphqlController {
         return stagingService.listRowRevsByMonf(monfKey).stream()
                 .map(this::toRowRevDto)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Корзины 2 (очередь паспортов) и 4 (аудит) после ProgPrep (§6.6.9.13.1).
+     */
+    @QueryMapping
+    public ImpIpgMonfPassportBasketsDto impIpgLoadMonfPassportBaskets(
+            @Argument("monfKey") int monfKey) {
+        return toPassportBasketsDto(passportBasketsService.load(monfKey));
+    }
+
+    /**
+     * Принять lim из ipgPn + SE + stamp + PART (§6.6.9.13.3).
+     */
+    @MutationMapping
+    public ImpIpgMonfPassportAcceptLimResultDto acceptImpIpgLoadMonfPassportLim(
+            @Argument("monfKey") int monfKey,
+            @Argument("ipgpKey") int ipgpKey,
+            @Argument("stagingRowKey") int stagingRowKey) {
+        log.info(() -> "acceptPassportLim monf=" + monfKey
+                + " ipgp=" + ipgpKey + " row=" + stagingRowKey);
+        return toAcceptLimDto(passportAcceptLimService.accept(monfKey, ipgpKey, stagingRowKey));
     }
 
     @MutationMapping
@@ -459,6 +495,76 @@ public class ImpIpgLoadMonfStagingGraphqlController {
                 row.iilmrrReason(),
                 row.iilmrrNote(),
                 row.iilmrrCreated() != null ? row.iilmrrCreated().toString() : null);
+    }
+
+    private ImpIpgMonfPassportAcceptLimResultDto toAcceptLimDto(
+            MonfPassportAcceptLimService.AcceptResult result) {
+        return new ImpIpgMonfPassportAcceptLimResultDto(
+                result.monfKey(),
+                result.ipgpKey(),
+                result.stagingRowKey(),
+                toDouble(result.limBefore()),
+                toDouble(result.limAfter()),
+                toDouble(result.deltaApplied()),
+                result.seMonthIndex(),
+                result.seKind(),
+                result.partBound(),
+                result.blocked(),
+                result.message(),
+                toPassportBasketsDto(result.baskets()));
+    }
+
+    private ImpIpgMonfPassportBasketsDto toPassportBasketsDto(MonfPassportBaskets.Result result) {
+        List<ImpIpgMonfPassportBasket2RowDto> basket2 = result.basket2().stream()
+                .map(row -> new ImpIpgMonfPassportBasket2RowDto(
+                        row.rowKey(),
+                        row.view(),
+                        row.code(),
+                        row.ipgpKey(),
+                        row.ipgPnLabel(),
+                        toDouble(row.smTtl()),
+                        row.stagingRowKey(),
+                        row.stagingExcelRow(),
+                        row.stagingShKey(),
+                        row.stagingLabel(),
+                        toDouble(row.limExcel()),
+                        toDouble(row.delta()),
+                        row.candidatesCount(),
+                        row.candidates().stream()
+                                .map(c -> new ImpIpgMonfPassportStagingRefDto(
+                                        c.rowKey(),
+                                        c.excelRow(),
+                                        c.shKey(),
+                                        c.name(),
+                                        toDouble(c.limYear()),
+                                        c.ogKey(),
+                                        c.label()))
+                                .collect(Collectors.toList()),
+                        row.status(),
+                        row.schemeKey(),
+                        row.schemeName()))
+                .collect(Collectors.toList());
+        List<ImpIpgMonfPassportBasket4RowDto> basket4 = result.basket4().stream()
+                .map(row -> new ImpIpgMonfPassportBasket4RowDto(
+                        row.rowKey(),
+                        row.excelRow(),
+                        row.shKey(),
+                        row.role(),
+                        row.code(),
+                        row.name(),
+                        toDouble(row.limYear()),
+                        row.stcKey(),
+                        row.hint(),
+                        row.schemeKey(),
+                        row.schemeName()))
+                .collect(Collectors.toList());
+        return new ImpIpgMonfPassportBasketsDto(
+                result.monfKey(),
+                result.ipgKey(),
+                result.basket2Count(),
+                result.basket4Count(),
+                basket2,
+                basket4);
     }
 
     private static Double toDouble(BigDecimal value) {

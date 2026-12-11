@@ -14,10 +14,12 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * ProgPrep G: слияние multi-филиал ROOT → один носитель (ADR 013 / C2 §6.6.5).
+ * ProgPrep G′: слияние multi-филиал ROOT → один носитель <strong>до</strong> D
+ * (ADR 013 / C2 §6.6.5 · §6.6.9.13.0a).
  *
- * <p>Группа: один {@code ipgPn} (иначе код+lim) с ≥2 разными ненулевыми {@code ogKey}.
- * Носитель — max {@code limYear} @212; tie-break — меньший excelRow.
+ * <p>Группа: один {@code code} САК с ≥2 разными ненулевыми {@code ogKey} (lim может
+ * различаться — иначе Σ не сойдётся с {@code ipgpSmTtl}). Носитель — max
+ * {@code limYear} @212; tie-break — меньший excelRow. Доноры → {@code merged_into}.
  */
 public final class MonfDualBranchMerger {
 
@@ -25,7 +27,7 @@ public final class MonfDualBranchMerger {
     }
 
     /**
-     * Итог шага G.
+     * Итог шага G′.
      */
     public record Result(
             List<ImpIpgLoadMonfRow> rows,
@@ -35,7 +37,7 @@ public final class MonfDualBranchMerger {
     }
 
     /**
-     * Применяет слияние двоящур к staging-строкам.
+     * Применяет слияние двоящур (G′) к staging-строкам до матча D.
      */
     public static Result merge(List<ImpIpgLoadMonfRow> input) {
         Objects.requireNonNull(input, "input");
@@ -135,7 +137,7 @@ public final class MonfDualBranchMerger {
                 }
                 others.append(donor.iilmrKey()).append("@og=").append(donor.iilmrOgKey());
             }
-            String line = "G group " + entry.getKey()
+            String line = "G′ group " + entry.getKey()
                     + " carrier=" + carrier.iilmrKey()
                     + "@og=" + carrier.iilmrOgKey()
                     + " limΣ=" + FemsqMoney.roundMln(lim).toPlainString()
@@ -155,15 +157,14 @@ public final class MonfDualBranchMerger {
                 && row.iilmrStcKey() == null;
     }
 
+    /**
+     * Ключ G′: код САК (lim не входит — split lim как раз повод к слиянию).
+     */
     private static String groupKey(ImpIpgLoadMonfRow row) {
-        if (row.iilmrIpgPn() != null) {
-            return "ipg:" + row.iilmrIpgPn();
-        }
         if (row.iilmrCode() == null || row.iilmrCode().isBlank()) {
             return null;
         }
-        BigDecimal lim = FemsqMoney.roundMln(row.iilmrLimYear());
-        return "code:" + row.iilmrCode().trim() + "|" + (lim == null ? "" : lim.toPlainString());
+        return "code:" + row.iilmrCode().trim();
     }
 
     private static boolean hasNonZeroShare(ImpIpgLoadMonfRow row) {

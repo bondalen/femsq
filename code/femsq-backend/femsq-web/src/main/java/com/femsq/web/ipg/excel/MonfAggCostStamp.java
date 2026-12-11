@@ -234,13 +234,23 @@ public final class MonfAggCostStamp {
     }
 
     private static List<String> buildFilterWarns(MonfStcFilterProfile filter, Set<Integer> foundInAgg) {
+        return missingFilterKeyWarns(filter, foundInAgg);
+    }
+
+    /**
+     * WARN: ключ профиля PART не найден среди stamped AggRow (после AUTO/MANUAL).
+     */
+    public static List<String> missingFilterKeyWarns(
+            MonfStcFilterProfile filter, Set<Integer> foundInAgg) {
         List<String> warns = new ArrayList<>();
         Set<Integer> whitelist = filter.effectivePartWhitelist();
         if (!whitelist.isEmpty()) {
             Set<Integer> missing = new LinkedHashSet<>(whitelist);
-            missing.removeAll(foundInAgg);
+            if (foundInAgg != null) {
+                missing.removeAll(foundInAgg);
+            }
             for (Integer key : missing) {
-                warns.add("B1 WARN: filter stcKey=" + key + " не найден в AGG");
+                warns.add("В профиле filter нет в AGG: stcKey=" + key);
             }
         }
         return warns;

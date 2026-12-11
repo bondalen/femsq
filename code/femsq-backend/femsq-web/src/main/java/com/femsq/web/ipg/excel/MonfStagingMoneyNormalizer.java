@@ -22,6 +22,11 @@ public final class MonfStagingMoneyNormalizer {
 
     /**
      * Итог шага H.
+     *
+     * @param fixed    Q+A (совместимость со старыми вызовами)
+     * @param quantum  класс Q
+     * @param author   класс A
+     * @param ok       без δ
      */
     public record Result(
             List<ImpIpgLoadMonfRow> rows,
@@ -29,6 +34,9 @@ public final class MonfStagingMoneyNormalizer {
             int fixed,
             int blocked,
             int struct,
+            int quantum,
+            int author,
+            int ok,
             List<String> logLines) {
     }
 
@@ -42,6 +50,9 @@ public final class MonfStagingMoneyNormalizer {
         int fixed = 0;
         int blocked = 0;
         int struct = 0;
+        int quantum = 0;
+        int author = 0;
+        int ok = 0;
         List<String> logLines = new ArrayList<>();
 
         for (ImpIpgLoadMonfRow row : input) {
@@ -62,8 +73,16 @@ public final class MonfStagingMoneyNormalizer {
                     blockHard);
             out.add(normalized);
             switch (axisT.kind()) {
-                case QUANTUM_FIX, AUTHOR_FIX -> {
+                case QUANTUM_FIX -> {
                     fixed++;
+                    quantum++;
+                    logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
+                            + " " + axisT.logCode()
+                            + " δ=" + plain(axisT.deltaBefore()));
+                }
+                case AUTHOR_FIX -> {
+                    fixed++;
+                    author++;
                     logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
                             + " " + axisT.logCode()
                             + " δ=" + plain(axisT.deltaBefore()));
@@ -79,12 +98,19 @@ public final class MonfStagingMoneyNormalizer {
                     logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
                             + " AGG_STRUCT");
                 }
-                case OK -> {
-                    // no-op
-                }
+                case OK -> ok++;
             }
         }
-        return new Result(List.copyOf(out), processed, fixed, blocked, struct, List.copyOf(logLines));
+        return new Result(
+                List.copyOf(out),
+                processed,
+                fixed,
+                blocked,
+                struct,
+                quantum,
+                author,
+                ok,
+                List.copyOf(logLines));
     }
 
     private static boolean isWriteCandidate(ImpIpgLoadMonfRow row) {

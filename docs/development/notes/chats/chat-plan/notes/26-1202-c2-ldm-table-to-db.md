@@ -127,11 +127,11 @@ flowchart TB
 | **A** | Staging ∈ fSh уже с Parse (Excel на «Подготовить» не читать) | Материализация отделена от ProgPrep |
 | **B0–B2** | AGG обязателен; stamp только ∈ AGG ∩ `iilmStcFilter`; структура; перенос whitelist | [agg-cost-b](./26-1209-c2-ldm-agg-cost-b.md) · **не** global `ipgCostItsNmAll` |
 | **C** | Distinct коды `???-???????` → `cstAgPn`; dotted — вне scope | Как Access-маска |
-| **D** | Без `stcKey` + с `cstAgPn` → `ipgpKey` | [decomp §6](./26-1130-c2-ldm-decomp-graph.md#6-паспорт-стройка-по-схеме-) |
-| **E** | Филиал → `og` | Нужен **до G** |
-| **F** | Сироты / нераспознанное | Вкл. cost вне AGG/filter (→ таблица позже) |
-| **G** | **Двоящуры** — слияние | После `ipgpKey`+`og`; **до** write |
-| **H** | **Копейки / оси** | После G; **до** write |
+| **E** | Филиал → `og` | Нужен **до G′** |
+| **G′** | **Двоящуры до D** (.13.0a ✅): код + ≥2 `og` → Σ на носитель | Иначе split lim не матчит SmTtl |
+| **D** | Без `stcKey` + с `cstAgPn` → `ipgpKey`; skip `merged_into`; без матча → **корзина 2** | [корзины](./26-1211-c2-ldm-progprep-four-baskets.md) |
+| **F** | Сироты / нераспознанное | ROOT без ipgPn и без `merged_into` |
+| **H** | **Копейки / оси** | После D; **до** write |
 
 Пункты владельца **1 / 1.1 / 2 / 3** ↔ **C / D / B / E**. Листы 051 `двоящуры` / `копейки` — **не** вход парсера.
 
