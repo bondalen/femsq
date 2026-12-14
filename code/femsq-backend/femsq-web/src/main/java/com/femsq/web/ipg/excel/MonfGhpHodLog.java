@@ -17,27 +17,32 @@ public final class MonfGhpHodLog {
     private MonfGhpHodLog() {
     }
 
+    /** L2 заголовок G′ (читаемость §6.10.6.9 / G1). */
+    public static final String G_TITLE = "Слияние двоящур (код + несколько филиалов)";
+
     /**
-     * Листья G′ (multi по коду до D).
+     * Листья слияния двоящур (код + ≥2 филиала до D).
      */
     public static List<String> gSummaryLines(int groups, int mergedRows, int persisted) {
-        List<String> lines = new ArrayList<>(2);
-        lines.add("группы multi (код+≥2 og) = " + groups
-                + " · строк-доноров = " + mergedRows
-                + " · записано = " + persisted);
+        List<String> lines = new ArrayList<>(3);
+        lines.add("Групп с ≥2 филиалами на один код: " + groups);
         if (groups == 0) {
-            lines.add("multi не найдено — нормально, если в файле нет ≥2 филиалов на один код");
+            lines.add("На текущем листе Excel таких сочетаний нет");
+            lines.add("(если двоящуры вынесены на другой лист или сведены к одному филиалу — это ожидаемо)");
         } else {
-            lines.add("носитель = max lim (tie → меньший excelRow); доноры → merged_into");
+            lines.add("Строк-доноров (слиты в носителя): " + mergedRows);
+            lines.add("Записано изменений: " + persisted);
+            lines.add("Носитель = большая сумма лимита (при равенстве — меньший excelRow);"
+                    + " доноры помечаются как слитые");
         }
         return List.copyOf(lines);
     }
 
     /**
-     * Closing G′.
+     * Closing слияния двоящур.
      */
     public static String gClosing(int groups, int mergedRows) {
-        return "G′ групп=" + groups + " · доноров=" + mergedRows;
+        return "Готово · слияний " + groups + " · доноров " + mergedRows;
     }
 
     /**

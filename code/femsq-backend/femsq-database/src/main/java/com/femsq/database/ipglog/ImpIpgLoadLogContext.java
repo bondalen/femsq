@@ -1,6 +1,9 @@
 package com.femsq.database.ipglog;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -18,6 +21,9 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>Не потокобезопасен: один контекст — одна операция (parse / reconcile / apply).
  * Накопительный лог по сессии получается слиянием через {@link #buildHtmlLog(String)}.
+ *
+ * <p>Метки времени (C2 §6.10.6.6 / A3): L0 summary — старт; closing любого span —
+ * конец + {@code t=} (стена begin→end). ZoneId — системный JVM.
  */
 public class ImpIpgLoadLogContext {
 
@@ -26,6 +32,10 @@ public class ImpIpgLoadLogContext {
 
     /** Предохранитель размера накопленного HTML тела (символов). */
     static final int MAX_PREVIOUS_BODY_CHARS = 1_000_000;
+
+    /** Формат меток в «Ход» (локальная TZ JVM). */
+    private static final DateTimeFormatter LOG_TS =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss").withZone(ZoneId.systemDefault());
 
     private static final String ROOT_OPEN = "<div class=\"femsq-auditlog\">";
     private static final String ROOT_CLOSE = "</div>";
@@ -60,6 +70,11 @@ public class ImpIpgLoadLogContext {
               }
               .femsq-auditlog .phase-start { font-weight: 650; }
               .femsq-auditlog .phase-end { font-weight: 650; opacity: 0.95; }
+              .femsq-auditlog .femsq-log-ts {
+                opacity: 0.75;
+                font-weight: 500;
+                white-space: nowrap;
+              }
               .femsq-auditlog .femsq-log-dots::after {
                 content: "";
                 display: inline-block;
@@ -378,16 +393,29 @@ public class ImpIpgLoadLogContext {
     }
 
     private String render(Node node, int depth) {
+        return render(node, depth, null);
+    }
+
+    private String render(Node node, int depth, SpanNode parent) {
         int indentPx = Math.max(0, depth) * INDENT_STEP_PX;
         if (node instanceof LeafNode leaf) {
             ImpIpgLoadLogEntry e = leaf.entry;
+            String message = nullToEmpty(e.messageHtml());
+            if (isClosingLine(e) && parent != null) {
+                message = appendEndStamp(message, parent.anchor.timestamp(), e.timestamp());
+            }
             return "<div class=\"row " + levelClass(e.level()) + "\" style=\"padding-left:" + indentPx + "px\">"
-                    + nullToEmpty(e.messageHtml()) + "</div>";
+                    + message + "</div>";
         }
         SpanNode span = (SpanNode) node;
         ImpIpgLoadLogEntry anchor = span.anchor;
         boolean open = isOpenByDefault(anchor) || span.containsWarningOrError;
-        String summary = phaseBadge(anchor) + nullToEmpty(anchor.messageHtml()).trim();
+        String title = nullToEmpty(anchor.messageHtml()).trim();
+        // A3: старт только на L0 (scope LOAD); L1+ — без даты в summary.
+        if (isL0Span(anchor)) {
+            title = appendTsMark(title, anchor.timestamp());
+        }
+        String summary = phaseBadge(anchor) + title;
         String summaryClass = "summary " + levelClass(anchor.level()) + " " + phaseClass(anchor);
         StringBuilder sb = new StringBuilder("<details");
         if (open) {
@@ -400,10 +428,66 @@ public class ImpIpgLoadLogContext {
             if (child instanceof LeafNode leaf && isClosingLine(leaf.entry)) {
                 childDepth = depth;
             }
-            sb.append(render(child, childDepth));
+            sb.append(render(child, childDepth, span));
         }
         sb.append("</details>");
         return sb.toString();
+    }
+
+    /** L0 «Ход» Monf / корень этапа годовой ИП — scope {@link ImpIpgLoadLogScope#LOAD}. */
+    private static boolean isL0Span(ImpIpgLoadLogEntry anchor) {
+        return anchor != null && anchor.scope() == ImpIpgLoadLogScope.LOAD;
+    }
+
+    /**
+     * Добавляет метку времени к тексту ({@code · dd.MM.yyyy HH:mm:ss}).
+     */
+    static String appendTsMark(String messageHtml, Instant instant) {
+        if (instant == null) {
+            return messageHtml;
+        }
+        String base = messageHtml == null ? "" : messageHtml;
+        return base + " · <span class=\"femsq-log-ts\">" + esc(formatLogTs(instant)) + "</span>";
+    }
+
+    /**
+     * Closing: время окончания + длительность span ({@code · ts · t=…}).
+     */
+    static String appendEndStamp(String messageHtml, Instant startedAt, Instant endedAt) {
+        if (endedAt == null) {
+            return messageHtml;
+        }
+        String base = appendTsMark(messageHtml, endedAt);
+        if (startedAt == null) {
+            return base;
+        }
+        return base + " · <span class=\"femsq-log-ts\">t=" + esc(formatElapsed(startedAt, endedAt)) + "</span>";
+    }
+
+    /** Дата/время для «Ход» (системная TZ). */
+    static String formatLogTs(Instant instant) {
+        return LOG_TS.format(instant);
+    }
+
+    /**
+     * Длительность как в Parse ({@code Nм Mс} / {@code Nс}); при ≥1ч — {@code Nч Mm}.
+     */
+    static String formatElapsed(Instant startedAt, Instant endedAt) {
+        long ms = Duration.between(startedAt, endedAt).toMillis();
+        if (ms < 0L) {
+            ms = 0L;
+        }
+        long sec = ms / 1000L;
+        long hours = sec / 3600L;
+        long min = (sec % 3600L) / 60L;
+        long remSec = sec % 60L;
+        if (hours > 0L) {
+            return hours + "ч " + min + "м";
+        }
+        if (min > 0L) {
+            return min + "м " + remSec + "с";
+        }
+        return remSec + "с";
     }
 
     private static String nullToEmpty(String value) {

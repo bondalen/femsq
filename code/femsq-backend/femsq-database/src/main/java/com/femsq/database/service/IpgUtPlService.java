@@ -7,6 +7,7 @@ import com.femsq.database.model.IpgUtPlPnLmMnGrid;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Сервис планов UtPl / LmMn (C2 O2 §4.2): list + upsert с AggAxis / G-agg.
@@ -103,4 +104,11 @@ public interface IpgUtPlService {
      * Σ LmMn@{@code stcKey} для заголовка UtPlP (§6.9.1.8 PART compare).
      */
     BigDecimal sumLmMnAtStc(int plPnKey, int stcKey);
+
+    /**
+     * Σ месяцев LmMn по плану: {@code plPn → (stCost → sum)}.
+     *
+     * <p>Compare §6.10.6.4 — один JDBC вместо N×{@code findLmMnByPlPn}.
+     */
+    Map<Integer, Map<Integer, BigDecimal>> sumLmMnByPlan(int plKey);
 }

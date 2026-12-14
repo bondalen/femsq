@@ -1202,6 +1202,178 @@
           "entries": [
             {
               "log": {
+                "displayName": "Hod Parse scheme windows RU 6.10.6.10 (success). № log-2026-12-14-009",
+                "log-attributes": {
+                  "id": "log-2026-12-14-009",
+                  "timestamp": "2026-12-14T14:10:00Z",
+                  "level": "success",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "MonfParseShHodLog",
+                    "details": "Окна схем без main/zeroLim/fSh; вложенное «Чтение/разбор» убрано."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "Hod E/G duals readability 6.10.6.9 + raw 051 share (success). № log-2026-12-14-008",
+                "log-attributes": {
+                  "id": "log-2026-12-14-008",
+                  "timestamp": "2026-12-14T13:35:00Z",
+                  "level": "success",
+                  "effort": "1h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "MonfEHodLog / MonfGhpHodLog G1",
+                    "details": "E1 филиалы→организации; G1 слияние двоящур; сырой 051 на excel/2026-1214 (3 multi на Своде)."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "Hod articles/codes readability 6.10.6.8 (success). № log-2026-12-14-007",
+                "log-attributes": {
+                  "id": "log-2026-12-14-007",
+                  "timestamp": "2026-12-14T12:20:00Z",
+                  "level": "success",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "MonfB2HodLog / MonfCdHodLog",
+                    "details": "S1 «Статьи структуры затрат и коды строек»; без ∪/shN/cstAgPn; ROOT=0 не пугает."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "Hod Gate readability 6.10.6.7 (success). № log-2026-12-14-006",
+                "log-attributes": {
+                  "id": "log-2026-12-14-006",
+                  "timestamp": "2026-12-14T12:05:00Z",
+                  "level": "success",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "MonfGateHodLog",
+                    "details": "«Проверка исходных данных»; структура затрат; окна агрегации; без Gate/fSh/AGG/TRIPLET."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "Hod timestamps 6.10.6.6 A3·B0 (success). № log-2026-12-14-005",
+                "log-attributes": {
+                  "id": "log-2026-12-14-005",
+                  "timestamp": "2026-12-14T11:45:00Z",
+                  "level": "success",
+                  "effort": "1h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1214-c2-ldm-61066-hod-timestamps.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Канон §2.5 + WBS 6.10.6.6",
+                    "details": "A3: L0 start; closing L0/L1+ end+t=. B0 без конверта прогона; B1 отложен."
+                  },
+                  {
+                    "action": "ImpIpgLoadLogContext renderer",
+                    "details": "appendTsMark/appendEndStamp; formatElapsed как Parse; unit tests."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "Compare perf 6.10.6.4 bulk LmMn (success). № log-2026-12-14-004",
+                "log-attributes": {
+                  "id": "log-2026-12-14-004",
+                  "timestamp": "2026-12-14T08:27:00Z",
+                  "level": "success",
+                  "effort": "1h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1214-c2-ldm-6612-compare-perf.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Корень N+1 findLmMnByPlPn",
+                    "details": "Compare monf3 ~183 с: тысячи JDBC на VPN."
+                  },
+                  {
+                    "action": "sumLmMnByPlanGrouped",
+                    "details": "Один SUM GROUP BY; Compare ~5.3 с; счётчики без регрессии."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
                 "displayName": "LdM Apply bulk + ProgPrep stamps/meta «Ход» (success). № log-2026-12-14-003",
                 "log-attributes": {
                   "id": "log-2026-12-14-003",

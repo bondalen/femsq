@@ -13,11 +13,20 @@ import org.junit.jupiter.api.Test;
 class MonfGhpHodLogTest {
 
     @Test
-    void gSummaryExplainsZeroMulti() {
+    void gSummaryExplainsZeroMerges() {
         List<String> lines = MonfGhpHodLog.gSummaryLines(0, 0, 0);
-        assertTrue(lines.get(0).contains("группы multi"));
-        assertTrue(lines.get(1).contains("multi не найдено"));
-        assertEquals("G′ групп=0 · доноров=0", MonfGhpHodLog.gClosing(0, 0));
+        assertTrue(lines.get(0).contains("Групп с ≥2 филиалами на один код: 0"));
+        assertTrue(lines.get(1).contains("На текущем листе Excel таких сочетаний нет"));
+        assertEquals("Готово · слияний 0 · доноров 0", MonfGhpHodLog.gClosing(0, 0));
+        assertEquals(MonfGhpHodLog.G_TITLE, "Слияние двоящур (код + несколько филиалов)");
+    }
+
+    @Test
+    void gSummaryWhenMergesFound() {
+        List<String> lines = MonfGhpHodLog.gSummaryLines(3, 5, 8);
+        assertTrue(lines.get(0).contains(": 3"));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Строк-доноров")));
+        assertEquals("Готово · слияний 3 · доноров 5", MonfGhpHodLog.gClosing(3, 5));
     }
 
     @Test

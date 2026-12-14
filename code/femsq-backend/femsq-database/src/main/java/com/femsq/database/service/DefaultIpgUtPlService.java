@@ -7,6 +7,7 @@ import com.femsq.database.model.IpgUtPlP;
 import com.femsq.database.model.IpgUtPlPnLmMnCell;
 import com.femsq.database.model.IpgUtPlPnLmMnGrid;
 import com.femsq.database.model.IpgUtPlPnLmMnMonth;
+import com.femsq.database.model.IpgUtPlPnLmMnStcSum;
 import com.femsq.database.util.AggAxis;
 import com.femsq.database.util.AggAxisKind;
 import com.femsq.database.util.AggAxisResult;
@@ -217,6 +218,20 @@ public class DefaultIpgUtPlService implements IpgUtPlService {
             sum = sum.add(nz(FemsqMoney.roundMln(cell.iuplpmLim())));
         }
         return sum;
+    }
+
+    @Override
+    public Map<Integer, Map<Integer, BigDecimal>> sumLmMnByPlan(int plKey) {
+        Map<Integer, Map<Integer, BigDecimal>> byPlPn = new HashMap<>();
+        for (IpgUtPlPnLmMnStcSum row : utPlDao.sumLmMnByPlanGrouped(plKey)) {
+            BigDecimal rounded = FemsqMoney.roundMln(row.limSum());
+            byPlPn
+                    .computeIfAbsent(row.plPnKey(), k -> new HashMap<>())
+                    .put(row.stCost(), rounded == null
+                            ? BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN)
+                            : rounded);
+        }
+        return byPlPn;
     }
 
     /**

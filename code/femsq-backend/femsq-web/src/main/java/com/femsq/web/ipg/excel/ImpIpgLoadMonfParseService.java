@@ -131,7 +131,7 @@ public class ImpIpgLoadMonfParseService {
 
             List<ImpIpgLoadMonfSh> schemes = stagingService.listShByMonf(monfKey);
             Map<Integer, String> schemeNames = loadSchemeNames();
-            String shSpan = logCtx.beginSpan(INFO, PARSE, PARSE_START, "Окна схем");
+            String shSpan = logCtx.beginSpan(INFO, PARSE, PARSE_START, MonfParseShHodLog.TITLE);
             if (schemes.isEmpty()) {
                 logCtx.append(ERROR, PARSE, MONF_ERROR,
                         "Задайте окна схем на Общая → Окна схем");
@@ -141,13 +141,9 @@ public class ImpIpgLoadMonfParseService {
                 throw new IpgMonfExcelException(
                         "Нет окон схем (impIpgLoadMonfSh). Задайте окна на Общая → Окна схем");
             }
-            logCtx.append(INFO, PARSE, PARSE_STATS,
-                    "окон: " + schemes.size()
-                            + " · "
-                            + schemes.stream()
-                                    .map(s -> windowShortLabel(s, schemeNames))
-                                    .reduce((a, b) -> a + "; " + b)
-                                    .orElse("—"));
+            for (String line : MonfParseShHodLog.overviewLines(schemes, schemeNames)) {
+                logCtx.append(INFO, PARSE, PARSE_STATS, line);
+            }
 
             flushHeartbeat(monfKey, frame, logCtx, startedAt, lastBeat, true);
 
@@ -158,9 +154,8 @@ public class ImpIpgLoadMonfParseService {
                 windows.add(new int[] {sh.iilmsStart(), sh.iilmsEnd()});
             }
 
-            // Открытые spans по окнам: windowSpanId[i], readSpanId[i]
+            // Открытые spans по окнам (без вложенного «Чтение / разбор»)
             String[] windowSpanIds = new String[schemes.size()];
-            String[] readSpanIds = new String[schemes.size()];
 
             StagingOutcome outcome = parser.parseStagingWindows(
                     path,
@@ -175,18 +170,19 @@ public class ImpIpgLoadMonfParseService {
                         public void onWindowBegin(int index, int startRow1Based, int endRow1Based) {
                             ImpIpgLoadMonfSh sh = schemes.get(index);
                             windowSpanIds[index] = logCtx.beginSpan(
-                                    INFO, PARSE, PARSE_START, windowSectionTitle(sh, schemeNames));
-                            // Точки только в leaf progress — не в summary (иначе бегут после конца).
-                            readSpanIds[index] = logCtx.beginSpan(
-                                    INFO, PARSE, PARSE_START, "Чтение / разбор");
+                                    INFO, PARSE, PARSE_START,
+                                    MonfParseShHodLog.windowTitle(sh, schemeNames));
                             logCtx.upsertProgress(
                                     INFO,
                                     PARSE,
                                     PARSE_PROGRESS,
-                                    "идёт · excelRow≈" + startRow1Based
-                                            + " · Row≈0 · RowRev≈0 · t="
-                                            + formatElapsed(System.currentTimeMillis() - startedAt)
-                                            + " " + LOG_DOTS);
+                                    MonfParseShHodLog.progressLine(
+                                            "чтение",
+                                            startRow1Based,
+                                            0,
+                                            0,
+                                            formatElapsed(System.currentTimeMillis() - startedAt),
+                                            LOG_DOTS));
                             flushHeartbeat(monfKey, frame, logCtx, startedAt, lastBeat, true);
                         }
 
@@ -197,17 +193,23 @@ public class ImpIpgLoadMonfParseService {
                                 int excelRow1Based,
                                 int mainCount,
                                 int revCount) {
+                            String phaseRu = switch (phase == null ? "" : phase) {
+                                case "read", "READ" -> "чтение";
+                                case "write", "WRITE" -> "запись";
+                                default -> ImpIpgLoadLogContext.esc(
+                                        phase == null || phase.isBlank() ? "ход" : phase);
+                            };
                             logCtx.upsertProgress(
                                     INFO,
                                     PARSE,
                                     PARSE_PROGRESS,
-                                    "идёт · фаза=" + ImpIpgLoadLogContext.esc(phase)
-                                            + " · excelRow≈" + excelRow1Based
-                                            + " · Row≈" + mainCount
-                                            + " · RowRev≈" + revCount
-                                            + " · t="
-                                            + formatElapsed(System.currentTimeMillis() - startedAt)
-                                            + " " + LOG_DOTS);
+                                    MonfParseShHodLog.progressLine(
+                                            phaseRu,
+                                            excelRow1Based,
+                                            mainCount,
+                                            revCount,
+                                            formatElapsed(System.currentTimeMillis() - startedAt),
+                                            LOG_DOTS));
                             flushHeartbeat(monfKey, frame, logCtx, startedAt, lastBeat, false);
                         }
 
@@ -218,29 +220,15 @@ public class ImpIpgLoadMonfParseService {
                                 int revCount,
                                 int objSkipped,
                                 int zeroLimSkipped) {
-                            if (readSpanIds[index] != null) {
-                                logCtx.clearProgress(PARSE_PROGRESS);
-                                logCtx.endSpan(
-                                        readSpanIds[index],
-                                        SUCCESS,
-                                        PARSE,
-                                        PARSE_END,
-                                        "Чтение OK · main=" + mainCount
-                                                + " · rev=" + revCount
-                                                + " · obj=" + objSkipped
-                                                + " · zeroLim=" + zeroLimSkipped);
-                                readSpanIds[index] = null;
-                            }
+                            logCtx.clearProgress(PARSE_PROGRESS);
                             if (windowSpanIds[index] != null) {
-                                ImpIpgLoadMonfSh sh = schemes.get(index);
                                 logCtx.endSpan(
                                         windowSpanIds[index],
                                         SUCCESS,
                                         PARSE,
                                         PARSE_END,
-                                        "Окно " + windowShortLabel(sh, schemeNames)
-                                                + " · Row=" + mainCount
-                                                + " · RowRev=" + revCount);
+                                        MonfParseShHodLog.windowClosing(
+                                                mainCount, revCount, zeroLimSkipped, objSkipped));
                                 windowSpanIds[index] = null;
                             }
                             flushHeartbeat(monfKey, frame, logCtx, startedAt, lastBeat, true);
@@ -249,8 +237,8 @@ public class ImpIpgLoadMonfParseService {
 
             logCtx.append(SUCCESS, PARSE, PARSE_SHEET,
                     "Лист «" + ImpIpgLoadLogContext.esc(outcome.sheetName())
-                            + "» · код col=" + outcome.codeColumn1Based()
-                            + " · lim col=" + outcome.limColumn1Based());
+                            + "» · колонка кода=" + outcome.codeColumn1Based()
+                            + " · колонка лимита=" + outcome.limColumn1Based());
 
             List<StagingLine> mainIn = filterInSchemes(outcome.mainRows(), schemes);
             List<StagingLine> revIn = filterInSchemes(outcome.revRows(), schemes);
@@ -259,18 +247,20 @@ public class ImpIpgLoadMonfParseService {
                     + (outcome.revRows().size() - revIn.size());
 
             logCtx.append(SUCCESS, PARSE, PARSE_STATS,
-                    "итог ∈ fSh: main=" + mainIn.size()
-                            + " · rev=" + revIn.size()
-                            + " · obj=" + outcome.objSkipped()
-                            + " · zeroLim=" + outcome.zeroLimSkipped()
-                            + " · вне окон=" + outOfWindow);
+                    MonfParseShHodLog.totalsLine(
+                            mainIn.size(),
+                            revIn.size(),
+                            outcome.zeroLimSkipped(),
+                            outcome.objSkipped(),
+                            outOfWindow));
 
-            String writeSpan = logCtx.beginSpan(INFO, PARSE, PARSE_START, "Запись staging");
+            String writeSpan = logCtx.beginSpan(
+                    INFO, PARSE, PARSE_START, MonfParseShHodLog.WRITE_TITLE);
             logCtx.upsertProgress(
                     INFO,
                     PARSE,
                     PARSE_PROGRESS,
-                    "очистка предыдущих Row/RowRev " + LOG_DOTS);
+                    "очистка предыдущих строк таблицы " + LOG_DOTS);
             flushHeartbeat(monfKey, frame, logCtx, startedAt, lastBeat, true);
 
             stagingService.clearRowsByMonf(monfKey);
@@ -320,8 +310,8 @@ public class ImpIpgLoadMonfParseService {
                     INFO,
                     PARSE,
                     PARSE_PROGRESS,
-                    "запись Row=" + rowBatch.size()
-                            + " · RowRev=" + revBatch.size()
+                    "запись в таблицу: " + rowBatch.size()
+                            + " · на проверку: " + revBatch.size()
                             + " " + LOG_DOTS);
             flushHeartbeat(monfKey, frame, logCtx, startedAt, lastBeat, true);
 
@@ -329,11 +319,12 @@ public class ImpIpgLoadMonfParseService {
             int persistedRev = stagingService.createRowRevsBatch(revBatch);
 
             logCtx.clearProgress(PARSE_PROGRESS);
+            String elapsed = formatElapsed(System.currentTimeMillis() - startedAt);
             logCtx.append(SUCCESS, PARSE, PARSE_STATS,
-                    "Staging: Row=" + persistedMain + " · RowRev=" + persistedRev
-                            + " · t=" + formatElapsed(System.currentTimeMillis() - startedAt));
-            logCtx.endSpan(writeSpan, SUCCESS, PARSE, PARSE_END, "Staging записан");
-            logCtx.endSpan(shSpan, SUCCESS, PARSE, PARSE_END, "Окна схем OK");
+                    MonfParseShHodLog.writeDone(persistedMain, persistedRev, elapsed));
+            logCtx.endSpan(writeSpan, SUCCESS, PARSE, PARSE_END, MonfParseShHodLog.writeClosing());
+            logCtx.endSpan(shSpan, SUCCESS, PARSE, PARSE_END,
+                    MonfParseShHodLog.schemesClosing(persistedMain));
 
             if (filePath != null && !filePath.isBlank()
                     && (monf.iilmFilePath() == null || !resolvedPath.equals(monf.iilmFilePath()))) {
@@ -355,9 +346,7 @@ public class ImpIpgLoadMonfParseService {
                     root,
                     SUCCESS,
                     MONF_END,
-                    "Разбор завершён · staging " + persistedMain
-                            + " · проверка " + persistedRev
-                            + " · t=" + formatElapsed(System.currentTimeMillis() - startedAt),
+                    MonfParseShHodLog.parseClosing(persistedMain, persistedRev, elapsed),
                     Stage.PARSE);
             String logHtml = persistLog(monfKey, logCtx, frame);
 
@@ -434,26 +423,6 @@ public class ImpIpgLoadMonfParseService {
             map.put(sh.ipgsKey(), sh.ipgsNm());
         }
         return map;
-    }
-
-    /** Имя схемы из поля «Схема» ({@code iilmsScheme} → {@code ipgsNm}). */
-    private static String schemeName(ImpIpgLoadMonfSh sh, Map<Integer, String> schemeNames) {
-        String nm = schemeNames.get(sh.iilmsScheme());
-        if (nm != null && !nm.isBlank()) {
-            return ImpIpgLoadLogContext.esc(nm.trim());
-        }
-        return "ipgSh=" + sh.iilmsScheme();
-    }
-
-    /** Заголовок раздела окна под «Окна схем» — по полю «Схема», не по заметке. */
-    private static String windowSectionTitle(ImpIpgLoadMonfSh sh, Map<Integer, String> schemeNames) {
-        return "Окно №" + sh.iilmsNum()
-                + " · " + schemeName(sh, schemeNames)
-                + " · " + sh.iilmsStart() + "–" + sh.iilmsEnd();
-    }
-
-    private static String windowShortLabel(ImpIpgLoadMonfSh sh, Map<Integer, String> schemeNames) {
-        return schemeName(sh, schemeNames) + " " + sh.iilmsStart() + "–" + sh.iilmsEnd();
     }
 
     private static List<StagingLine> filterInSchemes(

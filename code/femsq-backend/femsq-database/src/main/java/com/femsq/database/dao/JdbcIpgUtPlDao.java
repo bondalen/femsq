@@ -7,6 +7,7 @@ import com.femsq.database.model.IpgUtPl;
 import com.femsq.database.model.IpgUtPlMonthSeriesWrite;
 import com.femsq.database.model.IpgUtPlP;
 import com.femsq.database.model.IpgUtPlPnLmMnCell;
+import com.femsq.database.model.IpgUtPlPnLmMnStcSum;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Date;
@@ -232,6 +233,32 @@ public class JdbcIpgUtPlDao implements IpgUtPlDao {
             }
         } catch (SQLException | DatabaseConfigurationService.MissingConfigurationException exception) {
             throw new DaoException("Не удалось прочитать LmMn plPn=" + plPnKey, exception);
+        }
+    }
+
+    @Override
+    public List<IpgUtPlPnLmMnStcSum> sumLmMnByPlanGrouped(int plKey) {
+        String sql = "SELECT m.iuplpmPlPn, m.iuplpmStCost, SUM(m.iuplpmLim) AS limSum FROM "
+                + q("ipgUtPlPnLmMn") + " m"
+                + " INNER JOIN " + q("ipgUtPlP") + " p ON p.iuplpKey = m.iuplpmPlPn"
+                + " WHERE p.iuplpPl = ?"
+                + " GROUP BY m.iuplpmPlPn, m.iuplpmStCost";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, plKey);
+            try (ResultSet rs = statement.executeQuery()) {
+                List<IpgUtPlPnLmMnStcSum> result = new ArrayList<>();
+                while (rs.next()) {
+                    result.add(new IpgUtPlPnLmMnStcSum(
+                            rs.getInt("iuplpmPlPn"),
+                            rs.getInt("iuplpmStCost"),
+                            rs.getBigDecimal("limSum")));
+                }
+                log.info(() -> "sumLmMnByPlanGrouped pl=" + plKey + " groups=" + result.size());
+                return List.copyOf(result);
+            }
+        } catch (SQLException | DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw new DaoException("Не удалось агрегировать LmMn pl=" + plKey, exception);
         }
     }
 

@@ -12,27 +12,32 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * L2 «Перенос на стройки» для «Ход» ProgPrep (C2 §6.6.9.12.1 / inventory G3).
- *
- * <p>RU-сводка: ∪, COST по stc, строек с/без COST, PENDING; без jargon {@code whitelist}/{@code nameMap}.
+ * L3 «Перенос статей структуры затрат на стройки» для «Ход» ProgPrep
+ * (C2 §6.6.9.12.1 / читаемость §6.10.6.8).
  */
 public final class MonfB2HodLog {
 
-    /** Top-N кодов ROOT без COST и разрезов по stc/схемам. */
+    /** L2-обёртка B→C. */
+    public static final String PARENT_TITLE = "Статьи структуры затрат и коды строек";
+
+    /** L3 перенос ∪ → строки статей. */
+    public static final String TITLE = "Перенос статей структуры затрат на стройки";
+
+    /** Top-N кодов / разрезов. */
     public static final int DEFAULT_TOP = 10;
 
     private MonfB2HodLog() {
     }
 
     /**
-     * Счётчики и строки лога после B2.
+     * Счётчики и строки лога после переноса статей.
      *
-     * @param costCount         Row COST
-     * @param pendingCount      PENDING (не распознано)
-     * @param rootCount         ROOT-носители
-     * @param rootsWithCost     ROOT с ≥1 COST того же кода
-     * @param rootsWithoutCost  ROOT без COST того же кода
-     * @param lines             готовые листья L2
+     * @param costCount        строк статей (роль COST)
+     * @param pendingCount     строк ещё без статьи
+     * @param rootCount        строек с ролью ROOT (0 — если роли ещё не выставлены)
+     * @param rootsWithCost    строек с ≥1 строкой статьи того же кода
+     * @param rootsWithoutCost строек без статьи того же кода
+     * @param lines            готовые листья
      */
     public record Summary(
             int costCount,
@@ -44,24 +49,27 @@ public final class MonfB2HodLog {
     }
 
     /**
-     * Строит сводку B2 по staging после {@link MonfAggCostWhitelistTransfer}.
+     * Строит сводку после {@link MonfAggCostWhitelistTransfer}.
      *
-     * @param rows       строки после переноса
-     * @param unionKeys  ∪ stamped stcKey
-     * @param nameMapSize размер карты имён для переноса
-     * @param stcNames   stcKey → имя (DAG), может быть пусто
-     * @param topN       лимит top-списков
+     * @param rows         строки после переноса
+     * @param unionKeys    ∪ stamped stcKey
+     * @param nameMapSize  размер карты имён для переноса
+     * @param stcNames     stcKey → имя (DAG)
+     * @param schemeNames  {@code iilmrSh} (iilmsKey) → отображаемое имя схемы
+     * @param topN         лимит top-списков
      */
     public static Summary summarize(
             List<ImpIpgLoadMonfRow> rows,
             Set<Integer> unionKeys,
             int nameMapSize,
             Map<Integer, String> stcNames,
+            Map<Integer, String> schemeNames,
             int topN) {
         Objects.requireNonNull(rows, "rows");
         Objects.requireNonNull(unionKeys, "unionKeys");
         int limit = Math.max(1, topN);
         Map<Integer, String> names = stcNames == null ? Map.of() : stcNames;
+        Map<Integer, String> schemes = schemeNames == null ? Map.of() : schemeNames;
 
         int cost = 0;
         int pending = 0;
@@ -102,23 +110,31 @@ public final class MonfB2HodLog {
         int withoutCost = roots.size() - withCost;
 
         List<String> lines = new ArrayList<>();
-        lines.add("∪ пунктов = " + unionKeys.size()
-                + " · имён для переноса = " + nameMapSize);
-        lines.add("COST на стройках = " + cost
-                + (unionKeys.isEmpty() ? "" : " · из ∪=" + unionKeys.size()));
+        lines.add("Статей из разбора агрегации: " + unionKeys.size()
+                + " · имён для сопоставления: " + nameMapSize);
+        lines.add("Проставлено строк статей: " + cost);
         if (!costByStc.isEmpty()) {
-            lines.add("по stc: " + formatStcCounts(costByStc, names, limit));
+            lines.add("По статьям: " + formatStcCounts(costByStc, names, limit));
         }
         if (!costBySh.isEmpty()) {
-            lines.add("по схемам staging: " + formatShCounts(costBySh, limit));
+            lines.add("По схемам: " + formatShCounts(costBySh, schemes, limit));
         }
-        lines.add("строек (ROOT) = " + roots.size()
-                + " · с COST из ∪ ≈ " + withCost
-                + " · без COST ≈ " + withoutCost);
-        if (!missingByCode.isEmpty()) {
-            lines.add("без COST (top): " + formatTopCodes(missingByCode, limit));
+        if (roots.isEmpty()) {
+            // После свежего «Разобрать» роли строек ещё PENDING — не пугать ROOT=0.
+            if (pending > 0) {
+                lines.add("Строк ещё без статьи (ожидают следующих шагов): " + pending);
+            }
+        } else {
+            lines.add("Строек: " + roots.size()
+                    + " · со статьёй из переноса: " + withCost
+                    + " · без статьи: " + withoutCost);
+            if (!missingByCode.isEmpty()) {
+                lines.add("Стройки без статьи (top): " + formatTopCodes(missingByCode, limit));
+            }
+            if (pending > 0) {
+                lines.add("Строк ещё без статьи: " + pending);
+            }
         }
-        lines.add("PENDING (не распознано) ≈ " + pending);
 
         return new Summary(
                 cost,
@@ -130,14 +146,29 @@ public final class MonfB2HodLog {
     }
 
     /**
-     * Closing summary span B2.
+     * Совместимость: без имён схем.
      */
+    public static Summary summarize(
+            List<ImpIpgLoadMonfRow> rows,
+            Set<Integer> unionKeys,
+            int nameMapSize,
+            Map<Integer, String> stcNames,
+            int topN) {
+        return summarize(rows, unionKeys, nameMapSize, stcNames, Map.of(), topN);
+    }
+
+    /** Closing L3 переноса. */
     public static String closing(Summary summary, int unionSize) {
         Objects.requireNonNull(summary, "summary");
-        return "COST=" + summary.costCount()
-                + " · ∪=" + unionSize
-                + " · строек с COST≈" + summary.rootsWithCost()
-                + " · PENDING≈" + summary.pendingCount();
+        return "Готово · статей " + summary.costCount()
+                + " · типов " + unionSize
+                + " · без статьи " + summary.pendingCount();
+    }
+
+    /** Closing L2-обёртки. */
+    public static String parentClosing(int articleRows, int uniqueCodes, int hitCodes) {
+        return "Статьи и коды готовы · статей " + articleRows
+                + " · кодов " + hitCodes + "/" + uniqueCodes;
     }
 
     private static String formatStcCounts(
@@ -155,10 +186,10 @@ public final class MonfB2HodLog {
             Map.Entry<Integer, Integer> e = ranked.get(i);
             String nm = names.get(e.getKey());
             if (nm == null || nm.isBlank()) {
-                sb.append("stc=").append(e.getKey()).append('=').append(e.getValue());
+                sb.append("статья ").append(e.getKey()).append(": ").append(e.getValue());
             } else {
                 sb.append('«').append(nm.trim()).append("» (")
-                        .append(e.getKey()).append(")=").append(e.getValue());
+                        .append(e.getKey()).append("): ").append(e.getValue());
             }
         }
         if (ranked.size() > show) {
@@ -167,7 +198,8 @@ public final class MonfB2HodLog {
         return sb.toString();
     }
 
-    private static String formatShCounts(Map<Integer, Integer> counts, int topN) {
+    private static String formatShCounts(
+            Map<Integer, Integer> counts, Map<Integer, String> schemeNames, int topN) {
         List<Map.Entry<Integer, Integer>> ranked = new ArrayList<>(counts.entrySet());
         ranked.sort(Comparator
                 .<Map.Entry<Integer, Integer>>comparingInt(Map.Entry::getValue).reversed()
@@ -179,7 +211,12 @@ public final class MonfB2HodLog {
                 sb.append(" · ");
             }
             Map.Entry<Integer, Integer> e = ranked.get(i);
-            sb.append("sh").append(e.getKey()).append('=').append(e.getValue());
+            String nm = schemeNames.get(e.getKey());
+            if (nm == null || nm.isBlank()) {
+                sb.append("схема #").append(e.getKey()).append(": ").append(e.getValue());
+            } else {
+                sb.append(nm.trim()).append(": ").append(e.getValue());
+            }
         }
         if (ranked.size() > show) {
             sb.append(" · … ещё ").append(ranked.size() - show);

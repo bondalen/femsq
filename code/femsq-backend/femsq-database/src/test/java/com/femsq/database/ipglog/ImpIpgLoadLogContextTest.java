@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -88,5 +90,43 @@ class ImpIpgLoadLogContextTest {
         assertTrue(html.contains("lvl-warning"));
         assertTrue(html.contains("lvl-error"));
         assertTrue(ctx.hasErrors());
+    }
+
+    /** A3 §6.10.6.6: L0 summary — старт; closing L0/L1 — конец + t=. */
+    @Test
+    void rendersTimestampsOnL0StartAndAllClosings() {
+        ImpIpgLoadLogContext ctx = new ImpIpgLoadLogContext(3);
+        String root = ctx.beginSpan(ImpIpgLoadLogLevel.INFO, ImpIpgLoadLogScope.LOAD,
+                ImpIpgLoadLogCodes.MONF_START, "1. Разбор · smoke");
+        String nested = ctx.beginSpan(ImpIpgLoadLogLevel.INFO, ImpIpgLoadLogScope.FILE,
+                ImpIpgLoadLogCodes.WORKBOOK_OPEN, "Файл");
+        ctx.append(ImpIpgLoadLogLevel.INFO, ImpIpgLoadLogScope.FILE, "FILE_OK", "путь ok");
+        ctx.endSpan(nested, ImpIpgLoadLogLevel.SUCCESS, ImpIpgLoadLogScope.FILE,
+                ImpIpgLoadLogCodes.MONF_END, "Файл найден");
+        ctx.endSpan(root, ImpIpgLoadLogLevel.SUCCESS, ImpIpgLoadLogScope.LOAD,
+                ImpIpgLoadLogCodes.MONF_END, "Разбор завершён · staging 10");
+
+        String html = ctx.buildHtmlLog();
+        Pattern ts = Pattern.compile("\\d{2}\\.\\d{2}\\.\\d{4} \\d{2}:\\d{2}:\\d{2}");
+        assertTrue(html.contains("femsq-log-ts"));
+        assertTrue(ts.matcher(html).find(), "ожидалась метка dd.MM.yyyy HH:mm:ss");
+        assertTrue(html.contains("t="));
+        // L0 summary содержит дату старта рядом с заголовком
+        assertTrue(html.contains("1. Разбор · smoke · <span class=\"femsq-log-ts\">"));
+        // L1 summary без даты старта
+        assertTrue(html.contains("Файл</summary>"));
+        assertFalse(html.contains("Файл · <span class=\"femsq-log-ts\">"),
+                "L1 summary не должен содержать дату старта");
+        assertTrue(html.contains("Файл найден · <span class=\"femsq-log-ts\">"));
+        assertTrue(html.contains("Разбор завершён · staging 10 · <span class=\"femsq-log-ts\">"));
+    }
+
+    @Test
+    void formatElapsedMatchesParseStyle() {
+        Instant t0 = Instant.parse("2026-12-14T11:00:00Z");
+        assertEquals("0с", ImpIpgLoadLogContext.formatElapsed(t0, t0));
+        assertEquals("12с", ImpIpgLoadLogContext.formatElapsed(t0, t0.plusSeconds(12)));
+        assertEquals("3м 47с", ImpIpgLoadLogContext.formatElapsed(t0, t0.plusSeconds(3 * 60 + 47)));
+        assertEquals("1ч 2м", ImpIpgLoadLogContext.formatElapsed(t0, t0.plusSeconds(3600 + 2 * 60)));
     }
 }

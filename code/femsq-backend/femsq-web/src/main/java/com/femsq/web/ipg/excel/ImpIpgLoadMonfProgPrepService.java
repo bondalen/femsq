@@ -146,17 +146,11 @@ public class ImpIpgLoadMonfProgPrepService {
             String beforeIpgp = logCtx.beginSpan(
                     INFO, PROGPREP, PROGPREP_START, "До сличения с ipgPn");
 
-            // L2 Gate: fSh + AGG + filter + cost-пул + A (staging с «Разобрать»)
-            String gateSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "Gate / исходные");
-            List<ImpIpgLoadMonfSh> schemes = ensureSchemes(monfKey, logCtx);
-            List<ImpIpgLoadMonfAgg> aggWindows = ensureAggWindows(monfKey, logCtx);
+            // L2: проверка исходных (схемы, окна агрегации, фильтр, справочник, staging)
+            List<ImpIpgLoadMonfSh> schemes = ensureSchemes(monfKey);
+            List<ImpIpgLoadMonfAgg> aggWindows = ensureAggWindows(monfKey);
             MonfStcFilterProfile gateFilter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
-            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "filter= " + ImpIpgLoadLogContext.esc(gateFilter.serialize()));
             CostPool costPool = loadCostPool();
-            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "Cost-пул: " + costPool.names().size() + " имён · "
-                            + costPool.nameToKey().size() + " однозначных ключей");
 
             List<ImpIpgLoadMonfRow> rows = stagingService.listRowsByMonf(monfKey);
             if (rows.isEmpty()) {
@@ -165,17 +159,15 @@ public class ImpIpgLoadMonfProgPrepService {
             }
             Map<Integer, String> branchByRow = branchLabelsFromNotes(rows);
             PersistStats persistStats = countRoles(rows);
-            logCtx.append(SUCCESS, PROGPREP, PROGPREP_STATS,
-                    "A: staging уже с «Разобрать» · rows=" + persistStats.persisted()
-                            + " PENDING/ROOT≈" + persistStats.root()
-                            + " COST/DETAIL≈" + persistStats.cost()
-                            + " · branch labels=" + branchByRow.size()
-                            + " · fSh=" + schemes.size()
-                            + " · AGG=" + aggWindows.size());
-            logCtx.endSpan(gateSpan, SUCCESS, PROGPREP, PROGPREP_END,
-                    "Gate OK · rows=" + persistStats.persisted()
-                            + " · fSh=" + schemes.size()
-                            + " · AGG=" + aggWindows.size());
+            MonfGateHodLog.emit(logCtx, new MonfGateHodLog.Input(
+                    schemes,
+                    aggWindows,
+                    gateFilter,
+                    costPool.names().size(),
+                    costPool.nameToKey().size(),
+                    persistStats.persisted(),
+                    branchByRow.size(),
+                    schemeNameByKey()));
 
             // L2 разбор блоков AGG + штампы B→C (D — после E/G′, §6.6.9.13.0a).
             // Строки держим в памяти — без listRowsByMonf между фазами (VPN).
@@ -183,13 +175,16 @@ public class ImpIpgLoadMonfProgPrepService {
                     monf, rows, costPool, aggWindows, gateFilter, problems, logCtx);
             List<ImpIpgLoadMonfRow> afterC = stampsBc.rows();
 
-            String eSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "E Филиал → og");
-            OgResult ogStats = stampOg(monf, afterC, branchByRow, problems, logCtx);
+            String eSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfEHodLog.TITLE);
+            OgResult ogStats = stampOg(monf, afterC, branchByRow, problems);
+            for (String line : ogStats.logLines()) {
+                logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+            }
             logCtx.endSpan(eSpan, SUCCESS, PROGPREP, PROGPREP_END,
-                    "E og stamped=" + ogStats.stamped() + " · unresolved=" + ogStats.unresolved());
+                    MonfEHodLog.closing(ogStats.stamped(), ogStats.unresolved()));
             List<ImpIpgLoadMonfRow> afterE = ogStats.rows();
 
-            String gSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "G′ Двоящуры (до D)");
+            String gSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfGhpHodLog.G_TITLE);
             MonfDualBranchMerger.Result gResult = MonfDualBranchMerger.merge(afterE);
             int gPersisted = persistChangedRows(
                     gResult.rows(), indexByKey(afterE), PersistMode.META);
@@ -197,18 +192,19 @@ public class ImpIpgLoadMonfProgPrepService {
                     gResult.groupCount(), gResult.mergedRowCount(), gPersisted)) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
             }
-            for (String line : MonfGhpHodLog.takeDetails(
-                    gResult.logLines(), MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
-                logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+            if (gResult.groupCount() > 0) {
+                for (String line : MonfGhpHodLog.takeDetails(
+                        gResult.logLines(), MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
+                    logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+                }
             }
             logCtx.endSpan(gSpan, SUCCESS, PROGPREP, PROGPREP_END,
                     MonfGhpHodLog.gClosing(gResult.groupCount(), gResult.mergedRowCount()));
 
             logCtx.endSpan(beforeIpgp, SUCCESS, PROGPREP, PROGPREP_END,
-                    "до D · C=" + stampsBc.cst()
-                            + " · E=" + ogStats.stamped()
-                            + " · G′=" + gResult.groupCount());
-
+                    "до пунктов ИП · кодов " + stampsBc.cst()
+                            + " · филиалов " + ogStats.stamped()
+                            + " · слияний " + gResult.groupCount());
             String afterIpgp = logCtx.beginSpan(
                     INFO, PROGPREP, PROGPREP_START,
                     "Сопоставление с Пунктом инвестиционной программы ipgPn и последующее");
@@ -1032,11 +1028,9 @@ public class ImpIpgLoadMonfProgPrepService {
     /**
      * Окна схем обязательны; авто 1…50000 запрещён (§6.10 §4.4).
      */
-    private List<ImpIpgLoadMonfSh> ensureSchemes(int monfKey, ImpIpgLoadLogContext logCtx) {
+    private List<ImpIpgLoadMonfSh> ensureSchemes(int monfKey) {
         List<ImpIpgLoadMonfSh> schemes = stagingService.listShByMonf(monfKey);
         if (!schemes.isEmpty()) {
-            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "fSh диапазонов: " + schemes.size());
             return schemes;
         }
         throw new DaoException(
@@ -1044,20 +1038,15 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     /**
-     * AGG-окна cost обязательны ≥1 (§6.6.9.4); auto-границы запрещены.
+     * Окна агрегации по структуре затрат обязательны ≥1 (§6.6.9.4); auto-границы запрещены.
+     * Детали для «Ход» пишет {@link MonfGateHodLog}.
      */
-    private List<ImpIpgLoadMonfAgg> ensureAggWindows(int monfKey, ImpIpgLoadLogContext logCtx) {
+    private List<ImpIpgLoadMonfAgg> ensureAggWindows(int monfKey) {
         List<ImpIpgLoadMonfAgg> aggs = stagingService.listAggByMonf(monfKey);
         if (aggs.isEmpty()) {
             throw new DaoException(
-                    "Нет AGG-окон (impIpgLoadMonfAgg). Задайте ≥1 окно на вкладке «AGG cost»");
-        }
-        logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "AGG окон: " + aggs.size());
-        for (ImpIpgLoadMonfAgg agg : aggs) {
-            String scheme = agg.iilmaScheme() == null ? "общий" : ("sh=" + agg.iilmaScheme());
-            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "AGG #" + agg.iilmaNum() + " · " + scheme
-                            + " · r" + agg.iilmaStart() + "–" + agg.iilmaEnd());
+                    "Нет окон агрегации (impIpgLoadMonfAgg). Задайте ≥1 окно на вкладке "
+                            + "«Статьи cost» / AGG");
         }
         return aggs;
     }
@@ -1222,10 +1211,10 @@ public class ImpIpgLoadMonfProgPrepService {
                         b1s.logLines(),
                         b1s.compatible()));
 
-        // Штампы: перенос ∪ → Row · C (§6.6.9.11); D — после G′
-        String stampsSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "Штампы B→C");
-        String b2Span = logCtx.beginSpan(
-                INFO, PROGPREP, PROGPREP_START, "Перенос на стройки (∪ пунктов)");
+        // Статьи структуры затрат + коды строек (§6.6.9.11 / читаемость §6.10.6.8); D — после G′
+        String stampsSpan = logCtx.beginSpan(
+                INFO, PROGPREP, PROGPREP_START, MonfB2HodLog.PARENT_TITLE);
+        String b2Span = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfB2HodLog.TITLE);
         List<ImpIpgLoadMonfRow> cleared = new ArrayList<>(rows.size());
         for (ImpIpgLoadMonfRow row : rows) {
             cleared.add(MonfAggCostStamp.clearCostStamp(row));
@@ -1251,6 +1240,7 @@ public class ImpIpgLoadMonfProgPrepService {
                 whitelistKeys,
                 nameMap.size(),
                 dag.nameByKey(),
+                monfShDisplayNames(monf.iilmKey()),
                 MonfB2HodLog.DEFAULT_TOP);
         for (String line : b2Hod.lines()) {
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
@@ -1258,8 +1248,8 @@ public class ImpIpgLoadMonfProgPrepService {
         logCtx.endSpan(b2Span, SUCCESS, PROGPREP, PROGPREP_END,
                 MonfB2HodLog.closing(b2Hod, whitelistKeys.size()));
 
-        // C — cstAgPn по коду (один/несколько IN-запросов, без N+1); сводка §6.6.9.12.2
-        String cSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "C Коды → cstAgPn");
+        // Привязка кодов строек (IN без N+1)
+        String cSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfCdHodLog.C_TITLE);
         Set<String> codes = new HashSet<>();
         for (ImpIpgLoadMonfRow row : afterB) {
             String code = row.iilmrCode();
@@ -1301,11 +1291,11 @@ public class ImpIpgLoadMonfProgPrepService {
             addProblem(problems, cProblem);
         }
         logCtx.endSpan(cSpan, SUCCESS, PROGPREP, PROGPREP_END,
-                MonfCdHodLog.cClosing(cst, cMissingRows));
+                MonfCdHodLog.cClosing(codes.size(), codeCache.size(), cst, cMissingRows));
 
         persistChangedStampFields(afterC, baseline);
         logCtx.endSpan(stampsSpan, SUCCESS, PROGPREP, PROGPREP_END,
-                "∪=" + whitelistKeys.size() + " · C=" + cst);
+                MonfB2HodLog.parentClosing(b2Hod.costCount(), codes.size(), codeCache.size()));
         return new StampThroughCResult(stc, cst, afterC);
     }
 
@@ -1430,24 +1420,35 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     /**
+     * Подписи окон Monf для {@code iilmrSh} ({@code iilmsKey → ipgsNm}).
+     */
+    private Map<Integer, String> monfShDisplayNames(int monfKey) {
+        Map<Integer, String> schemeNames = schemeNameByKey();
+        Map<Integer, String> out = new HashMap<>();
+        for (ImpIpgLoadMonfSh sh : stagingService.listShByMonf(monfKey)) {
+            String nm = schemeNames.get(sh.iilmsScheme());
+            if (nm == null || nm.isBlank()) {
+                nm = "схема #" + sh.iilmsScheme();
+            }
+            out.put(sh.iilmsKey(), nm.trim());
+        }
+        return out;
+    }
+
+    /**
      * E — филиал → {@code ogKey}. Persist stamps-only; строки возвращаются в памяти.
      */
     private OgResult stampOg(
             ImpIpgLoadMonf monf,
             List<ImpIpgLoadMonfRow> rows,
             Map<Integer, String> branchByRow,
-            List<String> problems,
-            ImpIpgLoadLogContext logCtx) {
+            List<String> problems) {
         if (branchByRow.isEmpty()) {
-            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "E skip: нет меток филиала (branchColumn пуст или колонка не найдена)");
-            return new OgResult(0, 0, rows);
+            return new OgResult(0, 0, rows, MonfEHodLog.skipNoLabels());
         }
         if (monf.iilmUtPl() == null) {
-            addProblem(problems, "E: нет utPl на Monf — алиасы зоны агента недоступны");
-            logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
-                    "E skip: utPl не задан · labels=" + branchByRow.size());
-            return new OgResult(0, branchByRow.size(), rows);
+            addProblem(problems, "Филиалы: нет utPl на Monf — алиасы зоны агента недоступны");
+            return new OgResult(0, 0, rows, MonfEHodLog.skipNoUtPl(branchByRow.size()));
         }
         IpgUtPl plan = utPlDao.findUtPlByKey(monf.iilmUtPl())
                 .orElseThrow(() -> new DaoException("ipgUtPl не найден: " + monf.iilmUtPl()));
@@ -1457,9 +1458,6 @@ public class ImpIpgLoadMonfProgPrepService {
         for (IpgLdMOgAlias alias : aliases) {
             aliasToOg.put(alias.ildaAlias(), alias.ildaOg());
         }
-        logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "E LdM aliases ag=" + agKey + " · pool=" + aliasToOg.size()
-                        + " · labels=" + branchByRow.size());
         int stamped = 0;
         int unresolved = 0;
         List<ImpIpgLoadMonfRow> dirty = new ArrayList<>();
@@ -1479,8 +1477,8 @@ public class ImpIpgLoadMonfProgPrepService {
             Integer ogKey = aliasToOg.get(trimmed);
             if (ogKey == null) {
                 unresolved++;
-                addProblem(problems, "E row " + row.iilmrExcelRow() + " «" + trimmed
-                        + "»: нет алиаса в зоне ag=" + agKey);
+                addProblem(problems, "Филиал row " + row.iilmrExcelRow() + " «" + trimmed
+                        + "»: нет алиаса в зоне агента #" + agKey);
                 continue;
             }
             ImpIpgLoadMonfRow stampedRow = withOg(row, ogKey);
@@ -1493,9 +1491,12 @@ public class ImpIpgLoadMonfProgPrepService {
         for (ImpIpgLoadMonfRow row : rows) {
             afterE.add(byKey.get(row.iilmrKey()));
         }
-        logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "E ogKey: stamped=" + stamped + " · unresolved=" + unresolved);
-        return new OgResult(stamped, unresolved, afterE);
+        return new OgResult(
+                stamped,
+                unresolved,
+                afterE,
+                MonfEHodLog.summaryLines(
+                        aliasToOg.size(), branchByRow.size(), stamped, unresolved, agKey));
     }
 
     /**
@@ -1831,6 +1832,15 @@ public class ImpIpgLoadMonfProgPrepService {
     /**
      * Результат E: счётчики + полный список строк с ogKey.
      */
-    private record OgResult(int stamped, int unresolved, List<ImpIpgLoadMonfRow> rows) {
+    /**
+     * Итог E: штампы og + готовые строки «Ход».
+     *
+     * @param logLines листья для L2 (уже по-русски)
+     */
+    private record OgResult(
+            int stamped,
+            int unresolved,
+            List<ImpIpgLoadMonfRow> rows,
+            List<String> logLines) {
     }
 }

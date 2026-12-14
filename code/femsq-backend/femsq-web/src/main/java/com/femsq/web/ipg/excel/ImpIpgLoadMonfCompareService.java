@@ -98,6 +98,8 @@ public class ImpIpgLoadMonfCompareService {
         for (IpgUtPlP header : headers) {
             plPnByIpgp.put(header.iuplpIpgPn(), header.iuplpKey());
         }
+        // Один SELECT Σ(plPn,stCost) вместо N×findLmMnByPlPn (§6.10.6.4 perf)
+        Map<Integer, Map<Integer, BigDecimal>> lmByPlPn = utPlService.sumLmMnByPlan(utPlKey);
 
         List<ImpIpgMonfCompareRow> rows = new ArrayList<>();
         int axisTOk = 0;
@@ -113,7 +115,8 @@ public class ImpIpgLoadMonfCompareService {
             BigDecimal sm = pn == null ? null : FemsqMoney.roundMln(pn.ipgpSmTtl());
             String code = pn == null || pn.cstAgPnCode() == null ? ("#" + pnKey) : pn.cstAgPnCode();
             BigDecimal utLim = FemsqMoney.roundMln(header.iuplpLim());
-            BigDecimal sum212 = FemsqMoney.roundMln(utPlService.sumLmMn212(header.iuplpKey()));
+            Map<Integer, BigDecimal> stcSums = lmByPlPn.getOrDefault(header.iuplpKey(), Map.of());
+            BigDecimal sum212 = FemsqMoney.roundMln(stcSums.get(ST_TOTAL));
             BigDecimal excel = excelByPn.get(pnKey);
             BigDecimal diffSm = nz(sm).subtract(nz(utLim)).setScale(FemsqMoney.SCALE_MLN);
             boolean axisOk = withinEps(sum212, utLim);
@@ -129,9 +132,9 @@ public class ImpIpgLoadMonfCompareService {
                 gipOk++;
             }
 
-            BigDecimal s195 = utPlService.sumLmMnAtStc(header.iuplpKey(), ST_WRK);
-            BigDecimal s172 = utPlService.sumLmMnAtStc(header.iuplpKey(), ST_EQU);
-            BigDecimal s187 = utPlService.sumLmMnAtStc(header.iuplpKey(), ST_OTH);
+            BigDecimal s195 = FemsqMoney.roundMln(stcSums.get(ST_WRK));
+            BigDecimal s172 = FemsqMoney.roundMln(stcSums.get(ST_EQU));
+            BigDecimal s187 = FemsqMoney.roundMln(stcSums.get(ST_OTH));
             boolean hasPart = isNonZero(s195) || isNonZero(s172) || isNonZero(s187);
             if (hasPart) {
                 axisCChecked++;
@@ -161,8 +164,9 @@ public class ImpIpgLoadMonfCompareService {
                 continue;
             }
             BigDecimal excelLim = FemsqMoney.roundMln(part.iilmrLimYear());
+            Integer stc = part.iilmrStcKey();
             BigDecimal dbSum = FemsqMoney.roundMln(
-                    utPlService.sumLmMnAtStc(plPn, part.iilmrStcKey()));
+                    stc == null ? null : lmByPlPn.getOrDefault(plPn, Map.of()).get(stc));
             if (withinEps(excelLim, dbSum)) {
                 partOk++;
             } else {

@@ -4,6 +4,7 @@ import com.femsq.database.model.IpgUtPl;
 import com.femsq.database.model.IpgUtPlMonthSeriesWrite;
 import com.femsq.database.model.IpgUtPlP;
 import com.femsq.database.model.IpgUtPlPnLmMnCell;
+import com.femsq.database.model.IpgUtPlPnLmMnStcSum;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -48,6 +49,13 @@ public interface IpgUtPlDao {
      * Все ячейки LmMn заголовка.
      */
     List<IpgUtPlPnLmMnCell> findLmMnByPlPn(int plPnKey);
+
+    /**
+     * Σ месяцев LmMn по всем UtPlP плана, сгруппировано (plPn, stCost).
+     *
+     * <p>Compare hot path §6.10.6.4 — один SELECT вместо N×{@code findLmMnByPlPn}.
+     */
+    List<IpgUtPlPnLmMnStcSum> sumLmMnByPlanGrouped(int plKey);
 
     /**
      * Upsert/delete ячейки для (plPn, stCost, month). lim null/0 → delete.
