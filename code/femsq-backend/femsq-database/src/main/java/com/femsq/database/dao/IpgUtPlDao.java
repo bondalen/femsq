@@ -1,6 +1,7 @@
 package com.femsq.database.dao;
 
 import com.femsq.database.model.IpgUtPl;
+import com.femsq.database.model.IpgUtPlMonthSeriesWrite;
 import com.femsq.database.model.IpgUtPlP;
 import com.femsq.database.model.IpgUtPlPnLmMnCell;
 import java.math.BigDecimal;
@@ -54,6 +55,30 @@ public interface IpgUtPlDao {
     void upsertLmMnCell(int plPnKey, int stCost, int month, BigDecimal lim);
 
     /**
+     * Заменить все 12 месяцев LmMn для (plPn, stCost) на одной JDBC-сессии
+     * (DELETE по паре + batch INSERT ненулевых). Hot path Apply §6.6.10.
+     *
+     * @param months12 длина 12; null/0 → месяц отсутствует
+     */
+    void replaceLmMnMonthSeries(int plPnKey, int stCost, BigDecimal[] months12);
+
+    /**
+     * Apply hot path: ensure UtPlP + replace LmMn@stCost (+ sync wide при 212) —
+     * <strong>одно</strong> JDBC-соединение на вызов (§6.6.10).
+     *
+     * @param limYear   для stCost=212; иначе игнорируется
+     * @param quarters  длина 4 для stCost=212; иначе игнорируется
+     * @return заголовок UtPlP
+     */
+    IpgUtPlP writeMonthsAtStc(
+            int plKey,
+            int ipgpKey,
+            int stCost,
+            BigDecimal[] months12,
+            BigDecimal limYear,
+            BigDecimal[] quarters);
+
+    /**
      * Синхронизация широких Mxx / Qx / Lim заголовка (семантика 212).
      */
     void syncWideMonthsAndLim(
@@ -61,4 +86,13 @@ public interface IpgUtPlDao {
             BigDecimal[] months212,
             BigDecimal limYear,
             BigDecimal[] quarters);
+
+    /**
+     * Bulk Apply §6.6.11: ensure UtPlP + replace LmMn (+ wide@212) для списка серий
+     * на <strong>одной</strong> JDBC-сессии (#tmp DELETE/INSERT, кэш plPn).
+     *
+     * @param plKey  план UtPl
+     * @param writes нормализованные серии (порядок сохраняется)
+     */
+    void writeMonthSeriesBatch(int plKey, List<IpgUtPlMonthSeriesWrite> writes);
 }

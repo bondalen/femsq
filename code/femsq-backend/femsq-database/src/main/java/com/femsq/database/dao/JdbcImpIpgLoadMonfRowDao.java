@@ -322,11 +322,39 @@ public class JdbcImpIpgLoadMonfRowDao implements ImpIpgLoadMonfRowDao {
 
     @Override
     public int updateBatch(List<ImpIpgLoadMonfRow> rows) {
+        return executeUpdateBatch(rows, updateSql(), JdbcImpIpgLoadMonfRowDao::bindUpdate, "updateBatch");
+    }
+
+    @Override
+    public int updateBatchStamps(List<ImpIpgLoadMonfRow> rows) {
+        return executeUpdateBatch(
+                rows, updateStampsSql(), JdbcImpIpgLoadMonfRowDao::bindUpdateStamps, "updateBatchStamps");
+    }
+
+    @Override
+    public int updateBatchMeta(List<ImpIpgLoadMonfRow> rows) {
+        return executeUpdateBatch(
+                rows, updateMetaSql(), JdbcImpIpgLoadMonfRowDao::bindUpdateMeta, "updateBatchMeta");
+    }
+
+    @FunctionalInterface
+    private interface RowBinder {
+        void bind(PreparedStatement statement, ImpIpgLoadMonfRow row) throws SQLException;
+    }
+
+    /**
+     * Общий JDBC batch-цикл для полного / stamps / meta UPDATE.
+     */
+    private int executeUpdateBatch(
+            List<ImpIpgLoadMonfRow> rows,
+            String sql,
+            RowBinder binder,
+            String logLabel) {
         if (rows == null || rows.isEmpty()) {
             return 0;
         }
         try (Connection connection = connectionFactory.createConnection();
-             PreparedStatement statement = connection.prepareStatement(updateSql())) {
+             PreparedStatement statement = connection.prepareStatement(sql)) {
             boolean prevAuto = connection.getAutoCommit();
             connection.setAutoCommit(false);
             try {
@@ -334,7 +362,7 @@ public class JdbcImpIpgLoadMonfRowDao implements ImpIpgLoadMonfRowDao {
                 int total = 0;
                 for (ImpIpgLoadMonfRow row : rows) {
                     Objects.requireNonNull(row, "row");
-                    bindUpdate(statement, row);
+                    binder.bind(statement, row);
                     statement.addBatch();
                     pending++;
                     total++;
@@ -348,7 +376,7 @@ public class JdbcImpIpgLoadMonfRowDao implements ImpIpgLoadMonfRowDao {
                 }
                 connection.commit();
                 final int updated = total;
-                log.info(() -> "updateBatch impIpgLoadMonfRow n=" + updated);
+                log.info(() -> logLabel + " impIpgLoadMonfRow n=" + updated);
                 return updated;
             } catch (SQLException exception) {
                 connection.rollback();
@@ -359,8 +387,48 @@ public class JdbcImpIpgLoadMonfRowDao implements ImpIpgLoadMonfRowDao {
         } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
             throw exception;
         } catch (SQLException exception) {
-            throw new DaoException("Не удалось пакетно обновить impIpgLoadMonfRow", exception);
+            throw new DaoException("Не удалось пакетно обновить impIpgLoadMonfRow (" + logLabel + ")", exception);
         }
+    }
+
+    private String updateStampsSql() {
+        return "UPDATE " + q("impIpgLoadMonfRow") + " SET"
+                + " iilmrCstAgPn=?, iilmrStcKey=?, iilmrIpgPn=?, iilmrOgKey=?, iilmrRole=?"
+                + " WHERE iilmrKey=?";
+    }
+
+    private static void bindUpdateStamps(PreparedStatement statement, ImpIpgLoadMonfRow row)
+            throws SQLException {
+        int i = 1;
+        setInt(statement, i++, row.iilmrCstAgPn());
+        setInt(statement, i++, row.iilmrStcKey());
+        setInt(statement, i++, row.iilmrIpgPn());
+        setInt(statement, i++, row.iilmrOgKey());
+        setNvarchar(statement, i++, row.iilmrRole());
+        statement.setInt(i, row.iilmrKey());
+    }
+
+    private String updateMetaSql() {
+        return "UPDATE " + q("impIpgLoadMonfRow") + " SET"
+                + " iilmrCstAgPn=?, iilmrStcKey=?, iilmrIpgPn=?, iilmrOgKey=?, iilmrRole=?,"
+                + " iilmrMergedInto=?, iilmrBlockHard=?, iilmrBlockStart=?, iilmrBlockEnd=?, iilmrNote=?"
+                + " WHERE iilmrKey=?";
+    }
+
+    private static void bindUpdateMeta(PreparedStatement statement, ImpIpgLoadMonfRow row)
+            throws SQLException {
+        int i = 1;
+        setInt(statement, i++, row.iilmrCstAgPn());
+        setInt(statement, i++, row.iilmrStcKey());
+        setInt(statement, i++, row.iilmrIpgPn());
+        setInt(statement, i++, row.iilmrOgKey());
+        setNvarchar(statement, i++, row.iilmrRole());
+        setInt(statement, i++, row.iilmrMergedInto());
+        statement.setBoolean(i++, row.iilmrBlockHard());
+        setInt(statement, i++, row.iilmrBlockStart());
+        setInt(statement, i++, row.iilmrBlockEnd());
+        setNvarchar(statement, i++, row.iilmrNote());
+        statement.setInt(i, row.iilmrKey());
     }
 
     @Override

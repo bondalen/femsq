@@ -101,7 +101,9 @@ public class ConnectionFactory implements AutoCloseable {
         properties.putIfAbsent("databaseName", configuration.database());
 
         String jdbcUrl = buildJdbcUrl(configuration);
-        log.log(Level.INFO, "Opening JDBC connection to {0} using provider {1}", new Object[]{jdbcUrl, provider.getName()});
+        // FINE: hot path Apply/DAO делает много checkout из Hikari — INFO зашумляет лог
+        log.log(Level.FINE, "Opening JDBC connection to {0} using provider {1}",
+                new Object[]{jdbcUrl, provider.getName()});
         
         // DEBUG: Log all JDBC properties (verbose)
         if (log.isLoggable(Level.FINE)) {

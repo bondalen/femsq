@@ -57,10 +57,29 @@ public interface ImpIpgLoadMonfRowDao {
      * Пакетное обновление на одном JDBC-соединении ({@code addBatch}/{@code executeBatch}).
      *
      * <p>Без повторного {@code findByKey} после каждой строки (C2 §6.6.9.6p / ProgPrep perf).
+     * Полный набор полей staging (суммы + штампы + блоки). Для фаз H (ось T).
      *
      * @return число обновлённых строк
      */
     int updateBatch(List<ImpIpgLoadMonfRow> rows);
+
+    /**
+     * Пакетное обновление только штампов ({@code cstAgPn/stcKey/ipgPn/ogKey/role}).
+     *
+     * <p>ProgPrep B→C / E / D: без пересылки 12 месяцев и лимита по VPN.
+     *
+     * @return число обновлённых строк
+     */
+    int updateBatchStamps(List<ImpIpgLoadMonfRow> rows);
+
+    /**
+     * Пакетное обновление метаданных без сумм (штампы + merge + блоки + note).
+     *
+     * <p>ProgPrep G′ / блоки / PART: суммы в БД не трогаем.
+     *
+     * @return число обновлённых строк
+     */
+    int updateBatchMeta(List<ImpIpgLoadMonfRow> rows);
 
     /**
      * Удалить строку.

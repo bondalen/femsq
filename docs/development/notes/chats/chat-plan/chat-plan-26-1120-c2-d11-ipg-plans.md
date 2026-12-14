@@ -1,15 +1,16 @@
 # План: C2 / D1.1 — ввод ИП, цепочек, планов и лимитов в FEMSQ (DEV)
 
 **Дата создания:** 2026-11-20  
-**Последнее обновление:** 2026-12-11  
+**Последнее обновление:** 2026-12-14  
 **Образцы загрузки ИП:** `/mnt/nb-win-share/femsq/excel/2026-1120/ipg-sql-load/` (README там же)  
 **Проект:** FEMSQ  
-**Версия плана:** 0.16.107  
-**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.6.9** 🔶 **.14 ✅** · **.13 ✅** · **.12 ✅** · **§6.10** 🔶 **6.10.6.3 ✅** · **§6.11–6.13/§7 ✅**
+**Версия плана:** 0.16.110  
+**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.6.9** 🔶 **.14 ✅** · **.13 ✅** · **.12 ✅** · **§6.6.10–6.6.11 ✅** · **§6.10** 🔶 **6.10.6.3 ✅** · **§6.11–6.13/§7 ✅**
  
-**Приоритет §6.6.9 (2026-12-11):**  
-1. ~~**6.6.9.14**~~ ✅ · 2. ~~**6.6.9.13**~~ ✅ · 3. ~~**6.6.9.12**~~ ✅ · отложено: **.9** 014 · **6.10.6.4** Compare · хвост filter→D / SE PART↑  
-**UI full-cycle smoke (monf3):** [66912-ui-full-cycle](./notes/26-1211-c2-ldm-66912-ui-full-cycle-smoke.md) — Parse…Compare ✅ · **Apply abort** (~31м) — блокер `upsertLmMnCell` (JDBC на ячейку)  
+**Приоритет (2026-12-14):**  
+1. ~~**6.6.10**~~ ✅ 591 с · ~~**6.6.11**~~ ✅ bulk Apply **~30 с** · ProgPrep stamps/meta ✅ (~10–14 с)  
+2. отложено: **6.6.9.9** 014 · **6.10.6.4** Compare perf (~183 с) · хвост filter→D / SE PART↑  
+**UI full-cycle smoke (monf3):** [66912](./notes/26-1211-c2-ldm-66912-ui-full-cycle-smoke.md) · Apply [6610](./notes/26-1214-c2-ldm-6610-apply-perf.md) → [6611 bulk ~30с](./notes/26-1214-c2-ldm-6611-apply-bulk.md)  
 
 
 
@@ -33,6 +34,8 @@
 **§6.6.2 алгоритм:** [ldm-table-to-db](./notes/26-1202-c2-ldm-table-to-db.md) — design gate ✅ · цель конвейера: E→G′→filter→**D**→SE ([корзины §1.3](./notes/26-1211-c2-ldm-progprep-four-baskets.md#13-конвейер-подготовки-d--финал-идентификации-одна-таблица-vs-вторая))  
 **§6.6.3–6.6.8:** DDL · ProgPrep A–H · MERGE · smoke — ✅  
 **§6.6.9:** gates **.12.0/.13.0/.14.0 ✅** · **.14 ✅** · **.13 ✅** · **.12 ✅** · **.9** 014 отложен  
+**§6.6.10:** perf Apply ✅ — `writeMonthsAtStc` · smoke **591 с** · [6610](./notes/26-1214-c2-ldm-6610-apply-perf.md)  
+**§6.6.11:** bulk Apply ✅ — `#tmp` + кэш plPn · smoke **30 с** · [6611](./notes/26-1214-c2-ldm-6611-apply-bulk.md)  
 **§6.7 compare:** `compareImpIpgLoadMonf` — ✅ (глубина «Ход» Compare → 6.10.6.4 после .13/.14)  
 **§6.8 HTML/UI:** spans `iilmResults`; тулбар → липкий на Файл (**14.2**)  
 
@@ -536,6 +539,21 @@
 │  │        ├─ 6.6.9.14.2 Липкий тулбар пайплайна на Файл     ✅ 2026-12-11
 │  │        ├─ 6.6.9.14.3 Каркас фазы 4 «Паспорта»            ✅ 2026-12-11
 │  │        └─ 6.6.9.14.4 Accept оператора + правка §6.12 п.4 ✅ 2026-12-11
+│  ├─ 6.6.10 Perf Apply: batch LmMn / одна connection         ✅ 2026-12-14
+│  │         note: [26-1214-…-6610-apply-perf](./notes/26-1214-c2-ldm-6610-apply-perf.md)
+│  │         корень: `upsertLmMnCell` = createConnection на ячейку (~31м monf3)
+│  │     ├─ 6.6.10.1 DAO writeMonthsAtStc + replace series    ✅ 2026-12-14
+│  │     │     DELETE(plPn,stc)+batch INSERT; ensure+wide на одной сессии
+│  │     ├─ 6.6.10.2 Wire applyTotalMonths212 / applyMonthsAtStc ✅ 2026-12-14
+│  │     └─ 6.6.10.3 Smoke Apply monf3 (замер wall)           ✅ 2026-12-14
+│  │           GraphQL dryRun=false: **591 с** · applied=413 · errors=0
+│  │           JDBC opens≈620 (1/writer); DoD ≪31м ✅
+│  ├─ 6.6.11 Bulk Apply: #tmp + кэш plPn (A+B+C)              ✅ 2026-12-14
+│  │         note: [26-1214-…-6611-apply-bulk](./notes/26-1214-c2-ldm-6611-apply-bulk.md)
+│  │     ├─ 6.6.11.1 DAO writeMonthSeriesBatch (#tmp)         ✅ 2026-12-14
+│  │     ├─ 6.6.11.2 Service normalize + applyMonthSeriesBatch ✅
+│  │     ├─ 6.6.11.3 Wire ImpIpgLoadMonfApplyService          ✅
+│  │     └─ 6.6.11.4 Smoke monf3                              ✅ **30 с** · series=1392 · errors=0
 │  ├─ 6.7 Sum compare / G-ip                                  ✅ 2026-12-02
 │  │         `compareImpIpgLoadMonf`; 014 T/Ex 16/16 G-ip 0; 051 T/Ex 7/7
 │  ├─ 6.8 HTML-лог + polish UI                                ✅ 2026-12-02
@@ -947,6 +965,9 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-14 | 0.16.110 | ProgPrep **stamps/meta** UPDATE + «Ход» L1 «Сопоставление с Пунктом ИП…»; full-cycle monf3 Prep~10–14с · Apply~31с · Compare T/Ex 413 PART 978/979 |
+| 2026-12-14 | 0.16.109 | **§6.6.11 ✅**: bulk `#tmp`+кэш plPn; smoke Apply **30 с** (было 591 с / ~31м); series=1392 errors=0 |
+| 2026-12-14 | 0.16.108 | **§6.6.10 ✅**: writeMonthsAtStc + batch LmMn; smoke monf3 Apply **591 с** (было ~31м abort); errors=0 |
 | 2026-12-11 | 0.16.107 | **6.6.9.12.5 ✅** / **§6.6.9.12 закрыт**: smoke TRIPLET+ALL monf3; без `D row`; скрин; note 669125; next хвост **.9**/Compare |
 | 2026-12-11 | 0.16.106 | **6.6.9.12.4 ✅**: `MonfGhpHodLog` G′/H/блоки/PART RU; H quantum/author в Result; unit 7; next **.12.5** smoke |
 | 2026-12-11 | 0.16.105 | **6.6.9.12.3 ✅**: `MonfFHodLog` F PENDING/фильтр/сироты · fSh; unit 1; next **.12.4** |

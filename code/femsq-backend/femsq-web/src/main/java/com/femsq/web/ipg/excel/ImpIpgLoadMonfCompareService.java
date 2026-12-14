@@ -52,6 +52,8 @@ public class ImpIpgLoadMonfCompareService {
     private static final int ST_WRK = 195;
     private static final int ST_EQU = 172;
     private static final int ST_OTH = 187;
+    /** Top-N расхождений в «Ход» (§6.10.6.4) — без полной HTML-таблицы. */
+    private static final int TOP_N = 15;
 
     private final ImpIpgLoadMonfService monfService;
     private final ImpIpgLoadService loadService;
@@ -176,38 +178,89 @@ public class ImpIpgLoadMonfCompareService {
         ImpIpgMonfStageLog.Frame frame = ImpIpgMonfStageLog.begin(
                 logCtx, Stage.COMPARE, monfLabel(monf), false, monf.iilmResults());
         String root = frame.activeSpanId();
-        String cmpSpan = logCtx.beginSpan(INFO, COMPARE, COMPARE_START, "Сверка сумм с годовым планом");
-        logCtx.append(SUCCESS, COMPARE, COMPARE_STATS,
-                "пунктов=" + rows.size()
-                        + " · ось T ok=" + axisTOk
-                        + " · лимит Excel ok=" + excelOk
-                        + " · G-ip ok=" + gipOk
-                        + " · PART " + partOk + "/" + parts.writers().size()
-                        + " · ось C " + axisCOk + "/" + axisCChecked);
-        logCtx.append(INFO, COMPARE, COMPARE_STATS, compareTableHtml(rows));
-        if (!partLog.isEmpty()) {
-            logCtx.append(WARNING, COMPARE, COMPARE_STATS,
-                    "PART mismatches (" + partLog.size() + "):");
-            int shown = Math.min(partLog.size(), 40);
-            for (int i = 0; i < shown; i++) {
-                logCtx.append(WARNING, COMPARE, COMPARE_STATS,
-                        ImpIpgLoadLogContext.esc(partLog.get(i)));
+
+        // §6.10.6.4: L1 по осям + top-N; без простыни HTML-таблицы всех строк
+        int excelChecked = 0;
+        for (ImpIpgMonfCompareRow row : rows) {
+            if (row.excelLim() != null) {
+                excelChecked++;
             }
         }
-        if (!axisCLog.isEmpty()) {
-            for (String line : axisCLog) {
-                logCtx.append(WARNING, COMPARE, COMPARE_STATS, ImpIpgLoadLogContext.esc(line));
+        List<String> tMiss = new ArrayList<>();
+        List<String> exMiss = new ArrayList<>();
+        List<String> gipMiss = new ArrayList<>();
+        for (ImpIpgMonfCompareRow row : rows) {
+            String base = row.code() + " pn=" + row.ipgpKey();
+            if (!row.axisTOk()) {
+                tMiss.add(base + " ΣM=" + plain(row.sumLm212()) + " UtPl=" + plain(row.utPlLim()));
+            }
+            if (row.excelLim() != null && !row.excelOk()) {
+                exMiss.add(base + " Excel=" + plain(row.excelLim()) + " UtPl=" + plain(row.utPlLim()));
+            }
+            if (!row.gipOk()) {
+                gipMiss.add(base + " ΣM=" + plain(row.sumLm212()) + " Sm=" + plain(row.smTtl()));
             }
         }
-        logCtx.endSpan(cmpSpan, SUCCESS, COMPARE, COMPARE_END, "Сверка сумм завершена");
+
+        String contourSpan = logCtx.beginSpan(INFO, COMPARE, COMPARE_START, "Контур");
+        logCtx.append(INFO, COMPARE, COMPARE_STATS,
+                "utPl=" + utPlKey
+                        + " · UtPlP=" + headers.size()
+                        + " · staging=" + staging.size()
+                        + " · PART writers=" + parts.writers().size()
+                        + " · filter=" + ImpIpgLoadLogContext.esc(
+                        monf.iilmStcFilter() == null ? "" : monf.iilmStcFilter()));
+        logCtx.endSpan(contourSpan, SUCCESS, COMPARE, COMPARE_END,
+                "пунктов к сверке " + rows.size());
+
+        appendCompareAxisSpan(
+                logCtx,
+                "Ось T",
+                axisTOk,
+                rows.size(),
+                tMiss,
+                "Σ LmMn@212 ≟ UtPlLim");
+        appendCompareAxisSpan(
+                logCtx,
+                "Excel ↔ UtPl (Ex)",
+                excelOk,
+                excelChecked,
+                exMiss,
+                "limYear staging ≟ UtPlLim");
+        appendCompareAxisSpan(
+                logCtx,
+                "G-ip",
+                gipOk,
+                rows.size(),
+                gipMiss,
+                "ΣM ≟ Sm (ipgpSmTtl)");
+
+        boolean partWarn = !partLog.isEmpty() || (axisCChecked > 0 && axisCOk < axisCChecked);
+        String partSpan = logCtx.beginSpan(
+                partWarn ? WARNING : INFO, COMPARE, COMPARE_START, "PART / ось C");
+        logCtx.append(INFO, COMPARE, COMPARE_STATS,
+                "PART ok=" + partOk + "/" + parts.writers().size()
+                        + " · ось C ok=" + axisCOk + "/" + axisCChecked);
+        appendTopN(logCtx, partLog, TOP_N);
+        appendTopN(logCtx, axisCLog, TOP_N);
+        logCtx.endSpan(
+                partSpan,
+                partWarn ? WARNING : SUCCESS,
+                COMPARE,
+                COMPARE_END,
+                "PART " + partOk + "/" + parts.writers().size()
+                        + (axisCChecked > 0 ? " · C " + axisCOk + "/" + axisCChecked : ""));
+
         ImpIpgMonfStageLog.endActive(
                 logCtx,
                 root,
                 SUCCESS,
                 MONF_END,
-                "Сверка: по лимиту " + excelOk + "/" + rows.size()
+                "Сверка · T " + axisTOk + "/" + rows.size()
+                        + " · Ex " + excelOk + "/" + excelChecked
+                        + " · G-ip " + gipOk + "/" + rows.size()
                         + " · PART " + partOk + "/" + parts.writers().size()
-                        + (axisCChecked > 0 ? " · ось C " + axisCOk + "/" + axisCChecked : ""),
+                        + (axisCChecked > 0 ? " · C " + axisCOk + "/" + axisCChecked : ""),
                 Stage.COMPARE);
 
         String logHtml = ImpIpgMonfStageLog.persist(
@@ -251,28 +304,51 @@ public class ImpIpgLoadMonfCompareService {
         return "#" + monf.iilmKey();
     }
 
-    private static String compareTableHtml(List<ImpIpgMonfCompareRow> rows) {
-        StringBuilder html = new StringBuilder();
-        html.append("<table border=\"1\" cellpadding=\"3\"><thead><tr>")
-                .append("<th>code</th><th>pn</th><th>excel</th><th>utPl</th><th>ΣM212</th>")
-                .append("<th>Sm</th><th>Sm−UtPl</th><th>T</th><th>Ex</th><th>G-ip</th>")
-                .append("</tr></thead><tbody>");
-        for (ImpIpgMonfCompareRow row : rows) {
-            html.append("<tr>")
-                    .append("<td>").append(ImpIpgLoadLogContext.esc(row.code())).append("</td>")
-                    .append("<td>").append(row.ipgpKey()).append("</td>")
-                    .append("<td>").append(plain(row.excelLim())).append("</td>")
-                    .append("<td>").append(plain(row.utPlLim())).append("</td>")
-                    .append("<td>").append(plain(row.sumLm212())).append("</td>")
-                    .append("<td>").append(plain(row.smTtl())).append("</td>")
-                    .append("<td>").append(plain(row.diffSm())).append("</td>")
-                    .append("<td>").append(row.axisTOk() ? "OK" : "δ").append("</td>")
-                    .append("<td>").append(row.excelOk() ? "OK" : "δ").append("</td>")
-                    .append("<td>").append(row.gipOk() ? "OK" : "δ").append("</td>")
-                    .append("</tr>");
+    /**
+     * L1 оси сверки: сводка + L2 top-N расхождений (§6.10.6.4).
+     */
+    private static void appendCompareAxisSpan(
+            ImpIpgLoadLogContext logCtx,
+            String title,
+            int ok,
+            int total,
+            List<String> misses,
+            String meaning) {
+        boolean warn = total > 0 && ok < total;
+        String span = logCtx.beginSpan(
+                warn ? WARNING : INFO, COMPARE, COMPARE_START, title);
+        logCtx.append(INFO, COMPARE, COMPARE_STATS,
+                "ok=" + ok + "/" + total + " · " + ImpIpgLoadLogContext.esc(meaning));
+        if (!misses.isEmpty()) {
+            String detail = logCtx.beginSpan(
+                    WARNING, COMPARE, COMPARE_START,
+                    "Расхождения · top-" + Math.min(TOP_N, misses.size()));
+            appendTopN(logCtx, misses, TOP_N);
+            logCtx.endSpan(detail, WARNING, COMPARE, COMPARE_END,
+                    "δ=" + misses.size());
         }
-        html.append("</tbody></table>");
-        return html.toString();
+        logCtx.endSpan(
+                span,
+                warn ? WARNING : SUCCESS,
+                COMPARE,
+                COMPARE_END,
+                "ok=" + ok + "/" + total);
+    }
+
+    private static void appendTopN(
+            ImpIpgLoadLogContext logCtx, List<String> lines, int limit) {
+        if (lines == null || lines.isEmpty()) {
+            return;
+        }
+        int shown = Math.min(lines.size(), limit);
+        for (int i = 0; i < shown; i++) {
+            logCtx.append(WARNING, COMPARE, COMPARE_STATS,
+                    ImpIpgLoadLogContext.esc(lines.get(i)));
+        }
+        if (lines.size() > shown) {
+            logCtx.append(WARNING, COMPARE, COMPARE_STATS,
+                    "… ещё " + (lines.size() - shown) + " строк");
+        }
     }
 
     private static Map<Integer, BigDecimal> excelLimByPn(List<ImpIpgLoadMonfRow> staging) {

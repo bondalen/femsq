@@ -2,6 +2,7 @@ package com.femsq.database.service;
 
 import com.femsq.database.dao.IpgUtPlDao;
 import com.femsq.database.model.IpgUtPl;
+import com.femsq.database.model.IpgUtPlMonthSeriesWrite;
 import com.femsq.database.model.IpgUtPlP;
 import com.femsq.database.model.IpgUtPlPnLmMnCell;
 import com.femsq.database.model.IpgUtPlPnLmMnGrid;
@@ -99,51 +100,18 @@ public class DefaultIpgUtPlService implements IpgUtPlService {
             List<BigDecimal> months12,
             BigDecimal limYear,
             List<BigDecimal> quarters4) {
-        Objects.requireNonNull(months12, "months12");
-        if (months12.size() != 12) {
-            throw new IllegalArgumentException("months12 must have size 12, got " + months12.size());
-        }
-        IpgUtPlP header = ensureUtPlP(plKey, ipgpKey);
-        int plPnKey = header.iuplpKey();
-        BigDecimal[] months = new BigDecimal[12];
-        for (int m = 1; m <= 12; m++) {
-            BigDecimal raw = months12.get(m - 1);
-            AggAxisResult agg = requireAggWritable(raw, null, null, null);
-            BigDecimal ttl = nzOrNull(agg.ttl());
-            months[m - 1] = ttl;
-            utPlDao.upsertLmMnCell(plPnKey, ST_TOTAL, m, ttl);
-            // §6.9.1: PART не обнуляем — полная загрузка stCost / фильтр UI
-        }
-        BigDecimal[] quarters = new BigDecimal[4];
-        if (quarters4 != null && quarters4.size() == 4) {
-            for (int q = 0; q < 4; q++) {
-                quarters[q] = FemsqMoney.roundMln(quarters4.get(q));
-                if (quarters[q] != null && quarters[q].compareTo(BigDecimal.ZERO) == 0) {
-                    quarters[q] = null;
-                }
-            }
-        } else {
-            for (int q = 0; q < 4; q++) {
-                BigDecimal qSum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
-                for (int m = 0; m < 3; m++) {
-                    qSum = qSum.add(nz(months[q * 3 + m]));
-                }
-                quarters[q] = qSum.compareTo(BigDecimal.ZERO) == 0 ? null : qSum;
-            }
-        }
-        BigDecimal yearRaw = FemsqMoney.roundMln(limYear);
-        final BigDecimal year;
-        if (yearRaw == null || yearRaw.compareTo(BigDecimal.ZERO) == 0) {
-            BigDecimal sum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
-            for (BigDecimal m : months) {
-                sum = sum.add(nz(m));
-            }
-            year = sum.compareTo(BigDecimal.ZERO) == 0 ? null : sum;
-        } else {
-            year = yearRaw;
-        }
-        utPlDao.syncWideMonthsAndLim(plPnKey, months, year, quarters);
-        log.info(() -> "applyTotalMonths212 plPn=" + plPnKey + " limYear=" + year);
+        requirePlan(plKey);
+        IpgUtPlMonthSeriesWrite write = normalizeApplySeries(
+                ipgpKey, ST_TOTAL, months12, limYear, quarters4);
+        IpgUtPlP header = utPlDao.writeMonthsAtStc(
+                plKey,
+                ipgpKey,
+                ST_TOTAL,
+                write.months12(),
+                write.limYear(),
+                write.quarters());
+        log.info(() -> "applyTotalMonths212 plPn=" + header.iuplpKey()
+                + " limYear=" + write.limYear());
     }
 
     @Override
@@ -154,25 +122,84 @@ public class DefaultIpgUtPlService implements IpgUtPlService {
             List<BigDecimal> months12,
             BigDecimal limYear,
             List<BigDecimal> quarters4) {
+        if (stcKey == ST_TOTAL) {
+            applyTotalMonths212(plKey, ipgpKey, months12, limYear, quarters4);
+            return;
+        }
+        requirePlan(plKey);
+        IpgUtPlMonthSeriesWrite write = normalizeApplySeries(
+                ipgpKey, stcKey, months12, limYear, quarters4);
+        IpgUtPlP header = utPlDao.writeMonthsAtStc(
+                plKey, ipgpKey, stcKey, write.months12(), null, null);
+        log.info(() -> "applyMonthsAtStc plPn=" + header.iuplpKey() + " stc=" + stcKey);
+    }
+
+    @Override
+    public void applyMonthSeriesBatch(int plKey, List<IpgUtPlMonthSeriesWrite> writes) {
+        if (writes == null || writes.isEmpty()) {
+            return;
+        }
+        requirePlan(plKey);
+        utPlDao.writeMonthSeriesBatch(plKey, writes);
+        log.info(() -> "applyMonthSeriesBatch pl=" + plKey + " series=" + writes.size());
+    }
+
+    @Override
+    public IpgUtPlMonthSeriesWrite normalizeApplySeries(
+            int ipgpKey,
+            int stcKey,
+            List<BigDecimal> months12,
+            BigDecimal limYear,
+            List<BigDecimal> quarters4) {
         Objects.requireNonNull(months12, "months12");
         if (months12.size() != 12) {
             throw new IllegalArgumentException("months12 must have size 12, got " + months12.size());
         }
         if (stcKey == ST_TOTAL) {
-            applyTotalMonths212(plKey, ipgpKey, months12, limYear, quarters4);
-            return;
+            BigDecimal[] months = new BigDecimal[12];
+            for (int m = 1; m <= 12; m++) {
+                AggAxisResult agg = requireAggWritable(months12.get(m - 1), null, null, null);
+                months[m - 1] = nzOrNull(agg.ttl());
+            }
+            BigDecimal[] quarters = new BigDecimal[4];
+            if (quarters4 != null && quarters4.size() == 4) {
+                for (int q = 0; q < 4; q++) {
+                    quarters[q] = FemsqMoney.roundMln(quarters4.get(q));
+                    if (quarters[q] != null && quarters[q].compareTo(BigDecimal.ZERO) == 0) {
+                        quarters[q] = null;
+                    }
+                }
+            } else {
+                for (int q = 0; q < 4; q++) {
+                    BigDecimal qSum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
+                    for (int m = 0; m < 3; m++) {
+                        qSum = qSum.add(nz(months[q * 3 + m]));
+                    }
+                    quarters[q] = qSum.compareTo(BigDecimal.ZERO) == 0 ? null : qSum;
+                }
+            }
+            BigDecimal yearRaw = FemsqMoney.roundMln(limYear);
+            final BigDecimal year;
+            if (yearRaw == null || yearRaw.compareTo(BigDecimal.ZERO) == 0) {
+                BigDecimal sum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
+                for (BigDecimal m : months) {
+                    sum = sum.add(nz(m));
+                }
+                year = sum.compareTo(BigDecimal.ZERO) == 0 ? null : sum;
+            } else {
+                year = yearRaw;
+            }
+            return new IpgUtPlMonthSeriesWrite(ipgpKey, ST_TOTAL, months, year, quarters);
         }
-        IpgUtPlP header = ensureUtPlP(plKey, ipgpKey);
-        int plPnKey = header.iuplpKey();
+        BigDecimal[] months = new BigDecimal[12];
         for (int m = 1; m <= 12; m++) {
-            BigDecimal raw = months12.get(m - 1);
-            BigDecimal rounded = FemsqMoney.roundMln(raw);
+            BigDecimal rounded = FemsqMoney.roundMln(months12.get(m - 1));
             if (rounded != null && rounded.compareTo(BigDecimal.ZERO) == 0) {
                 rounded = null;
             }
-            utPlDao.upsertLmMnCell(plPnKey, stcKey, m, rounded);
+            months[m - 1] = rounded;
         }
-        log.info(() -> "applyMonthsAtStc plPn=" + plPnKey + " stc=" + stcKey);
+        return new IpgUtPlMonthSeriesWrite(ipgpKey, stcKey, months, null, null);
     }
 
     @Override

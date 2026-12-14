@@ -1,6 +1,7 @@
 package com.femsq.database.service;
 
 import com.femsq.database.model.IpgUtPl;
+import com.femsq.database.model.IpgUtPlMonthSeriesWrite;
 import com.femsq.database.model.IpgUtPlP;
 import com.femsq.database.model.IpgUtPlPnLmMnGrid;
 import java.math.BigDecimal;
@@ -77,6 +78,21 @@ public interface IpgUtPlService {
             java.util.List<BigDecimal> months12,
             BigDecimal limYear,
             java.util.List<BigDecimal> quarters4);
+
+    /**
+     * Нормализация серии для Apply (AggAxis@212 / round PART) перед bulk.
+     */
+    IpgUtPlMonthSeriesWrite normalizeApplySeries(
+            int ipgpKey,
+            int stcKey,
+            List<BigDecimal> months12,
+            BigDecimal limYear,
+            List<BigDecimal> quarters4);
+
+    /**
+     * Bulk Apply §6.6.11: нормализованные серии → одна JDBC-сессия (#tmp).
+     */
+    void applyMonthSeriesBatch(int plKey, List<IpgUtPlMonthSeriesWrite> writes);
 
     /**
      * Σ LmMn@212 для заголовка UtPlP (G-ip / ось T), без создания заголовка.

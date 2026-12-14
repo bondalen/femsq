@@ -149,32 +149,28 @@ L0 open     1. Разбор · {iilmNm}                          scope LOAD / MO
 
 ### 4.1 Целевое дерево
 
+Два крупных L1 (2026-12-14): **до** / **после** сличения с `ipgPn` (граница = шаг D).
+
 ```
 L0 open     2. Подготовка · {iilmNm}
-  L1 closed  Gate / исходные
-    leaf       fSh диапазонов: N                     (ERROR, если N=0)
-    leaf       AGG окон: M                           (ERROR, если M=0 — **6.6.9.4 ✅**)
-    leaf       filter= ALL|TRIPLET|CUSTOM            (iilmStcFilter)
-    leaf       Cost-пул: … имён · … ключей           ← справочник; не штамп
-    leaf       A: staging с «Разобрать» · rows=…
-    closing    Gate OK · rows= · fSh= · AGG=
-  L1 closed  Разбор блоков строк агрегации по агенту и по схемам
-    leaf       фильтр · блоков=M · (reuse|чтение Excel)
-    L2 closed  Разбор блока … в целом по агенту      iilmaScheme NULL; rA–B; пункты; сетка RU
-    L2 closed  Разбор блока … по схеме «АД»          ipgsNm; Δ к агенту (нет N / только здесь M)
-    L2 closed  Итог объединения блоков               ∪ пунктов для разбора строк; только агент/пересечение/только схемы
-    closing    Разбор блоков · ∪= · замечаний=
-  L1 closed  Штампы B→D
-    L2 closed  Перенос на стройки (∪ пунктов)        COST= · по stc · строек с/без COST · PENDING (§6.6.9.12.1)
-    L2 closed  C Коды → cstAgPn                  штамп · без cstAgPn · top кодов (§6.6.9.12.2)
-    L2 closed  D Пункты ИП (ROOT)                штамп · корзина 2 · промахи top по коду (§6.6.9.12.2)
-  L1 closed  E Филиал → og
-  L1 closed  F Прочее / нераспознанное               PENDING · вне профиля · сироты · корзина 4 (§6.6.9.12.3)
-  L1 closed  G′ Двоящуры (до D)                  групп/доноров · даже 0 (§6.6.9.12.4)
-  L1 closed  H Ось T                             δ: Q/A/A-hard/struct/ок (§6.6.9.12.4)
-  L1 closed  Блоки ROOT                          границы · изменено строк (§6.6.9.12.4)
-  L1 closed  PART / фильтр stCost                к записи · вне профиля (§6.6.9.12.4)
-  L1 closed  Проблемы · N                            (только если N>0; WARN → open)
+  L1 closed  До сличения с ipgPn
+    L2 closed  Gate / исходные
+      leaf       fSh · AGG · filter · Cost-пул · A staging
+      closing    Gate OK · rows= · fSh= · AGG=
+    L2 closed  Разбор блоков AGG (агент / схемы / ∪)
+    L2 closed  Штампы B→C
+      L3         Перенос на стройки (∪) · C Коды → cstAgPn
+    L2 closed  E Филиал → og
+    L2 closed  G′ Двоящуры (до D)
+    closing    до D · C= · E= · G′=
+  L1 closed  Сопоставление с Пунктом инвестиционной программы ipgPn и последующее
+    L2 closed  D Пункты ИП (ROOT)                штамп · корзина 2 · top промахов
+    L2 closed  H Ось T                             Q/A/A-hard/struct/ок
+    L2 closed  Блоки ROOT
+    L2 closed  PART / фильтр stCost
+    L2 closed  F Прочее / нераспознанное           корзина 4
+    L2 closed  Проблемы · N                        (если N>0)
+    closing    ipgPn= · PART= · F orphans=
   closing    Подготовка завершена · строек · ipgPn · сумм±
 ```
 
@@ -267,48 +263,49 @@ L0 open     3. Проверка · {iilmNm}     |  3. Запись · {iilmNm}
 ---
 
 <a id="compare"></a>
-## 6. Кнопка «Сравнить» (L0=4) ☐
+## 6. Кнопка «Сравнить» (L0=4) ✅
 
-**WBS:** 6.10.6.4 · **Сервис:** `ImpIpgLoadMonfCompareService` · scopes `COMPARE` · коды `COMPARE_*`
+**WBS:** 6.10.6.4 ✅ 2026-12-14 · **Сервис:** `ImpIpgLoadMonfCompareService` · scopes `COMPARE` · коды `COMPARE_*`
 
-### 6.1 As-is (инвентарь краткий)
+### 6.1 As-is → to-be
 
-Один L1 «Сверка сумм с годовым планом»; leaf со счётчиками T/Ex/G-ip; HTML-таблица всех строк сравнения в body (шум при раскрытии).
+Было: один L1 + HTML-таблица всех строк.  
+Стало: L1 Контур / Ось T / Ex / G-ip / PART·C + top-N расхождений (без простыни).
 
-### 6.2 Целевое дерево (черновик to-be)
+### 6.2 Целевое дерево
 
 ```
 L0 open     4. Сверка · {iilmNm}
   L1 closed  Контур
-    leaf       utPl · staging/writers N · фильтр PART (если есть)
+    leaf       utPl · UtPlP · staging · PART writers · filter
   L1 closed  Ось T
-    leaf       OK= · δ= · (кратко)
-    L2 closed  Расхождения T · top-N             (если δ>0)
+    leaf       ok=a/b · ΣM ≟ UtPlLim
+    L2 closed  Расхождения · top-N             (если δ>0)
   L1 closed  Excel ↔ UtPl (Ex)
-    leaf       OK= · δ=
-    L2 closed  Расхождения Ex · top-N
+    leaf       ok= · limYear ≟ UtPlLim
+    L2 closed  Расхождения · top-N
   L1 closed  G-ip
-    leaf       OK= · δ= · смысл (ΣM≟Sm)
-    L2 closed  Расхождения G-ip · top-N
-  L1 closed  PART / ось C                        (если профиль PART активен)
-    leaf       сводка PART/C
-  closing    Сверка · T a/b · Ex c/d · G-ip e/f
+    leaf       ok= · ΣM ≟ Sm
+    L2 closed  Расхождения · top-N
+  L1 closed  PART / ось C
+    leaf       PART ok · ось C ok · top-N δ
+  closing    Сверка · T · Ex · G-ip · PART · C
 ```
 
-### 6.3 Правила (черновик)
+### 6.3 Правила
 
 | # | Правило |
 |---|---------|
-| 1 | **Нет** полной HTML-таблицы всех строк в «Ход»; top-N + счётчики; детальный грид — позже/вкладка при нужде. |
+| 1 | **Нет** полной HTML-таблицы всех строк в «Ход»; top-N + счётчики. |
 | 2 | L1 = ось/проверка (T, Ex, G-ip, PART), не один плоский span. |
 | 3 | WARN на L1 с δ>0 → span открыт. |
 | 4 | L0 1–3 сохраняются с пометкой при повторном Compare. |
 
-### 6.4 DoD 6.10.6.4 (ориентир)
+### 6.4 DoD 6.10.6.4
 
-1. Дерево ≈ §6.2 на monf 2 после полного 1→3.  
-2. Счётчики = результат compare mutation.  
-3. Body без «простыни» на сотни строк.
+1. Дерево ≈ §6.2 на monf3 UI full-cycle ✅.  
+2. Счётчики = результат compare mutation ✅.  
+3. Body без «простыни» на сотни строк ✅.
 
 ---
 

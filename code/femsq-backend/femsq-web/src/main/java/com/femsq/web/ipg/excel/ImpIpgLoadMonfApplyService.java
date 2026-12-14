@@ -19,6 +19,7 @@ import com.femsq.database.model.ImpIpgLoad;
 import com.femsq.database.model.ImpIpgLoadMonf;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgMonfApplyResult;
+import com.femsq.database.model.IpgUtPlMonthSeriesWrite;
 import com.femsq.database.service.ImpIpgLoadMonfService;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.ImpIpgLoadService;
@@ -127,13 +128,14 @@ public class ImpIpgLoadMonfApplyService {
                 "к записи " + selected.writers().size()
                         + " из " + selected.candidateCount());
 
-        // L1 Запись @212 (dry: «к записи»)
-        String writeTitle = dryRun ? "К записи @212" : "Запись @212";
+        // L1 Нормализация @212 (dry: «к записи»; write — bulk §6.6.11 после PART)
+        String writeTitle = dryRun ? "К записи @212" : "Нормализация @212";
         String writeSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, writeTitle);
         int applied = 0;
         int errors = 0;
         List<String> problems = new ArrayList<>();
         List<String> rowErrors = new ArrayList<>();
+        List<IpgUtPlMonthSeriesWrite> bulk = new ArrayList<>();
 
         for (ImpIpgLoadMonfRow row : selected.writers()) {
             String label = "row " + row.iilmrExcelRow() + " " + row.iilmrCode()
@@ -143,14 +145,14 @@ public class ImpIpgLoadMonfApplyService {
                 continue;
             }
             try {
-                utPlService.applyTotalMonths212(
-                        utPlKey,
+                bulk.add(utPlService.normalizeApplySeries(
                         row.iilmrIpgPn(),
+                        212,
                         monthsOf(row),
                         row.iilmrLimYear(),
-                        quartersOf(row));
+                        quartersOf(row)));
                 applied++;
-                log.fine(() -> "mergeMonf " + label);
+                log.fine(() -> "mergeMonf normalize " + label);
             } catch (RuntimeException ex) {
                 errors++;
                 String msg = label + ": " + ex.getMessage();
@@ -162,7 +164,7 @@ public class ImpIpgLoadMonfApplyService {
             }
         }
         logCtx.append(INFO, MERGE, MERGE_STATS,
-                "applied=" + applied + " · errors=" + errors);
+                "normalized@212=" + applied + " · errors=" + errors);
         if (!rowErrors.isEmpty()) {
             String errSpan = logCtx.beginSpan(ERROR, MERGE, MERGE_START, "Ошибки строк · top-N");
             appendTopN(logCtx, ERROR, rowErrors, TOP_N);
@@ -173,7 +175,7 @@ public class ImpIpgLoadMonfApplyService {
                 errors > 0 ? WARNING : SUCCESS,
                 MERGE,
                 MERGE_END,
-                (dryRun ? "к записи " : "applied=") + applied
+                (dryRun ? "к записи " : "к bulk=") + applied
                         + (errors > 0 ? " · errors=" + errors : ""));
 
         // L1 PART
@@ -195,13 +197,12 @@ public class ImpIpgLoadMonfApplyService {
                 continue;
             }
             try {
-                utPlService.applyMonthsAtStc(
-                        utPlKey,
+                bulk.add(utPlService.normalizeApplySeries(
                         row.iilmrIpgPn(),
                         row.iilmrStcKey(),
                         monthsOf(row),
                         row.iilmrLimYear(),
-                        quartersOf(row));
+                        quartersOf(row)));
                 partApplied++;
             } catch (RuntimeException ex) {
                 errors++;
@@ -211,7 +212,7 @@ public class ImpIpgLoadMonfApplyService {
                 logCtx.append(ERROR, MERGE, MERGE_ROW_ERR, ImpIpgLoadLogContext.esc(msg));
             }
         }
-        logCtx.append(INFO, MERGE, MERGE_STATS, "PART applied=" + partApplied);
+        logCtx.append(INFO, MERGE, MERGE_STATS, "PART normalized=" + partApplied);
         if (!partNotes.isEmpty() || !partErrors.isEmpty()) {
             String partDetail = logCtx.beginSpan(
                     partErrors.isEmpty() ? INFO : WARNING,
@@ -228,7 +229,28 @@ public class ImpIpgLoadMonfApplyService {
                     MERGE_END,
                     "строк " + Math.min(detail.size(), TOP_N));
         }
-        logCtx.endSpan(partSpan, SUCCESS, MERGE, MERGE_END, "PART applied=" + partApplied);
+        logCtx.endSpan(partSpan, SUCCESS, MERGE, MERGE_END, "PART к bulk=" + partApplied);
+
+        // L1 Bulk запись §6.6.11 — одна JDBC-сессия (#tmp)
+        if (!dryRun && !bulk.isEmpty()) {
+            String bulkSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, "Bulk запись");
+            try {
+                utPlService.applyMonthSeriesBatch(utPlKey, bulk);
+                logCtx.append(INFO, MERGE, MERGE_STATS,
+                        "series=" + bulk.size()
+                                + " · @212=" + applied
+                                + " · PART=" + partApplied);
+                logCtx.endSpan(bulkSpan, SUCCESS, MERGE, MERGE_END,
+                        "записано series=" + bulk.size());
+            } catch (RuntimeException ex) {
+                errors++;
+                String msg = "bulk write: " + ex.getMessage();
+                addProblem(problems, msg);
+                logCtx.append(ERROR, MERGE, MERGE_ROW_ERR, ImpIpgLoadLogContext.esc(msg));
+                logCtx.endSpan(bulkSpan, ERROR, MERGE, MERGE_END, "ошибка bulk");
+                log.log(Level.SEVERE, "applyMonthSeriesBatch failed monf=" + monfKey, ex);
+            }
+        }
 
         // L1 Проблемы (только реальные; WARN → open через level)
         if (!problems.isEmpty()) {

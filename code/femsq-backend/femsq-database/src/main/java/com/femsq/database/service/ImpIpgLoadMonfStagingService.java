@@ -144,11 +144,25 @@ public interface ImpIpgLoadMonfStagingService {
     ImpIpgLoadMonfRow updateRow(ImpIpgLoadMonfRow row);
 
     /**
-     * Пакетное обновление строк staging (ProgPrep B–PART).
+     * Пакетное обновление строк staging — полный набор полей (ProgPrep H / суммы).
      *
      * @return число обновлённых
      */
     int updateRowsBatch(List<ImpIpgLoadMonfRow> rows);
+
+    /**
+     * Пакетное обновление только штампов (ProgPrep B→C / E / D).
+     *
+     * @return число обновлённых
+     */
+    int updateRowsBatchStamps(List<ImpIpgLoadMonfRow> rows);
+
+    /**
+     * Пакетное обновление метаданных без сумм (ProgPrep G′ / блоки / PART).
+     *
+     * @return число обновлённых
+     */
+    int updateRowsBatchMeta(List<ImpIpgLoadMonfRow> rows);
 
     /**
      * Удалить строку.

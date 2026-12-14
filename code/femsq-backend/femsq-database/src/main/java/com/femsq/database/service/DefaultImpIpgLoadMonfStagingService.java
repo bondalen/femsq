@@ -239,6 +239,22 @@ public class DefaultImpIpgLoadMonfStagingService implements ImpIpgLoadMonfStagin
     }
 
     @Override
+    public int updateRowsBatchStamps(List<ImpIpgLoadMonfRow> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        return rowDao.updateBatchStamps(rows);
+    }
+
+    @Override
+    public int updateRowsBatchMeta(List<ImpIpgLoadMonfRow> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        return rowDao.updateBatchMeta(rows);
+    }
+
+    @Override
     public boolean deleteRow(int iilmrKey) {
         return rowDao.delete(iilmrKey);
     }
