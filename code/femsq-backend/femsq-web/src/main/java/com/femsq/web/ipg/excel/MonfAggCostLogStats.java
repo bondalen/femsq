@@ -101,9 +101,9 @@ public record MonfAggCostLogStats(
         int outOfProfile = Math.max(filtered, skippedFilter);
         int unrecognized = Math.max(0, inAgg - stamped - outOfProfile);
         return "строк в блоке: " + inAgg
-                + " · в профиле: " + stamped
+                + " · сопоставлено с профилем: " + stamped
                 + " · ручной выбор оператора: " + manual
-                + " · вне профиля: " + outOfProfile
+                + " · вне профиля статей: " + outOfProfile
                 + " · не опознано (имя): " + unrecognized
                 + " · неоднозначно: " + ambiguous;
     }
@@ -123,11 +123,11 @@ public record MonfAggCostLogStats(
      * Сетка для «Ход» на русском (§6.6.9.11).
      */
     public String gridLineRu() {
-        return "сетка: соответствует пути: " + match
+        return "Проверка пути в структуре: совпало: " + match
                 + " · мягкие замечания: " + soft
                 + " · дыры: " + hole
                 + " · дубли: " + dup
-                + " · без штампа: " + pending;
+                + " · без привязки к статье: " + pending;
     }
 
     /**

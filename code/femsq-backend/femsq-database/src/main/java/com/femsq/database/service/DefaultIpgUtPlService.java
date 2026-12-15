@@ -142,7 +142,61 @@ public class DefaultIpgUtPlService implements IpgUtPlService {
         }
         requirePlan(plKey);
         utPlDao.writeMonthSeriesBatch(plKey, writes);
-        log.info(() -> "applyMonthSeriesBatch pl=" + plKey + " series=" + writes.size());
+        int qFixed = quantumFixLmMnAxisC(plKey);
+        log.info(() -> "applyMonthSeriesBatch pl=" + plKey
+                + " series=" + writes.size()
+                + " quantumFixMonths=" + qFixed);
+    }
+
+    @Override
+    public int quantumFixLmMnAxisC(int plKey) {
+        requirePlan(plKey);
+        List<IpgUtPlPnLmMnCell> cells = utPlDao.listLmMnByPlan(plKey);
+        // plPn → month → stc → lim
+        Map<Integer, Map<Integer, Map<Integer, BigDecimal>>> byPn = new HashMap<>();
+        for (IpgUtPlPnLmMnCell cell : cells) {
+            if (cell == null) {
+                continue;
+            }
+            int mn = cell.iuplpmMn();
+            if (mn < 1 || mn > 12) {
+                continue;
+            }
+            byPn
+                    .computeIfAbsent(cell.iuplpmPlPn(), ignored -> new HashMap<>())
+                    .computeIfAbsent(mn, ignored -> new HashMap<>())
+                    .put(cell.iuplpmStCost(), FemsqMoney.roundMln(cell.iuplpmLim()));
+        }
+        int fixed = 0;
+        for (Map.Entry<Integer, Map<Integer, Map<Integer, BigDecimal>>> pnEntry : byPn.entrySet()) {
+            int plPn = pnEntry.getKey();
+            for (int m = 1; m <= 12; m++) {
+                Map<Integer, BigDecimal> stc = pnEntry.getValue().getOrDefault(m, Map.of());
+                BigDecimal t = stc.get(ST_TOTAL);
+                BigDecimal w = stc.get(ST_WRK);
+                BigDecimal e = stc.get(ST_EQU);
+                BigDecimal o = stc.get(ST_OTH);
+                boolean anyPart = isNonZero(w) || isNonZero(e) || isNonZero(o);
+                if (!anyPart) {
+                    continue;
+                }
+                AggAxisResult agg = AggAxis.reconcileMln(t, w, e, o);
+                if (agg.kind() != AggAxisKind.QUANTUM_FIX) {
+                    continue;
+                }
+                final int monthF = m;
+                final BigDecimal deltaF = agg.deltaBefore();
+                utPlDao.upsertLmMnCell(plPn, ST_OTH, m, nzOrNull(agg.oth()));
+                fixed++;
+                log.fine(() -> "quantumFixLmMnAxisC plPn=" + plPn
+                        + " m=" + monthF + " δ=" + deltaF);
+            }
+        }
+        if (fixed > 0) {
+            final int fixedF = fixed;
+            log.info(() -> "quantumFixLmMnAxisC pl=" + plKey + " monthsFixed=" + fixedF);
+        }
+        return fixed;
     }
 
     @Override
@@ -232,6 +286,11 @@ public class DefaultIpgUtPlService implements IpgUtPlService {
                             : rounded);
         }
         return byPlPn;
+    }
+
+    @Override
+    public List<IpgUtPlPnLmMnCell> listLmMnByPlan(int plKey) {
+        return utPlDao.listLmMnByPlan(plKey);
     }
 
     /**

@@ -58,6 +58,11 @@ public interface IpgUtPlDao {
     List<IpgUtPlPnLmMnStcSum> sumLmMnByPlanGrouped(int plKey);
 
     /**
+     * Все ячейки LmMn плана (plPn×stCost×month) — gate §6.7.x месяц×PART.
+     */
+    List<IpgUtPlPnLmMnCell> listLmMnByPlan(int plKey);
+
+    /**
      * Upsert/delete ячейки для (plPn, stCost, month). lim null/0 → delete.
      */
     void upsertLmMnCell(int plPnKey, int stCost, int month, BigDecimal lim);

@@ -19,6 +19,7 @@ import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgMonfCompareResult;
 import com.femsq.database.model.ImpIpgMonfCompareRow;
 import com.femsq.database.model.IpgPn;
+import com.femsq.database.model.IpgUtPlPnLmMnCell;
 import com.femsq.database.model.IpgUtPlP;
 import com.femsq.database.service.ImpIpgLoadMonfService;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
@@ -32,17 +33,20 @@ import com.femsq.database.util.FemsqMoney;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.logging.Logger;
 import org.springframework.stereotype.Service;
 
 /**
- * Sum compare / G-ip / PART после MERGE Monf (C2 §6.7 · §6.9.1.8).
+ * Sum compare / G-ip / PART после MERGE Monf (C2 §6.7 · §6.9.1.8 · §6.7.x).
  *
  * <p>Access {@code ipgLdM_rslt}: Sm − UtPlLim. Ось T (Σ LmMn@212 ≟ UtPlLim), G-ip (ΣM ≟ Sm),
- * PART (excel lim ≟ Σ LmMn@stc), ось C (212 ≟ 195+172+187 где части есть) — без silent fix.
+ * PART (excel lim ≟ Σ LmMn@stc), ось C (год), месяц×PART (∀m ΣPART==@212, pass ==0) —
+ * без silent fix.
  */
 @Service
 public class ImpIpgLoadMonfCompareService {
@@ -178,6 +182,16 @@ public class ImpIpgLoadMonfCompareService {
             }
         }
 
+        // §6.7.x: ∀m ΣPART(m) == @212(m) (read pass ==0)
+        MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+        Set<Integer> partKeys = new HashSet<>(filter.effectivePartWhitelist());
+        List<IpgUtPlPnLmMnCell> lmCells = utPlService.listLmMnByPlan(utPlKey);
+        MonfMonthPartAxisGate.Result monthAxis = MonfMonthPartAxisGate.evaluate(lmCells, partKeys);
+        List<String> monthAxisLog = new ArrayList<>();
+        for (MonfMonthPartAxisGate.MonthMismatch miss : monthAxis.mismatches()) {
+            monthAxisLog.add(MonfMonthPartAxisGate.formatMismatch(miss));
+        }
+
         ImpIpgLoadLogContext logCtx = new ImpIpgLoadLogContext(monfKey);
         ImpIpgMonfStageLog.Frame frame = ImpIpgMonfStageLog.begin(
                 logCtx, Stage.COMPARE, monfLabel(monf), false, monf.iilmResults());
@@ -255,6 +269,18 @@ public class ImpIpgLoadMonfCompareService {
                 "PART " + partOk + "/" + parts.writers().size()
                         + (axisCChecked > 0 ? " · C " + axisCOk + "/" + axisCChecked : ""));
 
+        boolean monthWarn = monthAxis.mismatchMonths() > 0;
+        List<String> monthMiss = monthAxisLog.size() <= TOP_N
+                ? monthAxisLog
+                : monthAxisLog.subList(0, TOP_N);
+        appendCompareAxisSpan(
+                logCtx,
+                "Месяц×PART (C-m)",
+                monthAxis.okPlPn(),
+                monthAxis.checkedPlPn(),
+                monthMiss,
+                "∀m ΣPART(m) == @212(m)");
+
         ImpIpgMonfStageLog.endActive(
                 logCtx,
                 root,
@@ -264,7 +290,9 @@ public class ImpIpgLoadMonfCompareService {
                         + " · Ex " + excelOk + "/" + excelChecked
                         + " · G-ip " + gipOk + "/" + rows.size()
                         + " · PART " + partOk + "/" + parts.writers().size()
-                        + (axisCChecked > 0 ? " · C " + axisCOk + "/" + axisCChecked : ""),
+                        + (axisCChecked > 0 ? " · C " + axisCOk + "/" + axisCChecked : "")
+                        + " · C-m " + monthAxis.okPlPn() + "/" + monthAxis.checkedPlPn()
+                        + (monthWarn ? " · δm=" + monthAxis.mismatchMonths() : ""),
                 Stage.COMPARE);
 
         String logHtml = ImpIpgMonfStageLog.persist(
@@ -278,10 +306,13 @@ public class ImpIpgLoadMonfCompareService {
         final int partOkFinal = partOk;
         final int axisCOkFinal = axisCOk;
         final int axisCCheckedFinal = axisCChecked;
+        final int monthOkFinal = monthAxis.okPlPn();
+        final int monthCheckedFinal = monthAxis.checkedPlPn();
         log.info(() -> "compareMonf monf=" + monfKey + " rows=" + rowFinal
                 + " axisT=" + axisFinal + " excel=" + excelFinal + " gip=" + gipFinal
                 + " part=" + partOkFinal + "/" + partCountFinal
-                + " axisC=" + axisCOkFinal + "/" + axisCCheckedFinal);
+                + " axisC=" + axisCOkFinal + "/" + axisCCheckedFinal
+                + " monthC=" + monthOkFinal + "/" + monthCheckedFinal);
 
         return new ImpIpgMonfCompareResult(
                 monfKey,
@@ -295,6 +326,8 @@ public class ImpIpgLoadMonfCompareService {
                 partOkFinal,
                 axisCOkFinal,
                 axisCCheckedFinal,
+                monthOkFinal,
+                monthCheckedFinal,
                 List.copyOf(rows),
                 logHtml);
     }

@@ -14,8 +14,8 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * ProgPrep G′: слияние multi-филиал ROOT → один носитель <strong>до</strong> D
- * (ADR 013 / C2 §6.6.5 · §6.6.9.13.0a).
+ * ProgPrep G′ 2a: слияние multi-филиал <strong>identified</strong> ROOT → носитель
+ * (ADR 013 / C2 §6.6.5 · §6.6.9.13.0.3); после I-block.
  *
  * <p>Группа: один {@code code} САК с ≥2 разными ненулевыми {@code ogKey} (lim может
  * различаться — иначе Σ не сойдётся с {@code ipgpSmTtl}). Носитель — max
@@ -23,16 +23,68 @@ import java.util.Set;
  */
 public final class MonfDualBranchMerger {
 
+    /** Сколько excelRow доноров показывать в «Ход». */
+    public static final int DONOR_EXCEL_TOP = 8;
+
     private MonfDualBranchMerger() {
     }
 
     /**
+     * Сводка по одному филиалу внутри двоящура.
+     *
+     * @param ogKey    организация
+     * @param label    подпись Excel (если есть)
+     * @param rowCount строк с ненулевым лимитом
+     * @param limSum   Σ limYear до слияния
+     */
+    public record BranchStat(
+            int ogKey,
+            String label,
+            int rowCount,
+            BigDecimal limSum) {
+    }
+
+    /**
+     * Один двоящур (код + ≥2 филиала) для «Ход» L3.
+     *
+     * @param code             код САК
+     * @param branches         филиалы (стабильный порядок)
+     * @param carrierExcelRow  excelRow носителя
+     * @param carrierOgKey     og носителя
+     * @param carrierBranch    подпись филиала носителя
+     * @param limAfterMerge    limYear носителя после Σ
+     * @param donorCount       число доноров
+     * @param donorsByBranch   доноров по ogKey
+     * @param donorExcelTop    первые excelRow доноров
+     * @param tieBreak         носитель выбран по меньшему excelRow
+     */
+    public record GroupDetail(
+            String code,
+            List<BranchStat> branches,
+            int carrierExcelRow,
+            int carrierOgKey,
+            String carrierBranch,
+            BigDecimal limAfterMerge,
+            int donorCount,
+            Map<Integer, Integer> donorsByBranch,
+            List<Integer> donorExcelTop,
+            boolean tieBreak) {
+    }
+
+    /**
      * Итог шага G′.
+     *
+     * @param rows           staging после слияния
+     * @param groupCount     число двоящур
+     * @param mergedRowCount доноров
+     * @param groups         детали для «Ход» (по коду)
+     * @param logLines       устар. совместимость; пусто при новой схеме
      */
     public record Result(
             List<ImpIpgLoadMonfRow> rows,
             int groupCount,
             int mergedRowCount,
+            List<GroupDetail> groups,
             List<String> logLines) {
     }
 
@@ -40,28 +92,53 @@ public final class MonfDualBranchMerger {
      * Применяет слияние двоящур (G′) к staging-строкам до матча D.
      */
     public static Result merge(List<ImpIpgLoadMonfRow> input) {
+        return merge(input, Map.of());
+    }
+
+    /**
+     * @param branchByExcelRow excelRow → подпись филиала из Parse
+     */
+    public static Result merge(
+            List<ImpIpgLoadMonfRow> input, Map<Integer, String> branchByExcelRow) {
+        return merge(input, branchByExcelRow, null);
+    }
+
+    /**
+     * G′ 2a: только identified ROOT (§6.6.9.13.0.3).
+     *
+     * @param identifiedRootKeys ключи I-block = +; {@code null} — все ROOT без blockHard (тесты)
+     */
+    public static Result merge(
+            List<ImpIpgLoadMonfRow> input,
+            Map<Integer, String> branchByExcelRow,
+            Set<Integer> identifiedRootKeys) {
         Objects.requireNonNull(input, "input");
+        Map<Integer, String> labels =
+                branchByExcelRow == null ? Map.of() : branchByExcelRow;
         Map<Integer, ImpIpgLoadMonfRow> byKey = new LinkedHashMap<>();
         for (ImpIpgLoadMonfRow row : input) {
             byKey.put(row.iilmrKey(), row);
         }
         Map<String, List<ImpIpgLoadMonfRow>> groups = new HashMap<>();
         for (ImpIpgLoadMonfRow row : input) {
-            if (!isRootCandidate(row)) {
+            if (!isGPrimeCandidate(row, identifiedRootKeys)) {
                 continue;
             }
-            String groupKey = groupKey(row);
-            if (groupKey == null) {
+            String gk = groupKey(row);
+            if (gk == null) {
                 continue;
             }
-            groups.computeIfAbsent(groupKey, ignored -> new ArrayList<>()).add(row);
+            groups.computeIfAbsent(gk, ignored -> new ArrayList<>()).add(row);
         }
 
         int groupCount = 0;
         int mergedRowCount = 0;
-        List<String> logLines = new ArrayList<>();
+        List<GroupDetail> details = new ArrayList<>();
 
-        for (Map.Entry<String, List<ImpIpgLoadMonfRow>> entry : groups.entrySet()) {
+        List<Map.Entry<String, List<ImpIpgLoadMonfRow>>> ordered = new ArrayList<>(groups.entrySet());
+        ordered.sort(Comparator.comparing(Map.Entry::getKey));
+
+        for (Map.Entry<String, List<ImpIpgLoadMonfRow>> entry : ordered) {
             List<ImpIpgLoadMonfRow> members = entry.getValue();
             Set<Integer> ogs = new HashSet<>();
             for (ImpIpgLoadMonfRow row : members) {
@@ -88,6 +165,26 @@ public final class MonfDualBranchMerger {
             ImpIpgLoadMonfRow carrier = active.get(0);
             boolean tie = active.size() > 1
                     && limOrZero(active.get(0)).compareTo(limOrZero(active.get(1))) == 0;
+
+            Map<Integer, Integer> rowCountByOg = new LinkedHashMap<>();
+            Map<Integer, BigDecimal> limByOg = new LinkedHashMap<>();
+            Map<Integer, String> labelByOg = new LinkedHashMap<>();
+            for (Integer og : ogs.stream().sorted().toList()) {
+                rowCountByOg.put(og, 0);
+                limByOg.put(og, BigDecimal.ZERO);
+            }
+            for (ImpIpgLoadMonfRow row : active) {
+                int og = row.iilmrOgKey();
+                rowCountByOg.merge(og, 1, Integer::sum);
+                limByOg.put(og, add(limByOg.get(og), row.iilmrLimYear()));
+                if (!labelByOg.containsKey(og) || labelByOg.get(og) == null) {
+                    String lb = labels.get(row.iilmrExcelRow());
+                    if (lb != null && !lb.isBlank()) {
+                        labelByOg.put(og, lb.trim());
+                    }
+                }
+            }
+
             BigDecimal lim = BigDecimal.ZERO;
             BigDecimal[] q = new BigDecimal[] {z(), z(), z(), z()};
             BigDecimal[] m = new BigDecimal[] {
@@ -112,14 +209,20 @@ public final class MonfDualBranchMerger {
                 m[10] = add(m[10], row.iilmrM11());
                 m[11] = add(m[11], row.iilmrM12());
             }
+            BigDecimal limRounded = FemsqMoney.roundMln(lim);
             ImpIpgLoadMonfRow mergedCarrier = withMeasures(
                     carrier,
-                    FemsqMoney.roundMln(lim),
+                    limRounded,
                     roundAll(q),
                     roundAll(m),
                     null);
             byKey.put(mergedCarrier.iilmrKey(), mergedCarrier);
-            StringBuilder others = new StringBuilder();
+
+            List<Integer> donorExcel = new ArrayList<>();
+            Map<Integer, Integer> donorsByOg = new LinkedHashMap<>();
+            for (Integer og : ogs.stream().sorted().toList()) {
+                donorsByOg.put(og, 0);
+            }
             for (int i = 1; i < active.size(); i++) {
                 ImpIpgLoadMonfRow donor = active.get(i);
                 ImpIpgLoadMonfRow zeroed = withMeasures(
@@ -132,34 +235,67 @@ public final class MonfDualBranchMerger {
                         carrier.iilmrKey());
                 byKey.put(zeroed.iilmrKey(), zeroed);
                 mergedRowCount++;
-                if (!others.isEmpty()) {
-                    others.append(',');
+                donorsByOg.merge(donor.iilmrOgKey(), 1, Integer::sum);
+                if (donorExcel.size() < DONOR_EXCEL_TOP) {
+                    donorExcel.add(donor.iilmrExcelRow());
                 }
-                others.append(donor.iilmrKey()).append("@og=").append(donor.iilmrOgKey());
             }
-            String line = "G′ group " + entry.getKey()
-                    + " carrier=" + carrier.iilmrKey()
-                    + "@og=" + carrier.iilmrOgKey()
-                    + " limΣ=" + FemsqMoney.roundMln(lim).toPlainString()
-                    + " merged=[" + others + "]";
-            if (tie) {
-                line += " (tie-break: first excelRow)";
+
+            List<BranchStat> branchStats = new ArrayList<>();
+            for (Integer og : ogs.stream().sorted().toList()) {
+                branchStats.add(new BranchStat(
+                        og,
+                        labelByOg.get(og),
+                        rowCountByOg.getOrDefault(og, 0),
+                        FemsqMoney.roundMln(limByOg.getOrDefault(og, BigDecimal.ZERO))));
             }
-            logLines.add(line);
+            String code = carrier.iilmrCode() == null ? entry.getKey() : carrier.iilmrCode().trim();
+            details.add(new GroupDetail(
+                    code,
+                    List.copyOf(branchStats),
+                    carrier.iilmrExcelRow(),
+                    carrier.iilmrOgKey(),
+                    labelByOg.get(carrier.iilmrOgKey()),
+                    limRounded,
+                    active.size() - 1,
+                    Map.copyOf(donorsByOg),
+                    List.copyOf(donorExcel),
+                    tie));
         }
 
-        return new Result(List.copyOf(byKey.values()), groupCount, mergedRowCount, List.copyOf(logLines));
-    }
-
-    private static boolean isRootCandidate(ImpIpgLoadMonfRow row) {
-        return "ROOT".equals(row.iilmrRole())
-                && row.iilmrMergedInto() == null
-                && row.iilmrStcKey() == null;
+        return new Result(
+                List.copyOf(byKey.values()),
+                groupCount,
+                mergedRowCount,
+                List.copyOf(details),
+                List.of());
     }
 
     /**
-     * Ключ G′: код САК (lim не входит — split lim как раз повод к слиянию).
+     * Кандидат G′ 2a: identified корень блока ({@link MonfBlockClassify#isBlockRoot}:
+     * PENDING до D / ROOT после) без stc / blockHard (§6.6.9.13.0.3).
      */
+    static boolean isGPrimeCandidate(
+            ImpIpgLoadMonfRow row, Set<Integer> identifiedRootKeys) {
+        if (!MonfBlockClassify.isBlockRoot(row)) {
+            return false;
+        }
+        if (row.iilmrStcKey() != null || row.iilmrBlockHard()) {
+            return false;
+        }
+        if (identifiedRootKeys != null && !identifiedRootKeys.contains(row.iilmrKey())) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * @deprecated см. {@link #isGPrimeCandidate}; оставлено для совместимости тестов.
+     */
+    static boolean isRootCandidate(ImpIpgLoadMonfRow row) {
+        return isGPrimeCandidate(row, null);
+    }
+
     private static String groupKey(ImpIpgLoadMonfRow row) {
         if (row.iilmrCode() == null || row.iilmrCode().isBlank()) {
             return null;

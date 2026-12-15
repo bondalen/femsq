@@ -3,6 +3,7 @@ package com.femsq.database.service;
 import com.femsq.database.model.IpgUtPl;
 import com.femsq.database.model.IpgUtPlMonthSeriesWrite;
 import com.femsq.database.model.IpgUtPlP;
+import com.femsq.database.model.IpgUtPlPnLmMnCell;
 import com.femsq.database.model.IpgUtPlPnLmMnGrid;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -111,4 +112,18 @@ public interface IpgUtPlService {
      * <p>Compare §6.10.6.4 — один JDBC вместо N×{@code findLmMnByPlPn}.
      */
     Map<Integer, Map<Integer, BigDecimal>> sumLmMnByPlan(int plKey);
+
+    /**
+     * Все ячейки LmMn плана (для gate месяц×PART §6.7.x).
+     */
+    List<IpgUtPlPnLmMnCell> listLmMnByPlan(int plKey);
+
+    /**
+     * R-MONEY-AGG Q на оси C по месяцам: |212−ΣPART|≤ε_q → δ→187 (авторитет 212).
+     *
+     * <p>После bulk Apply (§6.6.11) — убирает ulp, мешающий year axisC / sitePass.
+     *
+     * @return число месяцев, где применено QUANTUM_FIX
+     */
+    int quantumFixLmMnAxisC(int plKey);
 }

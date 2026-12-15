@@ -4,6 +4,8 @@ import com.femsq.database.model.ImpIpgLoadMonf;
 import com.femsq.database.model.ImpIpgMonfApplyResult;
 import com.femsq.database.model.ImpIpgMonfCompareResult;
 import com.femsq.database.model.ImpIpgMonfCompareRow;
+import com.femsq.database.model.ImpIpgMonfCoverageResult;
+import com.femsq.database.model.ImpIpgMonfCoverageRow;
 import com.femsq.database.model.ImpIpgMonfParseResult;
 import com.femsq.database.model.ImpIpgMonfParseRow;
 import com.femsq.database.model.ImpIpgMonfAggCostRecognizeResult;
@@ -19,6 +21,8 @@ import com.femsq.web.ipg.excel.MonfStcFilterProfile;
 import com.femsq.web.api.dto.ImpIpgMonfApplyResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCompareResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCompareRowDto;
+import com.femsq.web.api.dto.ImpIpgMonfCoverageResultDto;
+import com.femsq.web.api.dto.ImpIpgMonfCoverageRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfParseResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfParseRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfAggCostRecognizeResultDto;
@@ -26,6 +30,7 @@ import com.femsq.web.api.dto.ImpIpgMonfAggCostReviewRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfProgPrepResultDto;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfApplyService;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfCompareService;
+import com.femsq.web.ipg.excel.ImpIpgLoadMonfCoverageService;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfParseService;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfProgPrepService;
 import java.math.BigDecimal;
@@ -50,6 +55,7 @@ public class ImpIpgLoadMonfGraphqlController {
     private final ImpIpgLoadMonfApplyService applyService;
     private final ImpIpgLoadMonfProgPrepService progPrepService;
     private final ImpIpgLoadMonfCompareService compareService;
+    private final ImpIpgLoadMonfCoverageService coverageService;
     private final StIpgStructureService structureService;
 
     public ImpIpgLoadMonfGraphqlController(
@@ -58,12 +64,14 @@ public class ImpIpgLoadMonfGraphqlController {
             ImpIpgLoadMonfApplyService applyService,
             ImpIpgLoadMonfProgPrepService progPrepService,
             ImpIpgLoadMonfCompareService compareService,
+            ImpIpgLoadMonfCoverageService coverageService,
             StIpgStructureService structureService) {
         this.monfService = monfService;
         this.parseService = parseService;
         this.applyService = applyService;
         this.progPrepService = progPrepService;
         this.compareService = compareService;
+        this.coverageService = coverageService;
         this.structureService = structureService;
     }
 
@@ -202,6 +210,15 @@ public class ImpIpgLoadMonfGraphqlController {
         return toCompareDto(compareService.compare(id));
     }
 
+    /**
+     * §6.11 покрытие Rslt (вариант A, lazy).
+     */
+    @QueryMapping
+    public ImpIpgMonfCoverageResultDto impIpgLoadMonfCoverage(@Argument("id") int id) {
+        log.info(() -> "impIpgLoadMonfCoverage id=" + id);
+        return toCoverageDto(coverageService.coverage(id));
+    }
+
     private ImpIpgMonfAggCostRecognizeResultDto toAggCostRecognizeDto(
             ImpIpgMonfAggCostRecognizeResult result) {
         return new ImpIpgMonfAggCostRecognizeResultDto(
@@ -284,8 +301,46 @@ public class ImpIpgLoadMonfGraphqlController {
                 result.partOkCount(),
                 result.axisCOkCount(),
                 result.axisCChecked(),
+                result.monthAxisOkCount(),
+                result.monthAxisChecked(),
                 rows,
                 result.logHtml());
+    }
+
+    private ImpIpgMonfCoverageResultDto toCoverageDto(ImpIpgMonfCoverageResult result) {
+        List<ImpIpgMonfCoverageRowDto> rows = result.rows().stream()
+                .map(this::toCoverageRowDto)
+                .collect(Collectors.toList());
+        return new ImpIpgMonfCoverageResultDto(
+                result.monfKey(),
+                result.utPlKey(),
+                result.ipgKey(),
+                result.rowCount(),
+                result.coveredCount(),
+                result.missingCount(),
+                result.okCount(),
+                result.deltaCount(),
+                result.sitePassCount(),
+                rows);
+    }
+
+    private ImpIpgMonfCoverageRowDto toCoverageRowDto(ImpIpgMonfCoverageRow row) {
+        return new ImpIpgMonfCoverageRowDto(
+                row.ipgpKey(),
+                row.code(),
+                row.name(),
+                row.schemeKey(),
+                row.schemeName(),
+                row.smTtl(),
+                row.iuplpKey(),
+                row.utPlLim(),
+                row.diffSm(),
+                row.status(),
+                row.sumLm212(),
+                row.sumParts(),
+                row.axisTOk(),
+                row.axisCOk(),
+                row.sitePass());
     }
 
     private ImpIpgMonfCompareRowDto toCompareRowDto(ImpIpgMonfCompareRow row) {

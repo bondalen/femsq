@@ -325,7 +325,7 @@ export interface ImpIpgMonfCompareRowDto {
   gipOk: boolean;
 }
 
-/** Итог §6.7 Sum compare / G-ip. */
+/** Итог §6.7 / §6.7.x Sum compare / G-ip / месяц×PART. */
 export interface ImpIpgMonfCompareResultDto {
   monfKey: number;
   utPlKey: number;
@@ -338,8 +338,43 @@ export interface ImpIpgMonfCompareResultDto {
   partOkCount: number;
   axisCOkCount: number;
   axisCChecked: number;
+  monthAxisOkCount: number;
+  monthAxisChecked: number;
   rows: ImpIpgMonfCompareRowDto[];
   logHtml?: string | null;
+}
+
+/** Строка §6.11 / §6.11.5 покрытия Rslt. */
+export interface ImpIpgMonfCoverageRowDto {
+  ipgpKey: number;
+  code: string;
+  name?: string | null;
+  schemeKey: number;
+  schemeName?: string | null;
+  smTtl?: number | null;
+  iuplpKey?: number | null;
+  utPlLim?: number | null;
+  diffSm?: number | null;
+  status: string;
+  sumLm212?: number | null;
+  sumParts?: number | null;
+  axisTOk?: boolean | null;
+  axisCOk?: boolean | null;
+  sitePass: boolean;
+}
+
+/** Итог §6.11 / §6.11.5 покрытия (вариант A). */
+export interface ImpIpgMonfCoverageResultDto {
+  monfKey: number;
+  utPlKey: number;
+  ipgKey: number;
+  rowCount: number;
+  coveredCount: number;
+  missingCount: number;
+  okCount: number;
+  deltaCount: number;
+  sitePassCount: number;
+  rows: ImpIpgMonfCoverageRowDto[];
 }
 
 const COMPARE_IMP_IPG_LOAD_MONF = gql`
@@ -356,6 +391,8 @@ const COMPARE_IMP_IPG_LOAD_MONF = gql`
       partOkCount
       axisCOkCount
       axisCChecked
+      monthAxisOkCount
+      monthAxisChecked
       rows {
         code
         ipgpKey
@@ -570,6 +607,57 @@ export async function compareImpIpgLoadMonf(
     return data.compareImpIpgLoadMonf as ImpIpgMonfCompareResultDto;
   } catch (error) {
     throw wrapApolloError(error, 'compareImpIpgLoadMonf');
+  }
+}
+
+const IMP_IPG_LOAD_MONF_COVERAGE = gql`
+  query ImpIpgLoadMonfCoverage($id: Int!) {
+    impIpgLoadMonfCoverage(id: $id) {
+      monfKey
+      utPlKey
+      ipgKey
+      rowCount
+      coveredCount
+      missingCount
+      okCount
+      deltaCount
+      sitePassCount
+      rows {
+        ipgpKey
+        code
+        name
+        schemeKey
+        schemeName
+        smTtl
+        iuplpKey
+        utPlLim
+        diffSm
+        status
+        sumLm212
+        sumParts
+        axisTOk
+        axisCOk
+        sitePass
+      }
+    }
+  }
+`;
+
+/**
+ * §6.11 покрытие Rslt: все ipgPn ИП vs UtPlP Monf (lazy).
+ */
+export async function fetchImpIpgLoadMonfCoverage(
+  id: number
+): Promise<ImpIpgMonfCoverageResultDto> {
+  try {
+    const { data } = await apolloClient.query({
+      query: IMP_IPG_LOAD_MONF_COVERAGE,
+      variables: { id },
+      fetchPolicy: 'network-only'
+    });
+    return data.impIpgLoadMonfCoverage as ImpIpgMonfCoverageResultDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'impIpgLoadMonfCoverage');
   }
 }
 

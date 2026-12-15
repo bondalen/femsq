@@ -17,16 +17,24 @@ class MonfGhpHodLogTest {
         List<String> lines = MonfGhpHodLog.gSummaryLines(0, 0, 0);
         assertTrue(lines.get(0).contains("Групп с ≥2 филиалами на один код: 0"));
         assertTrue(lines.get(1).contains("На текущем листе Excel таких сочетаний нет"));
-        assertEquals("Готово · слияний 0 · доноров 0", MonfGhpHodLog.gClosing(0, 0));
+        assertEquals("Готово · слияний 0 · слито строк 0", MonfGhpHodLog.gClosing(0, 0));
         assertEquals(MonfGhpHodLog.G_TITLE, "Слияние двоящур (код + несколько филиалов)");
+    }
+
+    @Test
+    void gSummaryExplainsAlreadyMerged() {
+        List<String> lines = MonfGhpHodLog.gSummaryLines(0, 0, 0, 81);
+        assertTrue(lines.get(1).contains("Уже слито ранее"));
+        assertTrue(lines.get(1).contains("81"));
+        assertTrue(lines.get(2).contains("Разобрать"));
     }
 
     @Test
     void gSummaryWhenMergesFound() {
         List<String> lines = MonfGhpHodLog.gSummaryLines(3, 5, 8);
         assertTrue(lines.get(0).contains(": 3"));
-        assertTrue(lines.stream().anyMatch(l -> l.contains("Строк-доноров")));
-        assertEquals("Готово · слияний 3 · доноров 5", MonfGhpHodLog.gClosing(3, 5));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Слито excel-строк (не носитель)")));
+        assertEquals("Готово · слияний 3 · слито строк 5", MonfGhpHodLog.gClosing(3, 5));
     }
 
     @Test

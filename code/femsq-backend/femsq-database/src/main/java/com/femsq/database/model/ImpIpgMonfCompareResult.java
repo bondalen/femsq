@@ -16,6 +16,8 @@ import java.util.List;
  * @param partOkCount   excel lim ≈ Σ LmMn@stc
  * @param axisCOkCount  212 ≟ 195+172+187 где есть части (иначе не считается)
  * @param axisCChecked  сколько UtPlP имели хотя бы одну часть тройки
+ * @param monthAxisOkCount  UtPlP, где ∀m ΣPART(m)==@212(m) (§6.7.x)
+ * @param monthAxisChecked  UtPlP с ненулевым 212 или PART хотя бы в одном месяце
  * @param rows          детализация ROOT
  * @param logHtml       HTML-отчёт
  */
@@ -31,6 +33,8 @@ public record ImpIpgMonfCompareResult(
         int partOkCount,
         int axisCOkCount,
         int axisCChecked,
+        int monthAxisOkCount,
+        int monthAxisChecked,
         List<ImpIpgMonfCompareRow> rows,
         String logHtml) {
 }

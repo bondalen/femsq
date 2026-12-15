@@ -10,20 +10,22 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit-тесты отбора MERGE (§6.6.7).
+ * Unit-тесты отбора MERGE (§6.6.7) — dual → Σ.
  */
 class MonfStagingWriteSelectorTest {
 
     @Test
-    void keepsMaxLimWhenSameIpgPn() {
-        ImpIpgLoadMonfRow large = root(10, 50, "3.5", 5);
-        ImpIpgLoadMonfRow small = root(20, 50, "0.1", 25);
+    void sumsDualRootSameIpgPn() {
+        ImpIpgLoadMonfRow a = root(10, 50, "0.280583", 5);
+        ImpIpgLoadMonfRow b = root(20, 50, "0.000417", 25);
         MonfStagingWriteSelector.Result result =
-                MonfStagingWriteSelector.select(List.of(small, large));
+                MonfStagingWriteSelector.select(List.of(a, b));
         assertEquals(2, result.candidateCount());
         assertEquals(1, result.writers().size());
         assertEquals(1, result.duplicateSkipCount());
         assertEquals(10, result.writers().get(0).iilmrExcelRow());
+        assertEquals(0, new BigDecimal("0.281")
+                .compareTo(result.writers().get(0).iilmrLimYear()));
     }
 
     @Test

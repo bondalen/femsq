@@ -1,0 +1,320 @@
+package com.femsq.web.ipg.excel;
+
+import com.femsq.database.model.ImpIpgLoadMonfRow;
+import com.femsq.database.util.AggAxis;
+import com.femsq.database.util.AggAxisKind;
+import com.femsq.database.util.AggAxisResult;
+import com.femsq.database.util.AggYearMonthsResult;
+import com.femsq.database.util.FemsqMoney;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * I-block gate: оси C+T внутри блока до G′ (C2 §6.6.9.13.0.3 / ADR 012).
+ *
+ * <p>Identified ROOT → групповые операции (G′ 2a). A-hard → {@code blockHard} пересчитывается
+ * на каждый вызов (не sticky). Имя Excel не ключ.
+ */
+public final class MonfBlockIdentityGate {
+
+    private MonfBlockIdentityGate() {
+    }
+
+    /**
+     * Итог I-block.
+     *
+     * @param identifiedRootKeys ключи ROOT с I-block = +
+     */
+    public record Result(
+            List<ImpIpgLoadMonfRow> rows,
+            Set<Integer> identifiedRootKeys,
+            int rootsChecked,
+            int identified,
+            int tQuantum,
+            int tAuthor,
+            int tBlocked,
+            int tStruct,
+            int tOk,
+            int cQuantum,
+            int cAuthor,
+            int cBlocked,
+            int cStruct,
+            int cOk,
+            int cSkipped,
+            List<String> logLines) {
+    }
+
+    /**
+     * Проверяет каждый ROOT с границами блока: ось T; ось C к Σ COST∈filter при checkable.
+     */
+    public static Result evaluate(List<ImpIpgLoadMonfRow> input, MonfStcFilterProfile profile) {
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(profile, "profile");
+
+        Map<Integer, ImpIpgLoadMonfRow> byKey = new LinkedHashMap<>();
+        for (ImpIpgLoadMonfRow row : input) {
+            byKey.put(row.iilmrKey(), row);
+        }
+
+        int rootsChecked = 0;
+        int tQuantum = 0;
+        int tAuthor = 0;
+        int tBlocked = 0;
+        int tStruct = 0;
+        int tOk = 0;
+        int cQuantum = 0;
+        int cAuthor = 0;
+        int cBlocked = 0;
+        int cStruct = 0;
+        int cOk = 0;
+        int cSkipped = 0;
+        List<String> log = new ArrayList<>();
+        Set<Integer> identified = new HashSet<>();
+
+        for (ImpIpgLoadMonfRow root : input) {
+            if (!MonfBlockClassify.isBlockRoot(root)
+                    || root.iilmrBlockStart() == null
+                    || root.iilmrBlockEnd() == null) {
+                continue;
+            }
+            rootsChecked++;
+            boolean tPass;
+            boolean cPass;
+            // Пересчёт на каждый Prep: не наследовать sticky blockHard с прошлого прогона
+            // (иначе после ALL→TRIPLET / demote cost A-hard «залипает» и Apply пишет ~0).
+            boolean blockHard = false;
+            ImpIpgLoadMonfRow updated = root;
+
+            AggYearMonthsResult axisT = AggAxis.reconcileYearMonthsMln(
+                    root.iilmrLimYear(), monthsOf(root));
+            switch (axisT.kind()) {
+                case QUANTUM_FIX -> {
+                    tQuantum++;
+                    tPass = true;
+                    log.add(line(root, "T", axisT.logCode(), axisT.deltaBefore()));
+                }
+                case AUTHOR_FIX -> {
+                    tAuthor++;
+                    tPass = true;
+                    log.add(line(root, "T", axisT.logCode(), axisT.deltaBefore()));
+                }
+                case BLOCK -> {
+                    tBlocked++;
+                    tPass = false;
+                    blockHard = true;
+                    log.add(line(root, "T", "AGG_BLOCK", axisT.deltaBefore()));
+                }
+                case STRUCT -> {
+                    tStruct++;
+                    tPass = false;
+                    log.add(line(root, "T", "AGG_STRUCT", axisT.deltaBefore()));
+                }
+                case OK -> {
+                    tOk++;
+                    tPass = true;
+                }
+                default -> tPass = false;
+            }
+            BigDecimal[] quarters = deriveQuarters(axisT.months(), hadQuarters(root));
+            updated = withMoney(updated, axisT.limYear(), quarters, axisT.months(), blockHard);
+
+            List<Integer> childStc = new ArrayList<>();
+            BigDecimal partSum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
+            for (ImpIpgLoadMonfRow row : input) {
+                if (!MonfCostPartBinder.ROLE_COST.equals(row.iilmrRole())) {
+                    continue;
+                }
+                if (row.iilmrStcKey() == null) {
+                    continue;
+                }
+                int er = row.iilmrExcelRow();
+                if (er < root.iilmrBlockStart() || er > root.iilmrBlockEnd()) {
+                    continue;
+                }
+                childStc.add(row.iilmrStcKey());
+                partSum = partSum.add(FemsqMoney.nz(FemsqMoney.roundMln(row.iilmrLimYear())));
+            }
+
+            if (childStc.isEmpty()) {
+                // Нет COST в блоке — ось C нечего проверять (ROOT-only / dual до PART)
+                cSkipped++;
+                cPass = true;
+            } else {
+            MonfBlockAggEdge edge = MonfBlockClassify.classifyEdge(
+                    profile, null, childStc);
+            if (edge == MonfBlockAggEdge.SKIP_FILTER || edge == MonfBlockAggEdge.INCLUSIVE) {
+                cSkipped++;
+                cPass = true;
+                log.add("I-block row " + root.iilmrExcelRow()
+                        + " C " + edge.name() + " · filter не закрывает разбиение");
+            } else {
+                AggAxisResult axisC = AggAxis.reconcileMln(
+                        updated.iilmrLimYear(),
+                        partSum,
+                        BigDecimal.ZERO,
+                        BigDecimal.ZERO);
+                switch (axisC.kind()) {
+                    case QUANTUM_FIX -> {
+                        cQuantum++;
+                        cPass = true;
+                        updated = withMoney(
+                                updated,
+                                axisC.ttl(),
+                                quartersOf(updated),
+                                monthsOf(updated),
+                                blockHard);
+                        // Q: авторитет Ttl, δ→Oth — на MonfRow нет 187; оставляем год, логируем
+                        log.add(line(root, "C", axisC.logCode(), axisC.deltaBefore()));
+                    }
+                    case AUTHOR_FIX -> {
+                        cAuthor++;
+                        cPass = true;
+                        // A: части→Ttl
+                        updated = withMoney(
+                                updated,
+                                axisC.ttl(),
+                                quartersOf(updated),
+                                monthsOf(updated),
+                                blockHard);
+                        log.add(line(root, "C", axisC.logCode(), axisC.deltaBefore()));
+                    }
+                    case BLOCK -> {
+                        cBlocked++;
+                        cPass = false;
+                        blockHard = true;
+                        updated = withMoney(
+                                updated,
+                                updated.iilmrLimYear(),
+                                quartersOf(updated),
+                                monthsOf(updated),
+                                true);
+                        log.add(line(root, "C", "AGG_BLOCK", axisC.deltaBefore()));
+                    }
+                    case STRUCT -> {
+                        cStruct++;
+                        cPass = false;
+                        log.add(line(root, "C", "AGG_STRUCT", axisC.deltaBefore()));
+                    }
+                    case OK -> {
+                        cOk++;
+                        cPass = true;
+                    }
+                    default -> cPass = false;
+                }
+            }
+            } // childStc non-empty
+
+            if (blockHard != updated.iilmrBlockHard()) {
+                updated = withMoney(
+                        updated,
+                        updated.iilmrLimYear(),
+                        quartersOf(updated),
+                        monthsOf(updated),
+                        blockHard);
+            }
+            byKey.put(updated.iilmrKey(), updated);
+            if (tPass && cPass && !blockHard) {
+                identified.add(updated.iilmrKey());
+            }
+        }
+
+        return new Result(
+                List.copyOf(byKey.values()),
+                Set.copyOf(identified),
+                rootsChecked,
+                identified.size(),
+                tQuantum,
+                tAuthor,
+                tBlocked,
+                tStruct,
+                tOk,
+                cQuantum,
+                cAuthor,
+                cBlocked,
+                cStruct,
+                cOk,
+                cSkipped,
+                List.copyOf(log));
+    }
+
+    private static String line(
+            ImpIpgLoadMonfRow root, String axis, String code, BigDecimal delta) {
+        return "I-block row " + root.iilmrExcelRow()
+                + " " + (root.iilmrCode() == null ? "" : root.iilmrCode())
+                + " " + axis + " " + code
+                + " δ=" + (delta == null ? "0" : delta.stripTrailingZeros().toPlainString());
+    }
+
+    private static boolean hadQuarters(ImpIpgLoadMonfRow row) {
+        return nz(row.iilmrQ1()) || nz(row.iilmrQ2()) || nz(row.iilmrQ3()) || nz(row.iilmrQ4());
+    }
+
+    private static boolean nz(BigDecimal v) {
+        return v != null && v.compareTo(BigDecimal.ZERO) != 0;
+    }
+
+    private static BigDecimal[] deriveQuarters(BigDecimal[] months, boolean keep) {
+        BigDecimal[] q = new BigDecimal[4];
+        if (!keep) {
+            return q;
+        }
+        for (int i = 0; i < 4; i++) {
+            BigDecimal sum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
+            for (int m = 0; m < 3; m++) {
+                sum = sum.add(FemsqMoney.nz(months[i * 3 + m]));
+            }
+            q[i] = sum.compareTo(BigDecimal.ZERO) == 0 ? null : FemsqMoney.roundMln(sum);
+        }
+        return q;
+    }
+
+    private static BigDecimal[] monthsOf(ImpIpgLoadMonfRow row) {
+        return new BigDecimal[] {
+                row.iilmrM01(), row.iilmrM02(), row.iilmrM03(), row.iilmrM04(),
+                row.iilmrM05(), row.iilmrM06(), row.iilmrM07(), row.iilmrM08(),
+                row.iilmrM09(), row.iilmrM10(), row.iilmrM11(), row.iilmrM12()
+        };
+    }
+
+    private static BigDecimal[] quartersOf(ImpIpgLoadMonfRow row) {
+        return new BigDecimal[] {
+                row.iilmrQ1(), row.iilmrQ2(), row.iilmrQ3(), row.iilmrQ4()
+        };
+    }
+
+    private static ImpIpgLoadMonfRow withMoney(
+            ImpIpgLoadMonfRow row,
+            BigDecimal limYear,
+            BigDecimal[] q,
+            BigDecimal[] m,
+            boolean blockHard) {
+        return new ImpIpgLoadMonfRow(
+                row.iilmrKey(),
+                row.iilmrMonf(),
+                row.iilmrSh(),
+                row.iilmrExcelRow(),
+                row.iilmrCode(),
+                row.iilmrName(),
+                limYear,
+                q[0], q[1], q[2], q[3],
+                m[0], m[1], m[2], m[3], m[4], m[5],
+                m[6], m[7], m[8], m[9], m[10], m[11],
+                row.iilmrCstAgPn(),
+                row.iilmrStcKey(),
+                row.iilmrIpgPn(),
+                row.iilmrOgKey(),
+                row.iilmrRole(),
+                row.iilmrMergedInto(),
+                blockHard,
+                row.iilmrBlockStart(),
+                row.iilmrBlockEnd(),
+                row.iilmrNote(),
+                row.iilmrCreated());
+    }
+}

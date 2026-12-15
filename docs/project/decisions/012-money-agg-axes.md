@@ -97,6 +97,17 @@ Excel/UI → round(квант) → AggCheck → Q/A fix или BLOCK/STRUCT → 
 | **C** | G-ip (Σ UtPl@212 ≈ `ipgPnLim`/Sm) — §4.3 / LdM; без тихого fix Excel |
 | **D** | FEMSQ LdM — тот же util; лист Excel `копейки` не парсить |
 
+### Уточнение LdM I-block (2026-12-15, без новой ADR)
+
+Канон: `docs/development/notes/chats/chat-plan/notes/26-1215-c2-ldm-iblock-identity-gate.md`.
+
+| | |
+|--|--|
+| **E** | Идентификация блока стройки = classify (filter\|ALL + ROOT) **и** оси **C+T** (не только год) на *checkable* рёбрах/узлах |
+| **F** | Ребро **N/A**, если filter не закрывает полное разбиение родителя; «в том числе» / non-partition — не требовать parent=Σ(видимых) |
+| **G** | Имя Excel не ключ групповых операций; G′ / Σ статей — после I-block = + |
+| **H** | Post-D SE к `ipgPn` ≠ повторный Excel-H блока |
+
 ---
 
 ## Последствия

@@ -116,13 +116,17 @@ public final class MonfAggCostStamp {
                 continue;
             }
             String trimmed = name.trim();
-            if (ambiguousNames.contains(trimmed)) {
+            String norm = MonfCostNamedRoleFix.normalizeName(trimmed);
+            if (ambiguousNames.contains(norm) || ambiguousNames.contains(trimmed)) {
                 ambiguous++;
                 problems.add("B1 row " + draft.excelRow() + " имя «" + trimmed + "»: несколько stcKey");
                 out.add(insertOf(draft, null, NAME_AMBIGUOUS, GRID_PENDING));
                 continue;
             }
-            Integer key = nameToKey.get(trimmed);
+            Integer key = nameToKey.get(norm);
+            if (key == null) {
+                key = nameToKey.get(trimmed);
+            }
             if (key == null) {
                 out.add(insertOf(draft, null, NAME_NONE, GRID_PENDING));
                 continue;
@@ -184,13 +188,17 @@ public final class MonfAggCostStamp {
                 continue;
             }
             String trimmed = name.trim();
-            if (ambiguousNames.contains(trimmed)) {
+            String norm = MonfCostNamedRoleFix.normalizeName(trimmed);
+            if (ambiguousNames.contains(norm) || ambiguousNames.contains(trimmed)) {
                 ambiguous++;
                 problems.add("B1 row " + excelRow + " имя «" + trimmed + "»: несколько stcKey");
                 out.add(clearStcIfPresent(row));
                 continue;
             }
-            Integer key = nameToKey.get(trimmed);
+            Integer key = nameToKey.get(norm);
+            if (key == null) {
+                key = nameToKey.get(trimmed);
+            }
             if (key == null) {
                 out.add(clearStcIfPresent(row));
                 continue;

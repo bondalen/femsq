@@ -128,10 +128,11 @@ flowchart TB
 | **B0–B2** | AGG обязателен; stamp только ∈ AGG ∩ `iilmStcFilter`; структура; перенос whitelist | [agg-cost-b](./26-1209-c2-ldm-agg-cost-b.md) · **не** global `ipgCostItsNmAll` |
 | **C** | Distinct коды `???-???????` → `cstAgPn`; dotted — вне scope | Как Access-маска |
 | **E** | Филиал → `og` | Нужен **до G′** |
-| **G′** | **Двоящуры до D** (.13.0a ✅): код + ≥2 `og` → Σ на носитель | Иначе split lim не матчит SmTtl |
-| **D** | Без `stcKey` + с `cstAgPn` → `ipgpKey`; skip `merged_into`; без матча → **корзина 2** | [корзины](./26-1211-c2-ldm-progprep-four-baskets.md) |
+| **I-block** | classify + bounds + PART; оси **C+T** ([iblock](./26-1215-c2-ldm-iblock-identity-gate.md)) · **.13.0.3 ✅** | До G′ |
+| **G′** | **Двоящуры 2a**: только **identified ROOT**, код + ≥2 `og` → Σ на носитель | Иначе split lim не матчит SmTtl |
+| **D** | I-passport: без `stcKey` + с `cstAgPn` → `ipgpKey`; skip `merged_into`; без матча → **корзина 2** | [корзины](./26-1211-c2-ldm-progprep-four-baskets.md) |
 | **F** | Сироты / нераспознанное | ROOT без ipgPn и без `merged_into` |
-| **H** | **Копейки / оси** | После D; **до** write |
+| **H / SE** | Excel-δ закрывает **I-block**; post-D SE — к авторитету `ipgPn` | Не путать слои |
 
 Пункты владельца **1 / 1.1 / 2 / 3** ↔ **C / D / B / E**. Листы 051 `двоящуры` / `копейки` — **не** вход парсера.
 
@@ -143,27 +144,31 @@ flowchart TB
 
 ### G. Двоящуры (multi → один филиал-носитель)
 
-Опора: [ADR 013](../../../../project/decisions/013-utpl-branch-multi-defer.md) · glossary multi · примеры 051 (`051-2001182` и др.).
+Опора: [ADR 013](../../../../project/decisions/013-utpl-branch-multi-defer.md) · [iblock](./26-1215-c2-ldm-iblock-identity-gate.md) · glossary multi · примеры 051 (`051-2001182` и др.).
 
 | Правило | Содержание |
 |---------|------------|
-| Когда | ≥2 строки-корня с одним `ipgpKey` (или один код+lim) и **разными** `og` филиала, с ненулевыми долями |
-| Действие | Σ мер (lim, M/Q или части C, если уже на строках) → на филиал с **большей** суммой-носителем (критерий: больший lim года @212; при равенстве — явный tie-break в лог + правило «первый по row» / оператор) |
+| Когда (as-is) | код + ≥2 `og`, lim≠0; PENDING/ROOT-кандидаты (.13.0.1) |
+| Когда (цель) | **после I-block = +**; сначала только ROOT (2a); COST — только с общим `stcKey` (2b) |
+| Ключ | **не** имя Excel; не «пересечение» по тексту |
+| Действие | Σ мер → на филиал с **большей** суммой-носителем (lim года; tie-break — меньший excelRow + лог) |
 | Остальные | доли обнулить / пометить `merged_into`; **не** писать отдельный UtPlP |
 | Календарь | `cstAgPnBranch` — только носитель (как §10 графа) |
 | Лист `двоящуры` | не читать; может остаться шпаргалкой оператора |
-| Не делать в G | параллельный сплит в БД / ось branch на LmMn (отложено ADR 013) |
+| Не делать в G | параллельный сплит в БД / ось branch на LmMn (отложено ADR 013); group-by name |
 
 ### H. Копейки / агрегация осей
 
-Опора: [ADR 012](../../../../project/decisions/012-money-agg-axes.md) · O2 DoD A/B · util `FemsqMoney` / `AggAxis`.
+Опора: [ADR 012](../../../../project/decisions/012-money-agg-axes.md) · [iblock](./26-1215-c2-ldm-iblock-identity-gate.md) · O2 DoD A/B · util `FemsqMoney` / `AggAxis`.
 
 | Правило | Содержание |
 |---------|------------|
-| Когда | После G, на строках-кандидатах write (корни с `ipgpKey`, позже PART с `stcKey`) |
-| Pipeline | `roundMln` (scale 8) → AggAxis **C** (`212=195+172+187` если части есть) → ось **T** (`ΣM≟limYear`; Q→δ в **M12**) |
-| Классы δ | **Q/A** — autofix + лог; **A-hard** — block строки (не MERGE); **S** — не выдумывать разбивку |
-| Лист `копейки` | **не** парсить (контракт O2); диагностика = лог H + позже G-ip |
+| Цель | Арифметика **Excel-блока** (оси C+T, в т.ч. месяцы) — в **I-block** до G′; не откладывать «только год» |
+| As-is | После G/D, на ROOT с `ipgpKey` (MVP без полной PART C) |
+| Pipeline | `roundMln` → ось **C** (дерево stCost→ROOT на *checkable* рёбрах; filter N/A / «в т.ч.») → ось **T** |
+| Классы δ | **Q/A** — autofix + лог; **A-hard** — блок не identified / не MERGE; **S** — не выдумывать разбивку |
+| Post-D SE | к авторитету `ipgPn` (accept-lim), не повтор Excel-H |
+| Лист `копейки` | **не** парсить (контракт O2) |
 | Запись | set-based write читает **уже** нормализованные поля staging |
 
 ### Открытые вопросы (остаток)

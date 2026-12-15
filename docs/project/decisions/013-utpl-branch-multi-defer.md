@@ -50,3 +50,9 @@
 | Данные 051 | ручная/предобработка как `двоящуры` → один филиал-носитель |
 
 **См. также:** ADR 012 (деньги/оси — ортогонально); фантомный уровень филиала (GROUPING SETS, этап 20.6).
+
+### Уточнение ProgPrep G′ (2026-12-15)
+
+Слияние multi на staging (`MonfDualBranchMerger`) — обход ADR в конвейере LdM (Σ на носитель до D).  
+Целевой порядок: **после I-block** (classify + оси C+T); ключ — код/`stcKey`+og, **не** имя Excel.  
+Канон: `docs/development/notes/chats/chat-plan/notes/26-1215-c2-ldm-iblock-identity-gate.md`.

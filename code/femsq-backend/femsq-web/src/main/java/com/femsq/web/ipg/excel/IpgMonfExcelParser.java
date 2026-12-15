@@ -465,7 +465,8 @@ public class IpgMonfExcelParser {
                         branchLabel));
                 continue;
             }
-            if (name != null && costNames.contains(name.trim())) {
+            if (name != null && (costNames.contains(name.trim())
+                    || costNames.contains(MonfCostNamedRoleFix.normalizeName(name)))) {
                 skippedRows.add(new ImpIpgMonfParseRow(
                         r + 1,
                         cstCode,

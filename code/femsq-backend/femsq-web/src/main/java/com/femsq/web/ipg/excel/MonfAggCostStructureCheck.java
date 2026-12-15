@@ -133,7 +133,7 @@ public final class MonfAggCostStructureCheck {
             }
         }
         if (holes.isEmpty() && extras.isEmpty() && dups.isEmpty()) {
-            log.add("B1s: структура совместима · stamped=" + found.size());
+            log.add("B1s: структура совместима · сопоставлено: " + found.size());
         } else {
             if (!holes.isEmpty()) {
                 log.add("B1s дыры: " + joinKeys(holes));

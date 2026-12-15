@@ -1,7 +1,7 @@
 # C2 §6.6.9.13 — четыре корзины ProgPrep + UI очереди ROOT→ipgPn
 
 **Дата:** 2026-12-11 · **Задача:** 0081 · **План:** [chat-plan-26-1120](../chat-plan-26-1120-c2-d11-ipg-plans.md) §6.6.9.13  
-**Статус:** ✅ design gate (корзины + UI-эскиз) · **.13.0a–.13.5 ✅** · §6.6.9.13 **закрыт** · next **6.6.9.12** лог  
+**Статус:** ✅ design gate (корзины + UI-эскиз) · **.13.0.1–.13.5 ✅** · §6.6.9.13 **закрыт** · next **6.6.9.12** лог  
 **Связь:** [table-to-db §3.2](./26-1202-c2-ldm-table-to-db.md) · [agg-cost-b](./26-1209-c2-ldm-agg-cost-b.md) · [inventory 12.0](./26-1211-c2-ldm-66912-progprep-hod-inventory.md) · ADR [012](../../../../project/decisions/012-money-agg-axes.md)
 
 ---
@@ -48,36 +48,44 @@ As-is ProgPrep D идёт **от staging** (`MonfIpgPnMatcher`: код+SmTtl →
 
 Разделённый lim по филиалам **заведомо** не равен `ipgpSmTtl`. Очередь 2 и матч D имеют смысл только по **уже слитому** носителю (Σ lim / Σ M на одном ROOT).
 
-| | Было (до .13.0a) | Сейчас (.13.0a ✅) |
+| | Было (до .13.0.1) | Сейчас (.13.0.1 ✅) |
 |--|------------------|-------------------|
 | Порядок | C → **D** → E → F → **G** → H | C → **E** → **G′** → **D** → F → H → blocks → PART |
 | Ключ группы | `ipgPn` **или** `код+тот же lim` | **`код` + ≥2 разных `og`** (lim может различаться); Σ мер на носитель; `ipgPn` не нужен |
 | Следствие | split lim + >1 `ipgPn` на код — D не штампует | носитель Σlim → D; доноры `merged_into` пропускаются в D/F |
 
-**Хвост порядка:** целевой `filter → D` (blocks/PART до матча) пока не перенесён — `MonfBlockBoundsAssigner` / `MonfCostPartBinder` требуют `ipgPn` на ROOT. SE-угол — в **.13.3**; as-is H после D остаётся.
+**Порядок (после .13.0.3):** `E→blocks→PART→I-block(C+T)→G′(2a)→D→propagate→H` — bounds/filter **без** ipgPn; G′ только identified ROOT ([iblock](./26-1215-c2-ldm-iblock-identity-gate.md)). SE к `ipgPn` — в **.13.3**; Excel-δ блока — в I-block, не путать с post-D SE.
 
 **UI:** в корзине 2 кандидат staging = **носитель** после G′; дочерние `merged_into` не предлагать как отдельные привязки. Факт слияния — leaf в «Ход» (G) и опц. пометка на строке очереди («multi → N филиалов»).
 
 **Зависимость:** E (филиал→og) обязателен **до** G′; без og multi не детектируется.
 
-### 1.3 Конвейер подготовки: D — финал идентификации; одна таблица vs вторая
+### 1.3 Конвейер подготовки: I-block + D (паспорт); одна таблица vs вторая
 
-#### Гипотеза (принята как цель)
+#### Гипотеза (принята как цель; уточнение 2026-12-15)
 
-**Сверка staging ↔ `ipgPn` (корзины 1↔2, stamp D) — финальный шаг подготовки к внесению** среди шагов *идентификации паспорта*. До неё таблица должна быть уже в «форме сравнения»: слитые multi, блоки без мусора/вне фильтра, без преждевременной SE-перекладки копеек под чужой lim.
+Два слоя ([iblock](./26-1215-c2-ldm-iblock-identity-gate.md)):
 
-До D (порядок внутри фазы **не** жёсткий, кроме E→G′):
+| Слой | Финал | Содержание |
+|------|--------|------------|
+| **I-block** | до G′ | classify filter/ALL + ROOT/bounds; оси **C+T** на *checkable* рёбрах/узлах (не только год); имя Excel не ключ |
+| **I-passport (D)** | stamp `ipgPn` | сверка staging ↔ пункт ИП (корзины 1↔2) |
+
+**D — финал идентификации паспорта**, не блока стройки. До D таблица в «форме сравнения»: **I-block = +**, multi слиты, без мусора∉filter; SE под **чужой** lim/`ipgPn` — после D (не повтор Excel-δ).
+
+До D (целевой порядок; as-is ещё E→G′→D):
 
 | # | Условие | Зачем |
 |---|---------|--------|
-| 1 | Слиты multi-филиалы (G′) | Σ lim на носителе иначе ≠ SmTtl |
+| 0 | **I-block = +** (classify + C+T checkable) | иначе group-ops по неопознанной сетке |
+| 1 | Слиты multi-филиалы (G′) **после** I-block | Σ lim на носителе иначе ≠ SmTtl |
 | 2 | Блоки очищены от stCost ∉ filter/ALL и иного мусора | в сравнении/write только ∪∩filter (+ ROOT) |
-| 3 | SE / «копейки» **до** D — **нет** | при accept lim / смене SmTtl пришлось бы SE снова → риск нарастить искажение (δ дважды в M12/низ) |
+| 3 | SE под `ipgPn` **до** D — **нет** | accept lim сменит год → SE снова; Excel-H закрыт в I-block |
 | 4 | Перед сверкой — только кандидаты ROOT(+носители) и COST∈фильтра | корзины 1–3 как *логический* набор; 4 не участвует в D |
 
 После успешного D / accept lim:
 
-5. **Один** проход SE/H на блоках с `ipgPn` (ось T + C) → Apply в домен.
+5. **Один** проход SE к авторитету `ipgPn` на блоках с пунктом → Apply в домен.
 
 #### Как делать слияние multi — SQL или код?
 
@@ -277,8 +285,9 @@ L1 F: сводка корзины 4, без путаницы с D.
 | Шаг | Содержание | Статус |
 |-----|------------|--------|
 | **6.6.9.13.0** | Design gate: 4 корзины + UI-эскиз + SE (этот note) | ✅ 2026-12-11 |
-| **6.6.9.13.0a** | Конвейер **E → G′ → D** (G′ по коду; D skip `merged_into`); H после D; одна Row | ✅ 2026-12-11 |
-| | *хвост:* filter/blocks до D — после развязки binder от `ipgPn` | ☐ |
+| **6.6.9.13.0.1** | Конвейер **E → G′ → D** (G′ по коду; D skip `merged_into`); H после D; одна Row | ✅ 2026-12-11 |
+| **6.6.9.13.0.2** | I-block: classify/bounds/filter mark без `ipgPn`; checkable/N/A/inclusive | ✅ 2026-12-15 |
+| **6.6.9.13.0.3** | I-block C+T gate; G′ post-identity (2a); note [iblock](./26-1215-c2-ldm-iblock-identity-gate.md) | ✅ 2026-12-15 |
 | **6.6.9.13.1** | GraphQL `impIpgLoadMonfPassportBaskets` + `MonfPassportBaskets` · FE fetch · refresh UI | ✅ 2026-12-11 |
 | **6.6.9.13.2** | UI: rebind select, фильтр АД/ИД (`schemeKey`), выделение строк, колонка схемы | ✅ 2026-12-11 |
 | **6.6.9.13.3** | Accept lim: mutation + SE оси T (δ→последний M) + stamp + PART; FE кнопка | ✅ 2026-12-11 |
@@ -294,12 +303,15 @@ L1 F: сводка корзины 4, без путаницы с D.
 
 | Дата | Что |
 |------|-----|
+| 2026-12-15 | **.13.0.3 ✅**: I-block C+T + G′ 2a; `MonfBlockIdentityGate` |
+| 2026-12-15 | **.13.0.2 ✅**: bounds/PART до D без ipgPn; `MonfBlockClassify` / propagate; нумерация `.0a→.0.1` |
+| 2026-12-15 | §1.3: **I-block** vs I-passport; WBS **.13.0.2/.0.3**; note [iblock](./26-1215-c2-ldm-iblock-identity-gate.md); цель filter→I-block→G′→D |
 | 2026-12-11 | **.13.5 ✅**: smoke 051 2→1 lim≠SmTtl; фикс persist accept (baseline до SE); multi via donors; note `26-1211-…-669135-…` |
 | 2026-12-11 | **.13.4 ✅**: `MonfPassportBasketLog`; D/F сводки корзин 2/4; F после PART; без простыни `D row`; unit 3 |
 | 2026-12-11 | **.13.3 ✅**: `acceptImpIpgLoadMonfPassportLim` + `MonfAcceptLimSe` (unit 6); PART rebind; FE кнопка |
 | 2026-12-11 | **.13.2 ✅**: rebind dialog; фильтр АД/ИД; schemeKey/Name в GQL; highlight + колонка схемы |
 | 2026-12-11 | **.13.1 ✅**: query `impIpgLoadMonfPassportBaskets`; A/B + корз.4; unit 4/4; FE API + refresh после ProgPrep |
-| 2026-12-11 | **.13.0a ✅**: ProgPrep B→C→E→G′→D→F→H…; `MonfDualBranchMerger` group=code; unit 5/5 (null ipgPn / split lim); filter до D — хвост |
+| 2026-12-11 | **.13.0.1 ✅**: ProgPrep B→C→E→G′→D→F→H…; `MonfDualBranchMerger` group=code; unit 5/5 (null ipgPn / split lim); filter до D — хвост |
 | 2026-12-11 | UI корзин → фаза «Паспорта» ([ui-phases](./26-1211-c2-ldm-ui-phases.md)), не вкладка «Стройки» |
 | 2026-12-11 | §1.3: D = финал идентификации; SE не до D; merge/filter кодом на одной Row; 2-я табл. не нужна (селектор) |
 | 2026-12-11 | §1.2: multi G′ **до** D/корзины 2 (код+≥2 og → Σ на носитель); as-is G после D недостаточен при split lim |

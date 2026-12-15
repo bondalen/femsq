@@ -4,7 +4,7 @@
 **Опора:** [LdM Monf](./26-1127-c2-o6-ldm-monf.md) · [decomp](./26-1130-c2-ldm-decomp-graph.md) · Access `ipgLdMnRslt*` / `ipg>LdM_t>Rslt*`  
 **Связь:** §6.7 `compareImpIpgLoadMonf` остаётся **per-Monf** (после Apply); §6.11 — **сессионный** обзор покрытия UtPlP ↔ Monf (аналог Access Rslt / RsltGr).
 
-**Статус:** 🔶 in-progress — контракт ✅ · реализация ☐ (после/параллельно §6.10; **не блокирует** операторский accept)
+**Статус:** 🔶 in-progress — контракт ✅ · **6.11.1–.3 MVP ✅** · **6.11.4** 🔶 · **6.11.5 ✅** · 014/multi TBD
 
 ---
 
@@ -62,10 +62,24 @@
 | Шаг | Содержание | Статус |
 |-----|------------|--------|
 | **6.11.0** | Контракт / A / lazy / grain / non-goals (этот note) | ✅ 2026-12-03 |
-| **6.11.1** | Индексы + план запроса (зерно) на noM6 | ☐ |
-| **6.11.2** | GraphQL query покрытия (Monf → ipgPn × UtPlP) | ☐ |
-| **6.11.3** | UI панель «Покрытие» + фильтр + lazy | ☐ |
-| **6.11.4** | Smoke 014/051 + фиксация; хвост multi-Monf | ☐ |
+| **6.11.1** | Индексы + план запроса (зерно) на noM6 | ✅ 2026-12-15 · `IX_ipgUtPlP_Pl_IpgPn` + UK `(ipgPn,pl,subAg)` |
+| **6.11.2** | GraphQL query покрытия (Monf → ipgPn × UtPlP) | ✅ 2026-12-15 · `impIpgLoadMonfCoverage` |
+| **6.11.3** | UI панель «Покрытие» + фильтр + lazy | ✅ 2026-12-15 · кнопка + «только проблемы» |
+| **6.11.4** | Smoke 014/051 + фиксация; хвост multi-Monf | 🔶 **051** re-Apply 2026-12-15 (ниже) · **014**/multi TBD |
+| **6.11.5** | Оси T/C + `sitePass` в зерне покрытия | ✅ 2026-12-15 · pass = **`== 0`** после `roundMln`; UI колонки + фильтр «без зачёта»; матрица статья×месяц — §6.7.x |
+
+### 6.11.4 re-smoke 051 (2026-12-15, после cost-role fix)
+
+| Шаг | Результат |
+|-----|-----------|
+| Prep | ROOT=414 · COST=988 · COST_FILTERED≈3223 · PENDING=3 · cost-named ROOT=0 |
+| Apply (до fix sticky) | 55/56 · blockHard≈358 |
+| Apply (после сброса sticky blockHard) | candidates=**414** · applied=**412** · dual=2 · errors=1 |
+| Покрытие **051-** | **476 / 413 / 63 / 407 / 6** (non-051 в universe=187, все MISSING — вне скоупа) |
+| Покрытие full | 663 / 413 / 250 / 407 / 6 |
+| Compare | T **413**/413 · Ex **412**/413 · G-ip **407**/413 · PART **977**/978 · C **408**/413 |
+
+**Вывод:** sticky `blockHard` с прошлого Prep (ALL) ломал Apply; после пересчёта в I-block запись @212 восстановлена. Для агента 051 покрытие: дыр **63** (не 250). Next: **6.11.5** sitePass / ==0.
 
 ---
 
@@ -89,4 +103,11 @@
 
 | Дата | Изменение |
 |------|-----------|
+| 2026-12-15 | **dual Σ + foreign PART**: sitePass **051-** **410**/413; хвост 3 = G-ip/TRIPLET (0618/0961/1182) |
+| 2026-12-15 | **Q-fix C** после Apply: sitePass **051-** **405**/413 (+6 ulp); C− **5** struct · δ Sm **6**; C-m 408/413 |
+| 2026-12-15 | **§6.11.5 ✅**: `sumLm212`/`sumParts`/`axisTOk`/`axisCOk`/`sitePass`; smoke **051-** зачёт 399/413 (дыры 63 · δ Sm 6 · C− 11); full sitePassCount=399 |
+| 2026-12-15 | **I-block sticky blockHard fix** → Apply 412/414; покрытие **051-** 476/413/63/407/6 (full 663/413/250); Compare T413 Ex412 G407; next **6.11.5** |
+| 2026-12-15 | **6.11.4 re-Apply 051** после cost-role fix: Apply 55/56 (blockHard≈358); покрытие 663/413/250/407/6; Compare T413 Ex55 G407 PART977 C408; WBS **6.11.5** (sitePass / ==0) |
+| 2026-12-15 | **6.11.4 smoke 051**: GQL `impIpgLoadMonfCoverage(3)` → rowCount=663 covered=413 missing=250 ok=407 delta=6 · ~0.78 с; 014 UtPl 205 ≈18 строк UtPlP (неполный); multi-Monf lim TBD |
+| 2026-12-15 | **MVP 6.11.1–.3**: индекс Pl; `ImpIpgLoadMonfCoverageService`; GQL query; UI lazy + filter MISSING/DELTA; SQL `26-1215-c2-ldm-611-coverage` |
 | 2026-12-03 | Контракт §6.11.0: вариант A, lazy, grain+agg, фильтр, индексы, multi-Monf TBD; не блокер 6.10 |

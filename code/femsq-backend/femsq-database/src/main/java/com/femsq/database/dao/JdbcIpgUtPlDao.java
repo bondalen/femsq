@@ -262,6 +262,34 @@ public class JdbcIpgUtPlDao implements IpgUtPlDao {
         }
     }
 
+    @Override
+    public List<IpgUtPlPnLmMnCell> listLmMnByPlan(int plKey) {
+        String sql = "SELECT m.iuplpmKey, m.iuplpmPlPn, m.iuplpmStCost, m.iuplpmMn, m.iuplpmLim FROM "
+                + q("ipgUtPlPnLmMn") + " m"
+                + " INNER JOIN " + q("ipgUtPlP") + " p ON p.iuplpKey = m.iuplpmPlPn"
+                + " WHERE p.iuplpPl = ?"
+                + " ORDER BY m.iuplpmPlPn, m.iuplpmMn, m.iuplpmStCost";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, plKey);
+            try (ResultSet rs = statement.executeQuery()) {
+                List<IpgUtPlPnLmMnCell> result = new ArrayList<>();
+                while (rs.next()) {
+                    result.add(new IpgUtPlPnLmMnCell(
+                            rs.getInt("iuplpmKey"),
+                            rs.getInt("iuplpmPlPn"),
+                            rs.getInt("iuplpmStCost"),
+                            rs.getInt("iuplpmMn"),
+                            rs.getBigDecimal("iuplpmLim")));
+                }
+                log.info(() -> "listLmMnByPlan pl=" + plKey + " cells=" + result.size());
+                return List.copyOf(result);
+            }
+        } catch (SQLException | DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw new DaoException("Не удалось прочитать LmMn pl=" + plKey, exception);
+        }
+    }
+
     private static final int ST_TOTAL = 212;
 
     @Override

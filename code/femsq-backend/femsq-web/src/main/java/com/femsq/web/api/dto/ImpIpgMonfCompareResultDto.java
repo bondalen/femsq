@@ -3,7 +3,7 @@ package com.femsq.web.api.dto;
 import java.util.List;
 
 /**
- * DTO итога §6.7 / §6.9.1.8 compare.
+ * DTO итога §6.7 / §6.9.1.8 / §6.7.x compare.
  */
 public record ImpIpgMonfCompareResultDto(
         int monfKey,
@@ -17,6 +17,8 @@ public record ImpIpgMonfCompareResultDto(
         int partOkCount,
         int axisCOkCount,
         int axisCChecked,
+        int monthAxisOkCount,
+        int monthAxisChecked,
         List<ImpIpgMonfCompareRowDto> rows,
         String logHtml) {
 }

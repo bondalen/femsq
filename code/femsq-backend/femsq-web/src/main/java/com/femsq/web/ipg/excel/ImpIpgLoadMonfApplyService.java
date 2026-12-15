@@ -20,14 +20,17 @@ import com.femsq.database.model.ImpIpgLoadMonf;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgMonfApplyResult;
 import com.femsq.database.model.IpgUtPlMonthSeriesWrite;
+import com.femsq.database.model.IpgUtPlPnLmMnCell;
 import com.femsq.database.service.ImpIpgLoadMonfService;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.ImpIpgLoadService;
 import com.femsq.database.service.IpgUtPlService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.springframework.stereotype.Service;
@@ -232,10 +235,12 @@ public class ImpIpgLoadMonfApplyService {
         logCtx.endSpan(partSpan, SUCCESS, MERGE, MERGE_END, "PART к bulk=" + partApplied);
 
         // L1 Bulk запись §6.6.11 — одна JDBC-сессия (#tmp)
+        boolean bulkOk = false;
         if (!dryRun && !bulk.isEmpty()) {
             String bulkSpan = logCtx.beginSpan(INFO, MERGE, MERGE_START, "Bulk запись");
             try {
                 utPlService.applyMonthSeriesBatch(utPlKey, bulk);
+                bulkOk = true;
                 logCtx.append(INFO, MERGE, MERGE_STATS,
                         "series=" + bulk.size()
                                 + " · @212=" + applied
@@ -250,6 +255,39 @@ public class ImpIpgLoadMonfApplyService {
                 logCtx.endSpan(bulkSpan, ERROR, MERGE, MERGE_END, "ошибка bulk");
                 log.log(Level.SEVERE, "applyMonthSeriesBatch failed monf=" + monfKey, ex);
             }
+        }
+
+        // L1 §6.7.x gate: ∀m ΣPART(m) == @212(m) после записи (диагностика, без rollback)
+        if (bulkOk) {
+            MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+            Set<Integer> partKeys = new HashSet<>(filter.effectivePartWhitelist());
+            List<IpgUtPlPnLmMnCell> cells = utPlService.listLmMnByPlan(utPlKey);
+            MonfMonthPartAxisGate.Result monthAxis = MonfMonthPartAxisGate.evaluate(cells, partKeys);
+            boolean monthWarn = monthAxis.mismatchMonths() > 0;
+            String monthSpan = logCtx.beginSpan(
+                    monthWarn ? WARNING : INFO, MERGE, MERGE_START, "Месяц×PART (C-m)");
+            logCtx.append(INFO, MERGE, MERGE_STATS,
+                    "ok=" + monthAxis.okPlPn() + "/" + monthAxis.checkedPlPn()
+                            + " · δm=" + monthAxis.mismatchMonths());
+            if (monthWarn) {
+                List<String> lines = new ArrayList<>();
+                for (MonfMonthPartAxisGate.MonthMismatch miss : monthAxis.mismatches()) {
+                    lines.add(MonfMonthPartAxisGate.formatMismatch(miss));
+                    if (lines.size() >= TOP_N) {
+                        break;
+                    }
+                }
+                appendTopN(logCtx, WARNING, lines, TOP_N);
+                addProblem(problems, "monthC δm=" + monthAxis.mismatchMonths()
+                        + " · ok=" + monthAxis.okPlPn() + "/" + monthAxis.checkedPlPn());
+            }
+            logCtx.endSpan(
+                    monthSpan,
+                    monthWarn ? WARNING : SUCCESS,
+                    MERGE,
+                    MERGE_END,
+                    "C-m " + monthAxis.okPlPn() + "/" + monthAxis.checkedPlPn()
+                            + (monthWarn ? " · δm=" + monthAxis.mismatchMonths() : ""));
         }
 
         // L1 Проблемы (только реальные; WARN → open через level)

@@ -7,9 +7,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Заполняет {@code blockStart}/{@code blockEnd} у ROOT (C2 §6.9.1.2).
+ * Заполняет {@code blockStart}/{@code blockEnd} у ROOT (C2 §6.9.1.2 · §6.6.9.13.0.2).
  *
  * <p>Как Access: End = next.ROOT.Start−1 либо max excelRow в выборке (конец «хвоста» блока).
+ * {@code ipgPn} <strong>не</strong> требуется — границы до I-passport (D).
  */
 public final class MonfBlockBoundsAssigner {
 
@@ -23,13 +24,14 @@ public final class MonfBlockBoundsAssigner {
     }
 
     /**
-     * Назначает интервалы всем ROOT с {@code ipgPn} (сортировка по excelRow).
+     * Назначает интервалы всем корням блока ({@link MonfBlockClassify#isBlockRoot}),
+     * сортировка по excelRow.
      */
     public static Result assign(List<ImpIpgLoadMonfRow> input) {
         Objects.requireNonNull(input, "input");
         List<ImpIpgLoadMonfRow> roots = new ArrayList<>();
         for (ImpIpgLoadMonfRow row : input) {
-            if ("ROOT".equals(row.iilmrRole()) && row.iilmrIpgPn() != null) {
+            if (MonfBlockClassify.isBlockRoot(row)) {
                 roots.add(row);
             }
         }

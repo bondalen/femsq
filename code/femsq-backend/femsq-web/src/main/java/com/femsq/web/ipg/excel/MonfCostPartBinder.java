@@ -6,10 +6,11 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Привязка COST → ROOT-блок + фильтр профиля (C2 §6.9.1.5).
+ * Привязка COST → ROOT-блок + фильтр профиля (C2 §6.9.1.5 · §6.6.9.13.0.2).
  *
- * <p>COST с {@code stcKey} внутри {@code [blockStart, blockEnd]} получает {@code ipgPn} родителя.
- * Вне фильтра → role {@code COST_FILTERED}. Без enclosing ROOT / без stcKey → лог, role без ipgPn.
+ * <p>COST с {@code stcKey} внутри {@code [blockStart, blockEnd]}: роль COST или
+ * {@code COST_FILTERED}. {@code ipgPn} родителя копируется <strong>если уже есть</strong>
+ * (после D); до паспорта filter-mark работает без {@code ipgPn}.
  */
 public final class MonfCostPartBinder {
 
@@ -39,8 +40,7 @@ public final class MonfCostPartBinder {
 
         List<ImpIpgLoadMonfRow> roots = new ArrayList<>();
         for (ImpIpgLoadMonfRow row : input) {
-            if ("ROOT".equals(row.iilmrRole())
-                    && row.iilmrIpgPn() != null
+            if (MonfBlockClassify.isBlockRoot(row)
                     && row.iilmrBlockStart() != null
                     && row.iilmrBlockEnd() != null) {
                 roots.add(row);
@@ -54,11 +54,16 @@ public final class MonfCostPartBinder {
         List<ImpIpgLoadMonfRow> out = new ArrayList<>(input.size());
 
         for (ImpIpgLoadMonfRow row : input) {
-            if (!ROLE_COST.equals(row.iilmrRole()) && !ROLE_COST_FILTERED.equals(row.iilmrRole())) {
+            if (!MonfBlockClassify.isPartCandidate(row)) {
                 out.add(row);
                 continue;
             }
             if (row.iilmrStcKey() == null) {
+                // Уже COST_FILTERED без ключа (ambiguous cost-имя) — не поднимать в COST
+                if (ROLE_COST_FILTERED.equals(row.iilmrRole())) {
+                    out.add(row);
+                    continue;
+                }
                 orphan++;
                 log.add("PART orphan row " + row.iilmrExcelRow()
                         + " «" + nullToDash(row.iilmrName()) + "»: нет stcKey");
@@ -67,21 +72,70 @@ public final class MonfCostPartBinder {
             }
             ImpIpgLoadMonfRow parent = findEnclosingRoot(roots, row.iilmrExcelRow());
             if (parent == null) {
+                if (ROLE_COST_FILTERED.equals(row.iilmrRole())) {
+                    out.add(row);
+                    continue;
+                }
                 orphan++;
                 log.add("PART orphan row " + row.iilmrExcelRow()
                         + " stc=" + row.iilmrStcKey() + ": нет ROOT-блока");
                 out.add(withRoleIpg(row, ROLE_COST, null));
                 continue;
             }
+            Integer parentIpg = parent.iilmrIpgPn();
             if (!profile.allowsPart(row.iilmrStcKey())) {
                 filtered++;
-                out.add(withRoleIpg(row, ROLE_COST_FILTERED, parent.iilmrIpgPn()));
+                out.add(withRoleIpg(row, ROLE_COST_FILTERED, parentIpg));
                 continue;
             }
             bound++;
-            out.add(withRoleIpg(row, ROLE_COST, parent.iilmrIpgPn()));
+            out.add(withRoleIpg(row, ROLE_COST, parentIpg));
         }
         return new Result(List.copyOf(out), bound, filtered, orphan, List.copyOf(log));
+    }
+
+    /**
+     * После D: проставить {@code ipgPn} с ROOT на COST/COST_FILTERED внутри блока
+     * (роли filter-mark уже расставлены до паспорта).
+     */
+    public static Result propagateIpgFromRoots(List<ImpIpgLoadMonfRow> input) {
+        Objects.requireNonNull(input, "input");
+        List<ImpIpgLoadMonfRow> roots = new ArrayList<>();
+        for (ImpIpgLoadMonfRow row : input) {
+            if (MonfBlockClassify.isBlockRoot(row)
+                    && row.iilmrIpgPn() != null
+                    && row.iilmrBlockStart() != null
+                    && row.iilmrBlockEnd() != null) {
+                roots.add(row);
+            }
+        }
+        int bound = 0;
+        int filtered = 0;
+        int orphan = 0;
+        List<ImpIpgLoadMonfRow> out = new ArrayList<>(input.size());
+        for (ImpIpgLoadMonfRow row : input) {
+            if (!MonfBlockClassify.isPartCandidate(row)) {
+                out.add(row);
+                continue;
+            }
+            ImpIpgLoadMonfRow parent = findEnclosingRoot(roots, row.iilmrExcelRow());
+            if (parent == null || parent.iilmrIpgPn() == null) {
+                out.add(row);
+                continue;
+            }
+            Integer ipg = parent.iilmrIpgPn();
+            if (Objects.equals(row.iilmrIpgPn(), ipg)) {
+                out.add(row);
+                continue;
+            }
+            if (ROLE_COST_FILTERED.equals(row.iilmrRole())) {
+                filtered++;
+            } else {
+                bound++;
+            }
+            out.add(withRoleIpg(row, row.iilmrRole(), ipg));
+        }
+        return new Result(List.copyOf(out), bound, filtered, orphan, List.of());
     }
 
     private static ImpIpgLoadMonfRow findEnclosingRoot(List<ImpIpgLoadMonfRow> roots, int excelRow) {
@@ -91,7 +145,6 @@ public final class MonfCostPartBinder {
             int end = root.iilmrBlockEnd();
             if (excelRow >= start && excelRow <= end) {
                 if (found != null) {
-                    // >1 блок (перекрытие) — не выбираем
                     return null;
                 }
                 found = root;

@@ -14,8 +14,8 @@ import java.util.Objects;
  * Отбор строк staging к set-based MERGE UtPlP/LmMn@212 (C2 §6.6.7).
  *
  * <p>Кандидаты: ROOT + {@code ipgPn} + без {@code mergedInto} + без {@code blockHard} + без
- * {@code stcKey}. При нескольких строках на один {@code ipgPn} (АД/ИД dual) — носитель с max
- * limYear, tie = min excelRow; остальные в лог (open Q dual).
+ * {@code stcKey}. При нескольких строках на один {@code ipgPn} (АД/ИД dual) — <strong>Σ</strong>
+ * limYear/M/Q (как Sm); носитель = min excelRow; свёртка в лог.
  */
 public final class MonfStagingWriteSelector {
 
@@ -35,7 +35,7 @@ public final class MonfStagingWriteSelector {
     }
 
     /**
-     * Отбирает уникальные по {@code ipgPn} строки для записи.
+     * Отбирает уникальные по {@code ipgPn} строки для записи (dual → Σ).
      */
     public static Result select(List<ImpIpgLoadMonfRow> input) {
         Objects.requireNonNull(input, "input");
@@ -65,39 +65,41 @@ public final class MonfStagingWriteSelector {
         }
 
         Map<Integer, ImpIpgLoadMonfRow> byPn = new LinkedHashMap<>();
-        int dupSkip = 0;
+        int dualFolded = 0;
         List<ImpIpgLoadMonfRow> ordered = new ArrayList<>(stamped);
         ordered.sort(Comparator
                 .comparing(ImpIpgLoadMonfRow::iilmrIpgPn)
-                .thenComparing(MonfStagingWriteSelector::limDesc)
                 .thenComparingInt(ImpIpgLoadMonfRow::iilmrExcelRow));
 
         for (ImpIpgLoadMonfRow row : ordered) {
-            ImpIpgLoadMonfRow prev = byPn.putIfAbsent(row.iilmrIpgPn(), row);
-            if (prev != null) {
-                dupSkip++;
-                log.add("MERGE skip dual/dup pn=" + row.iilmrIpgPn()
-                        + " row " + row.iilmrExcelRow() + " " + row.iilmrCode()
-                        + " lim=" + plain(row.iilmrLimYear())
-                        + " → keep row " + prev.iilmrExcelRow()
-                        + " lim=" + plain(prev.iilmrLimYear()));
+            Integer pn = row.iilmrIpgPn();
+            ImpIpgLoadMonfRow prev = byPn.get(pn);
+            if (prev == null) {
+                byPn.put(pn, row);
+                continue;
             }
+            ImpIpgLoadMonfRow keep = prev.iilmrExcelRow() <= row.iilmrExcelRow() ? prev : row;
+            ImpIpgLoadMonfRow add = keep == prev ? row : prev;
+            ImpIpgLoadMonfRow summed = MonfStagingRowMoney.sum(keep, add);
+            byPn.put(pn, summed);
+            dualFolded++;
+            log.add("MERGE sum dual pn=" + pn
+                    + " row " + add.iilmrExcelRow() + " " + add.iilmrCode()
+                    + " lim=" + plain(add.iilmrLimYear())
+                    + " + keep row " + keep.iilmrExcelRow()
+                    + " → Σlim=" + plain(summed.iilmrLimYear()));
         }
         return new Result(
                 List.copyOf(byPn.values()),
                 stamped.size(),
                 blocked,
                 mergedSkip,
-                dupSkip,
+                dualFolded,
                 List.copyOf(log));
     }
 
-    private static BigDecimal limDesc(ImpIpgLoadMonfRow row) {
-        BigDecimal lim = FemsqMoney.roundMln(row.iilmrLimYear());
-        return lim == null ? BigDecimal.ZERO : lim.negate();
-    }
-
     private static String plain(BigDecimal value) {
-        return value == null ? "—" : value.toPlainString();
+        BigDecimal r = FemsqMoney.roundMln(value);
+        return r == null ? "—" : r.toPlainString();
     }
 }

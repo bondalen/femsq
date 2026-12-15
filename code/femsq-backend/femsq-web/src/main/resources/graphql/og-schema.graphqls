@@ -51,6 +51,8 @@ type Query {
   """Monf-строки одной сессии load."""
   impIpgLoadMonfsByLoad(loadKey: Int!): [ImpIpgLoadMonf!]!
   impIpgLoadMonf(id: Int!): ImpIpgLoadMonf
+  """§6.11 покрытие Rslt: все ipgPn ИП vs UtPlP сессии Monf (lazy)."""
+  impIpgLoadMonfCoverage(id: Int!): ImpIpgMonfCoverageResult!
   """§6.9.1.3: плоский список узлов stNet (type=2) для фильтра PART."""
   monfLoadableStCosts(stNetKey: Int): [MonfLoadableStcNode!]!
   """§6.9.3: алиасы филиалов LdM в зоне агента (ogAg.ogaKey)."""
@@ -994,7 +996,47 @@ type ImpIpgMonfCompareRow {
   gipOk: Boolean!
 }
 
-"""Итог §6.7 / §6.9.1.8 Sum compare / G-ip / PART / ось C."""
+"""Строка §6.11 / §6.11.5 покрытия (Sm−UtPl + оси T/C + sitePass)."""
+type ImpIpgMonfCoverageRow {
+  ipgpKey: Int!
+  code: String!
+  name: String
+  schemeKey: Int!
+  schemeName: String
+  smTtl: Float
+  iuplpKey: Int
+  utPlLim: Float
+  """SmTtl − UtPlLim."""
+  diffSm: Float
+  """MISSING | OK | DELTA (Sm==lim после roundMln)."""
+  status: String!
+  """Σ LmMn @212."""
+  sumLm212: Float
+  """Σ LmMn @195+172+187."""
+  sumParts: Float
+  """ΣM@212 == UtPlLim (null если MISSING)."""
+  axisTOk: Boolean
+  """212 == ΣPART при ненулевых частях; null если MISSING / нет частей."""
+  axisCOk: Boolean
+  """Зачёт: UtPlP ∧ Sm==lim ∧ T ∧ (C|N/A)."""
+  sitePass: Boolean!
+}
+
+"""Итог §6.11 / §6.11.5 покрытия (вариант A, полное зерно)."""
+type ImpIpgMonfCoverageResult {
+  monfKey: Int!
+  utPlKey: Int!
+  ipgKey: Int!
+  rowCount: Int!
+  coveredCount: Int!
+  missingCount: Int!
+  okCount: Int!
+  deltaCount: Int!
+  sitePassCount: Int!
+  rows: [ImpIpgMonfCoverageRow!]!
+}
+
+"""Итог §6.7 / §6.9.1.8 / §6.7.x Sum compare / G-ip / PART / ось C / месяц×PART."""
 type ImpIpgMonfCompareResult {
   monfKey: Int!
   utPlKey: Int!
@@ -1014,6 +1056,10 @@ type ImpIpgMonfCompareResult {
   axisCOkCount: Int!
   """Сколько UtPlP имели ненулевые 195/172/187."""
   axisCChecked: Int!
+  """UtPlP, где ∀m ΣPART(m)==@212(m) (read pass ==0)."""
+  monthAxisOkCount: Int!
+  """UtPlP с ненулевым 212 или PART хотя бы в одном месяце."""
+  monthAxisChecked: Int!
   rows: [ImpIpgMonfCompareRow!]!
   logHtml: String
 }

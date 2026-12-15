@@ -39,9 +39,11 @@ html[data-femsq-theme='kimbie-dark'] {
   --femsq-chip-type-bg: rgba(209, 154, 102, 0.18);
   --femsq-chip-type-text: #f0d0a8;
   --femsq-table-stripe-bg: rgba(211, 175, 134, 0.04);
-  /* fequlib FemsqTable sticky header (0011) */
+  /* fequlib FemsqTable sticky header (0011) + opaque cells (clip/resize) */
   --fequlib-table-header-bg: var(--femsq-bg-elevated);
   --fequlib-table-header-color: var(--femsq-text);
+  --fequlib-table-cell-bg: var(--femsq-bg-surface);
+  --fequlib-table-cell-stripe-bg: #261e12;
   /* fequlib FemsqCardStrip (§3.2.8.1) */
   --fequlib-card-strip-bg: var(--femsq-bg-elevated);
   --fequlib-card-strip-border: 1px solid var(--femsq-border);
@@ -126,6 +128,8 @@ html[data-femsq-theme='vs-light'] {
   /* fequlib FemsqTable sticky header — surface for max contrast with dark text */
   --fequlib-table-header-bg: var(--femsq-bg-surface);
   --fequlib-table-header-color: var(--femsq-text);
+  --fequlib-table-cell-bg: var(--femsq-bg-surface);
+  --fequlib-table-cell-stripe-bg: #f7f7f7;
   /* fequlib FemsqCardStrip (§3.2.8.1) */
   --fequlib-card-strip-bg: var(--femsq-bg-surface);
   --fequlib-card-strip-border: 1px solid var(--femsq-border);

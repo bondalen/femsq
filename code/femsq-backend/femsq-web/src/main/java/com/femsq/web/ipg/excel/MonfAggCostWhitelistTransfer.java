@@ -54,6 +54,7 @@ public final class MonfAggCostWhitelistTransfer {
         for (ImpIpgLoadMonfRow row : input) {
             String role = row.iilmrRole();
             if ("ROOT".equals(role) || "SKIP".equals(role)) {
+                // ROOT с cost-именем demote'ит MonfCostNamedRoleFix до B2
                 out.add(row);
                 continue;
             }
@@ -62,7 +63,11 @@ public final class MonfAggCostWhitelistTransfer {
                 out.add(row);
                 continue;
             }
-            Integer key = whitelistNameToKey.get(name.trim());
+            String norm = MonfCostNamedRoleFix.normalizeName(name);
+            Integer key = whitelistNameToKey.get(norm);
+            if (key == null) {
+                key = whitelistNameToKey.get(name.trim());
+            }
             if (key == null || !whitelistKeys.contains(key)) {
                 out.add(row);
                 continue;
@@ -89,10 +94,16 @@ public final class MonfAggCostWhitelistTransfer {
         Objects.requireNonNull(stampedAggNames, "stampedAggNames");
         Objects.requireNonNull(costPoolNameToKey, "costPoolNameToKey");
         Objects.requireNonNull(whitelistKeys, "whitelistKeys");
-        Map<String, Integer> out = new HashMap<>(stampedAggNames);
+        Map<String, Integer> out = new HashMap<>();
+        for (Map.Entry<String, Integer> e : stampedAggNames.entrySet()) {
+            if (e.getKey() == null || e.getKey().isBlank()) {
+                continue;
+            }
+            out.putIfAbsent(MonfCostNamedRoleFix.normalizeName(e.getKey()), e.getValue());
+        }
         for (Map.Entry<String, Integer> e : costPoolNameToKey.entrySet()) {
             if (whitelistKeys.contains(e.getValue()) && e.getKey() != null && !e.getKey().isBlank()) {
-                out.putIfAbsent(e.getKey().trim(), e.getValue());
+                out.putIfAbsent(MonfCostNamedRoleFix.normalizeName(e.getKey()), e.getValue());
             }
         }
         return Map.copyOf(out);

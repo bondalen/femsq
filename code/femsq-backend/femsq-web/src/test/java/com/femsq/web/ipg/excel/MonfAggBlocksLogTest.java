@@ -1,6 +1,7 @@
 package com.femsq.web.ipg.excel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.femsq.database.ipglog.ImpIpgLoadLogContext;
@@ -36,7 +37,7 @@ class MonfAggBlocksLogTest {
                         Map.of(
                                 1, "a", 2, "b", 3, "c", 4, "d", 5, "e", 6, "f", 7, "g", 8, "h", 9, "i"),
                         Map.of(12, "АД"),
-                        "ALL (без ограничения ключей)",
+                        "Все статьи (без ограничения ключей)",
                         Set.of(),
                         true,
                         0,
@@ -55,9 +56,16 @@ class MonfAggBlocksLogTest {
         assertTrue(html.contains("в целом по агенту"));
         assertTrue(html.contains("по схеме «АД»"));
         assertTrue(html.contains("Итог объединения блоков"));
-        assertTrue(html.contains("пунктов для разбора строк: 9"));
+        assertTrue(html.contains("Статей для разбора строк: 9"));
         assertTrue(html.contains("только в «агент»: 3"));
         assertTrue(html.contains("только в схемах: 2"));
+        assertTrue(html.contains("В объединении статей: 9"));
+        assertTrue(html.contains("Профиль статей:"));
+        assertTrue(html.contains("окно №"));
+        assertFalse(html.contains("∪"));
+        assertFalse(html.contains("stamped="));
+        assertFalse(html.contains("AggRow"));
+        assertFalse(html.contains("stc="));
     }
 
     @Test

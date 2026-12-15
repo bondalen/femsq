@@ -1373,10 +1373,75 @@
         </QTabPanels>
       </QTabPanel>
 
-      <QTabPanel name="coverage" class="q-pa-md">
-        <div class="investment-programs-muted" data-test="investment-programs-monf-coverage-stub">
-          Покрытие (Rslt) — §6.11. Заглушка каркаса; реализация после индексов и GraphQL.
+      <QTabPanel name="coverage" class="q-pa-sm column fill-pane no-wrap">
+        <div class="row q-col-gutter-sm items-center q-mb-sm shrink-0">
+          <div class="col-auto">
+            <QBtn
+              dense
+              unelevated
+              color="primary"
+              label="Обновить покрытие"
+              :loading="monfStore.covering"
+              :disable="monfStore.selectedId == null || monfStore.busy"
+              :title="
+                monfStore.selectedId == null
+                  ? 'Сначала выберите файл Monf в полоске выше'
+                  : monfStore.busy
+                    ? 'Дождитесь окончания текущей операции Monf'
+                    : 'Загрузить покрытие (lazy)'
+              "
+              data-test="investment-programs-monf-coverage-refresh"
+              @click="onCoverageRefresh"
+            />
+          </div>
+          <div class="col-auto">
+            <QToggle
+              v-model="coverageProblemsOnly"
+              dense
+              label="Только без зачёта / дыры / δ"
+              data-test="investment-programs-monf-coverage-problems-only"
+            />
+          </div>
+          <div
+            v-if="monfStore.coverageResult"
+            class="col text-caption"
+            data-test="investment-programs-monf-coverage-summary"
+          >
+            пунктов {{ monfStore.coverageResult.rowCount }}
+            · покрыто {{ monfStore.coverageResult.coveredCount }}
+            · дыр {{ monfStore.coverageResult.missingCount }}
+            · OK {{ monfStore.coverageResult.okCount }}
+            · δ {{ monfStore.coverageResult.deltaCount }}
+            · зачёт {{ monfStore.coverageResult.sitePassCount }}
+            · UtPl #{{ monfStore.coverageResult.utPlKey }}
+          </div>
         </div>
+        <div
+          v-if="monfStore.selectedId == null"
+          class="investment-programs-muted q-mb-sm"
+          data-test="investment-programs-monf-coverage-need-monf"
+        >
+          Выберите файл Monf в полоске выше (например «LdM smoke 051») — затем «Обновить покрытие».
+        </div>
+        <div
+          v-else-if="!monfStore.coverageResult && !monfStore.covering"
+          class="investment-programs-muted q-mb-sm"
+          data-test="investment-programs-monf-coverage-hint"
+        >
+          §6.11 Покрытие (Rslt): все пункты ИП vs UtPlP сессии Monf. Загрузка — по кнопке (lazy).
+        </div>
+        <FemsqTable
+          v-if="monfStore.coverageResult"
+          fill
+          class="col"
+          dense
+          flat
+          bordered
+          row-key="ipgpKey"
+          :rows="coverageVisibleRows"
+          :columns="coverageColumns"
+          data-test="investment-programs-monf-coverage-table"
+        />
       </QTabPanel>
 
       <QTabPanel name="settings" class="q-pa-none column fill-pane no-wrap">
@@ -1670,6 +1735,7 @@ import {
   QTabPanels,
   QTabs,
   QTd,
+  QToggle,
   QTooltip,
   useQuasar
 } from 'quasar';
@@ -1729,6 +1795,7 @@ import {
   type ImpIpgLoadMonfRowRevDto,
   type ImpIpgLoadMonfShDto,
   type ImpIpgMonfAggCostReviewRowDto,
+  type ImpIpgMonfCoverageRowDto,
   type ImpIpgMonfPassportBasket2RowDto,
   type ImpIpgMonfPassportBasket4RowDto,
   type ImpIpgMonfPassportStagingRefDto
@@ -1745,6 +1812,8 @@ const ldmOuterTab = ref<'file' | 'coverage' | 'settings'>('file');
 const fileInnerTab = ref<'params' | 'parse' | 'cost' | 'passports' | 'run'>('params');
 const paramsSubTab = ref<'aliases' | 'fsh' | 'note'>('aliases');
 const parseSubTab = ref<'staging' | 'review'>('staging');
+/** §6.11: по умолчанию только дыры / δ. */
+const coverageProblemsOnly = ref(true);
 
 /** Подсказка липкого тулбара по текущей фазе «Файл» (§6.6.9.14.2). */
 const pipelinePhaseHint = computed(() => {
@@ -1906,6 +1975,153 @@ const passportRebindOptions = computed(() => {
     value: c.rowKey
   }));
 });
+
+const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
+  {
+    name: 'code',
+    label: 'Код',
+    field: 'code',
+    align: 'left',
+    style: 'width: 8rem',
+    cellOverflow: 'ellipsis'
+  },
+  {
+    name: 'schemeName',
+    label: 'Схема',
+    field: 'schemeName',
+    align: 'left',
+    style: 'width: 8rem',
+    cellOverflow: 'ellipsis',
+    format: (v: string | null | undefined) => v || '—'
+  },
+  {
+    name: 'name',
+    label: 'Наименование',
+    field: 'name',
+    align: 'left',
+    style: 'width: 14rem',
+    cellOverflow: 'wrap'
+  },
+  {
+    name: 'smTtl',
+    label: 'SmTtl',
+    field: 'smTtl',
+    align: 'right',
+    style: 'width: 6.5rem',
+    cellOverflow: 'ellipsis',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'utPlLim',
+    label: 'UtPlLim',
+    field: 'utPlLim',
+    align: 'right',
+    style: 'width: 6.5rem',
+    cellOverflow: 'ellipsis',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'sumLm212',
+    label: 'ΣM@212',
+    field: 'sumLm212',
+    align: 'right',
+    style: 'width: 6.5rem',
+    cellOverflow: 'ellipsis',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'sumParts',
+    label: 'ΣPART',
+    field: 'sumParts',
+    align: 'right',
+    style: 'width: 6.5rem',
+    cellOverflow: 'ellipsis',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'diffSm',
+    label: 'δ Sm−UtPl',
+    field: 'diffSm',
+    align: 'right',
+    style: 'width: 6.5rem',
+    cellOverflow: 'ellipsis',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'axisTOk',
+    label: 'T',
+    field: 'axisTOk',
+    align: 'left',
+    style: 'width: 3rem',
+    cellOverflow: 'ellipsis',
+    format: (v: boolean | null | undefined) => formatAxisFlag(v)
+  },
+  {
+    name: 'axisCOk',
+    label: 'C',
+    field: 'axisCOk',
+    align: 'left',
+    style: 'width: 3rem',
+    cellOverflow: 'ellipsis',
+    format: (v: boolean | null | undefined) => formatAxisFlag(v)
+  },
+  {
+    name: 'sitePass',
+    label: 'Зачёт',
+    field: 'sitePass',
+    align: 'left',
+    style: 'width: 4rem',
+    cellOverflow: 'ellipsis',
+    format: (v: boolean | null | undefined) => (v ? 'да' : 'нет')
+  },
+  {
+    name: 'status',
+    label: 'Sm',
+    field: 'status',
+    align: 'left',
+    style: 'width: 5.5rem',
+    cellOverflow: 'ellipsis'
+  },
+  {
+    name: 'ipgpKey',
+    label: 'ipgPn',
+    field: 'ipgpKey',
+    align: 'right',
+    style: 'width: 5rem',
+    cellOverflow: 'ellipsis'
+  }
+];
+
+function formatAxisFlag(v: boolean | null | undefined): string {
+  if (v == null) {
+    return '—';
+  }
+  return v ? '+' : '−';
+}
+
+const coverageVisibleRows = computed(() => {
+  const all = monfStore.coverageResult?.rows ?? [];
+  if (!coverageProblemsOnly.value) {
+    return all;
+  }
+  return all.filter(
+    (r) => !r.sitePass || r.status === 'MISSING' || r.status === 'DELTA'
+  );
+});
+
+/**
+ * Lazy-загрузка покрытия §6.11.
+ */
+async function onCoverageRefresh(): Promise<void> {
+  try {
+    await monfStore.loadCoverage();
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : String(err)
+    });
+  }
+}
 
 const passportBasket2Columns: FemsqTableColumn<ImpIpgMonfPassportBasket2RowDto>[] = [
   { name: 'code', label: 'Код', field: 'code', align: 'left', style: 'width: 8rem' },
@@ -2766,7 +2982,10 @@ const monfRunFooter = computed(() => {
   if (cmp) {
     return (
       `Итог: сверка лимит ${cmp.excelOkCount}/${cmp.rowCount}` +
-      (cmp.partCount > 0 ? `, PART ${cmp.partOkCount}/${cmp.partCount}` : '')
+      (cmp.partCount > 0 ? `, PART ${cmp.partOkCount}/${cmp.partCount}` : '') +
+      (cmp.monthAxisChecked > 0
+        ? `, C-m ${cmp.monthAxisOkCount}/${cmp.monthAxisChecked}`
+        : '')
     );
   }
   return 'Итог: —';

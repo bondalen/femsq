@@ -11,6 +11,7 @@ import {
   createImpIpgLoadMonf,
   deleteImpIpgLoadMonf,
   fetchImpIpgLoadMonf,
+  fetchImpIpgLoadMonfCoverage,
   fetchImpIpgLoadMonfs,
   parseImpIpgLoadMonf,
   progPrepImpIpgLoadMonf,
@@ -22,6 +23,7 @@ import {
   type ImpIpgMonfAggCostRecognizeResultDto,
   type ImpIpgMonfApplyResultDto,
   type ImpIpgMonfCompareResultDto,
+  type ImpIpgMonfCoverageResultDto,
   type ImpIpgMonfParseResultDto,
   type ImpIpgMonfProgPrepResultDto,
   type UpdateImpIpgLoadMonfInput
@@ -38,11 +40,13 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
   const progPrepping = ref(false);
   const recognizingAggCost = ref(false);
   const comparing = ref(false);
+  const covering = ref(false);
   const parseResult = ref<ImpIpgMonfParseResultDto | null>(null);
   const applyResult = ref<ImpIpgMonfApplyResultDto | null>(null);
   const progPrepResult = ref<ImpIpgMonfProgPrepResultDto | null>(null);
   const aggCostRecognizeResult = ref<ImpIpgMonfAggCostRecognizeResultDto | null>(null);
   const compareResult = ref<ImpIpgMonfCompareResultDto | null>(null);
+  const coverageResult = ref<ImpIpgMonfCoverageResultDto | null>(null);
   const error = ref<string | null>(null);
 
   const selected = computed(
@@ -68,6 +72,7 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
       progPrepping.value ||
       recognizingAggCost.value ||
       comparing.value ||
+      covering.value ||
       mutating.value
   );
 
@@ -360,6 +365,28 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
   }
 
   /**
+   * §6.11 покрытие Rslt (lazy, не пишет в «Ход»).
+   */
+  async function loadCoverage(): Promise<ImpIpgMonfCoverageResultDto | null> {
+    if (selectedId.value == null) {
+      error.value = 'Выберите строку Monf';
+      return null;
+    }
+    covering.value = true;
+    error.value = null;
+    try {
+      const result = await fetchImpIpgLoadMonfCoverage(selectedId.value);
+      coverageResult.value = result;
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      covering.value = false;
+    }
+  }
+
+  /**
    * Сброс при смене ИП.
    */
   function reset(): void {
@@ -371,6 +398,7 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     progPrepResult.value = null;
     aggCostRecognizeResult.value = null;
     compareResult.value = null;
+    coverageResult.value = null;
     error.value = null;
   }
 
@@ -387,12 +415,14 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     progPrepping,
     recognizingAggCost,
     comparing,
+    covering,
     busy,
     parseResult,
     applyResult,
     progPrepResult,
     aggCostRecognizeResult,
     compareResult,
+    coverageResult,
     logHtml,
     error,
     loadForIpg,
@@ -406,6 +436,7 @@ export const useImpIpgLoadMonfStore = defineStore('imp-ipg-load-monf', () => {
     recognizeAggCost,
     apply,
     compare,
+    loadCoverage,
     setStcFilter,
     reset
   };

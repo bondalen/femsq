@@ -83,16 +83,16 @@ public final class MonfAggBlocksLog {
             return "—";
         }
         return switch (filter.mode()) {
-            case ALL -> "ALL (без ограничения ключей)";
+            case ALL -> "Все статьи (без ограничения ключей)";
             case TRIPLET -> "Тройка (195+172+187)";
             case CUSTOM -> {
                 Set<Integer> keys = filter.effectivePartWhitelist();
                 if (keys.isEmpty()) {
-                    yield "CUSTOM (пусто)";
+                    yield "Произвольный (пусто)";
                 }
                 List<Integer> sorted = new ArrayList<>(keys);
                 sorted.sort(Integer::compareTo);
-                StringBuilder sb = new StringBuilder("CUSTOM (");
+                StringBuilder sb = new StringBuilder("Произвольный (");
                 for (int i = 0; i < sorted.size(); i++) {
                     if (i > 0) {
                         sb.append('+');
@@ -126,12 +126,12 @@ public final class MonfAggBlocksLog {
                 ? "—"
                 : in.filterLabel();
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "фильтр=" + ImpIpgLoadLogContext.esc(filterShown)
-                        + " · блоков=" + windows.size()
+                "Профиль статей: " + ImpIpgLoadLogContext.esc(filterShown)
+                        + " · блоков: " + windows.size()
                         + " · "
                         + (in.reused()
                         ? "без повторного чтения Excel (уже распознано)"
-                        : "чтение Excel → AggRow"));
+                        : "чтение Excel в таблицу агрегатов"));
 
         ImpIpgLoadMonfAgg agentWin = null;
         List<ImpIpgLoadMonfAgg> schemeWins = new ArrayList<>();
@@ -243,25 +243,25 @@ public final class MonfAggBlocksLog {
             Set<Integer> missingProfile = new LinkedHashSet<>(profile);
             missingProfile.removeAll(union);
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "пунктов профиля для разбора строк: " + union.size()
+                    "Статей профиля для разбора строк: " + union.size()
                             + " из " + profile.size()
-                            + " (= ∪ ∩ фильтр)");
+                            + " (пересечение блоков и профиля)");
             if (!missingProfile.isEmpty()) {
                 logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
-                        "дыры профиля (top-" + TOP_N + "): "
+                        "дыры профиля (первые " + TOP_N + "): "
                                 + formatTopNames(missingProfile, names, TOP_N));
             }
         } else {
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "пунктов для разбора строк: " + union.size()
-                            + " (= ∪ по всем блокам)");
+                    "Статей для разбора строк: " + union.size()
+                            + " (объединение по всем блокам)");
         }
         if (agentWin == null) {
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "блока «в целом по агенту» нет · ∪ = объединение схем");
+                    "блока «в целом по агенту» нет · объединение = по схемам");
         } else if (schemeWins.isEmpty()) {
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "только блок агента · ∪ = " + union.size());
+                    "Только общий блок агента · в объединении: " + union.size());
         } else {
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
                     "только в «агент»: " + onlyAgent
@@ -270,8 +270,9 @@ public final class MonfAggBlocksLog {
         }
         if (!union.isEmpty()) {
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "∪ (top-" + TOP_N + "): " + formatTopNames(union, names, TOP_N)
-                            + " · см. обзор AGG");
+                    "В объединении (первые " + TOP_N + "): "
+                            + formatTopNames(union, names, TOP_N)
+                            + " · см. обзор на вкладке «Статьи cost»");
         }
         if (in.structureLines() != null) {
             for (String line : in.structureLines()) {
@@ -283,12 +284,12 @@ public final class MonfAggBlocksLog {
             }
         }
         logCtx.endSpan(unionSpan, SUCCESS, PROGPREP, PROGPREP_END,
-                "∪ пунктов=" + union.size());
+                "В объединении статей: " + union.size());
 
         logCtx.endSpan(l1, SUCCESS, PROGPREP, PROGPREP_END,
-                "Разбор блоков · блоков=" + windows.size()
-                        + " · ∪ пунктов=" + union.size()
-                        + " · замечаний≈" + warnCount);
+                "Разбор блоков завершён · блоков: " + windows.size()
+                        + " · статей в объединении: " + union.size()
+                        + " · замечаний: " + warnCount);
 
         return new UnionStats(
                 Set.copyOf(union),
@@ -313,8 +314,8 @@ public final class MonfAggBlocksLog {
             int ambiguous,
             DeltaVsAgent delta) {
         String span = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, title);
-        String head = "строки Excel r" + win.iilmaStart() + "–" + win.iilmaEnd()
-                + " · #" + win.iilmaNum();
+        String head = "строки Excel " + win.iilmaStart() + "–" + win.iilmaEnd()
+                + " · окно №" + win.iilmaNum();
         if (schemeLabel != null) {
             head += " · схема «" + ImpIpgLoadLogContext.esc(schemeLabel) + "»";
         }
@@ -326,7 +327,7 @@ public final class MonfAggBlocksLog {
                 stats.stampedLineRu(skippedFilter, ambiguous));
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS, stats.gridLineRu());
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "пункты блока: " + keys.size()
+                "Статьи блока: " + keys.size()
                         + (keys.isEmpty()
                         ? ""
                         : " · " + formatTopNames(keys, names, TOP_N)));
@@ -337,17 +338,17 @@ public final class MonfAggBlocksLog {
                             + " · нет из агента: " + delta.missingFromAgent());
             if (delta.missingFromAgent() > 0) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                        "нет из агента (top-" + TOP_N + "): "
+                        "нет из агента (первые " + TOP_N + "): "
                                 + formatTopNames(delta.missingKeys(), names, TOP_N));
             }
             if (delta.onlyHere() > 0) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                        "только здесь (top-" + TOP_N + "): "
+                        "только здесь (первые " + TOP_N + "): "
                                 + formatTopNames(delta.onlyHereKeys(), names, TOP_N));
             }
         }
         logCtx.endSpan(span, SUCCESS, PROGPREP, PROGPREP_END,
-                "опознано=" + stats.stamped() + " · пунктов=" + keys.size());
+                "Опознано статей: " + stats.stamped() + " · уникальных: " + keys.size());
     }
 
     /**
@@ -404,9 +405,9 @@ public final class MonfAggBlocksLog {
             }
             String nm = nameByKey == null ? null : nameByKey.get(key);
             if (nm == null || nm.isBlank()) {
-                sb.append("stc=").append(key);
+                sb.append("ключ ").append(key);
             } else {
-                sb.append('«').append(ImpIpgLoadLogContext.esc(nm.trim())).append("» (stc=")
+                sb.append('«').append(ImpIpgLoadLogContext.esc(nm.trim())).append("» (ключ ")
                         .append(key).append(')');
             }
             shown++;
@@ -431,6 +432,13 @@ public final class MonfAggBlocksLog {
             return "мягкие: родитель вне блока: "
                     + formatKeyListTail(
                     t.substring("B1s лишнее (родитель ∉ AGG):".length()).trim(), names);
+        }
+        if (t.startsWith("B1s:")) {
+            String rest = t.substring(4).trim();
+            if (!rest.isEmpty()) {
+                return Character.toUpperCase(rest.charAt(0)) + rest.substring(1);
+            }
+            return rest;
         }
         if (t.startsWith("B1s")) {
             return t.substring(3).trim();
