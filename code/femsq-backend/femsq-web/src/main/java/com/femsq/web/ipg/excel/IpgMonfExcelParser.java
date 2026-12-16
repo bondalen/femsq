@@ -27,11 +27,20 @@ import org.springframework.stereotype.Component;
 /**
  * Парсер помесячного Excel агента по якорям Access LdM (C2 §6.5).
  *
- * <p>Якоря: колонка «Код…», подстрока {@code limColumn}; маска кода {@code ???-???????};
- * суммы от колонки лимита со смещением {@code sumFirst} (16 Q+M или 12 M).
+ * <p>Якоря: колонка кода/имени ({@code codeColumn}/{@code nameColumn} или авто «Код…»),
+ * подстрока {@code limColumn}; маска кода {@code ???-???????}; суммы от колонки лимита
+ * со смещением {@code sumFirst} (16 Q+M или 12 M). §6.6.9.9 / ADR 016.
  */
 @Component
 public class IpgMonfExcelParser {
+
+    /** Разрешённые колонки кода и имени/stCost. */
+    public record ResolvedCodeName(
+            int codeCol0,
+            int nameCol0,
+            boolean codeAuto,
+            boolean nameDefaultNeighbor) {
+    }
 
     /** Access {@code ???-???????}: 3 символа + 7 цифр (часто {@code NNN-NNNNNNN}). */
     private static final Pattern CODE_MASK = Pattern.compile(
@@ -226,6 +235,19 @@ public class IpgMonfExcelParser {
             String sheetHint,
             String limColumn,
             List<int[]> windows) {
+        return extractAggCostWindows(filePath, sheetHint, limColumn, null, null, windows);
+    }
+
+    /**
+     * Как {@link #extractAggCostWindows(Path, String, String, List)} с явными колонками кода/имени.
+     */
+    public List<AggExtractLine> extractAggCostWindows(
+            Path filePath,
+            String sheetHint,
+            String limColumn,
+            String codeColumn,
+            String nameColumn,
+            List<int[]> windows) {
         Objects.requireNonNull(filePath, "filePath");
         Objects.requireNonNull(windows, "windows");
         if (limColumn == null || limColumn.isBlank()) {
@@ -242,12 +264,10 @@ public class IpgMonfExcelParser {
         try (InputStream inputStream = Files.newInputStream(filePath);
              Workbook workbook = WorkbookFactory.create(inputStream)) {
             Sheet sheet = selectSheet(workbook, sheetHint);
-            int codeCol = findCodeColumn(sheet);
+            ResolvedCodeName cols = resolveCodeName(sheet, codeColumn, nameColumn);
+            int codeCol = cols.codeCol0();
+            int nameCol = cols.nameCol0();
             int limCol = findLimColumn(sheet, limColumn.trim());
-            if (codeCol < 0) {
-                throw new IpgMonfExcelException(
-                        "На листе «" + sheet.getSheetName() + "» не найден якорь колонки кода");
-            }
             if (limCol < 0) {
                 throw new IpgMonfExcelException(
                         "На листе «" + sheet.getSheetName()
@@ -280,7 +300,18 @@ public class IpgMonfExcelParser {
                     if (code != null && !code.isEmpty() && CODE_OBJ.matcher(code).matches()) {
                         continue;
                     }
-                    String name = cellText(row.getCell(codeCol + 1));
+                    // AggRow.iilmarCode nvarchar(64): шапка/проза в колонке кода (014 AF) —
+                    // не код стройки; обнуляем, иначе BatchUpdate truncate.
+                    if (code != null && code.length() > 64) {
+                        code = null;
+                    }
+                    String name = cellText(row.getCell(nameCol));
+                    if (name != null) {
+                        name = name.trim();
+                        if (name.length() > 512) {
+                            name = name.substring(0, 512);
+                        }
+                    }
                     boolean blankCode = code == null || code.isBlank();
                     boolean blankName = name == null || name.isBlank();
                     if (blankCode && blankName) {
@@ -290,7 +321,7 @@ public class IpgMonfExcelParser {
                     out.add(new AggExtractLine(
                             aggKey,
                             excelRow,
-                            blankName ? null : name.trim(),
+                            blankName ? null : name,
                             blankCode ? null : code,
                             limYear == null ? null : FemsqMoney.roundMln(limYear)));
                 }
@@ -323,6 +354,26 @@ public class IpgMonfExcelParser {
             boolean quarter,
             int sumFirst,
             String branchColumn,
+            List<int[]> windows,
+            WindowStagingCallbacks callbacks) {
+        return parseStagingWindows(
+                filePath, sheetHint, limColumn, quarter, sumFirst, branchColumn,
+                null, null, windows, callbacks);
+    }
+
+    /**
+     * Как {@link #parseStagingWindows(Path, String, String, boolean, int, String, List, WindowStagingCallbacks)}
+     * с явными колонками кода/имени (§6.6.9.9).
+     */
+    public StagingOutcome parseStagingWindows(
+            Path filePath,
+            String sheetHint,
+            String limColumn,
+            boolean quarter,
+            int sumFirst,
+            String branchColumn,
+            String codeColumn,
+            String nameColumn,
             List<int[]> windows,
             WindowStagingCallbacks callbacks) {
         Objects.requireNonNull(filePath, "filePath");
@@ -364,6 +415,8 @@ public class IpgMonfExcelParser {
                         quarter,
                         sumFirst,
                         branchColumn,
+                        codeColumn,
+                        nameColumn,
                         start,
                         end,
                         callbacks == null
@@ -416,13 +469,23 @@ public class IpgMonfExcelParser {
             int sumFirst,
             Set<String> costNames,
             String branchColumn) {
-        int codeCol = findCodeColumn(sheet);
+        return parseSheet(sheet, limColumn, quarter, sumFirst, costNames, branchColumn, null, null);
+    }
+
+    private ParseOutcome parseSheet(
+            Sheet sheet,
+            String limColumn,
+            boolean quarter,
+            int sumFirst,
+            Set<String> costNames,
+            String branchColumn,
+            String codeColumn,
+            String nameColumn) {
+        ResolvedCodeName cols = resolveCodeName(sheet, codeColumn, nameColumn);
+        int codeCol = cols.codeCol0();
+        int nameCol = cols.nameCol0();
         int limCol = findLimColumn(sheet, limColumn);
         int branchCol = findBranchColumn(sheet, branchColumn);
-        if (codeCol < 0) {
-            throw new IpgMonfExcelException(
-                    "На листе «" + sheet.getSheetName() + "» не найден якорь колонки кода");
-        }
         if (limCol < 0) {
             throw new IpgMonfExcelException(
                     "На листе «" + sheet.getSheetName()
@@ -446,7 +509,7 @@ public class IpgMonfExcelParser {
             }
             codeHits++;
             String cstCode = code.trim();
-            String name = cellText(row.getCell(codeCol + 1));
+            String name = cellText(row.getCell(nameCol));
             String branchLabel = branchCol >= 0 ? cellText(row.getCell(branchCol)) : null;
             BigDecimal limYear = cellMoney(row.getCell(limCol));
             List<BigDecimal> quarters = new ArrayList<>(4);
@@ -511,16 +574,16 @@ public class IpgMonfExcelParser {
             boolean quarter,
             int sumFirst,
             String branchColumn,
+            String codeColumn,
+            String nameColumn,
             int startRow1Based,
             int endRow1Based,
             StagingProgress progress) {
-        int codeCol = findCodeColumn(sheet);
+        ResolvedCodeName cols = resolveCodeName(sheet, codeColumn, nameColumn);
+        int codeCol = cols.codeCol0();
+        int nameCol = cols.nameCol0();
         int limCol = findLimColumn(sheet, limColumn);
         int branchCol = findBranchColumn(sheet, branchColumn);
-        if (codeCol < 0) {
-            throw new IpgMonfExcelException(
-                    "На листе «" + sheet.getSheetName() + "» не найден якорь колонки кода");
-        }
         if (limCol < 0) {
             throw new IpgMonfExcelException(
                     "На листе «" + sheet.getSheetName()
@@ -546,7 +609,7 @@ public class IpgMonfExcelParser {
             }
             String codeRaw = cellText(row.getCell(codeCol));
             String code = codeRaw != null ? codeRaw.trim() : null;
-            String name = cellText(row.getCell(codeCol + 1));
+            String name = cellText(row.getCell(nameCol));
             String branchLabel = branchCol >= 0 ? cellText(row.getCell(branchCol)) : null;
             BigDecimal limYear = cellMoney(row.getCell(limCol));
             List<BigDecimal> quarters = new ArrayList<>(4);
@@ -701,6 +764,38 @@ public class IpgMonfExcelParser {
             }
         }
         return -1;
+    }
+
+    /**
+     * Код и имя/stCost: явные ссылки оператора или legacy автопоиск + сосед.
+     */
+    ResolvedCodeName resolveCodeName(Sheet sheet, String codeColumn, String nameColumn) {
+        int scanRows = Math.min(sheet.getLastRowNum(), 30);
+        boolean codeAuto = codeColumn == null || codeColumn.isBlank();
+        int codeCol = MonfExcelColumnRef.resolve(
+                sheet, codeColumn, () -> findCodeColumn(sheet), scanRows);
+        if (codeCol < 0) {
+            throw new IpgMonfExcelException(
+                    "На листе «" + sheet.getSheetName()
+                            + "» не найдена колонка кода"
+                            + (codeAuto ? " (автопоиск «Код…»)" : " «" + codeColumn.trim() + "»"));
+        }
+        boolean nameBlank = nameColumn == null || nameColumn.isBlank();
+        int nameCol;
+        boolean nameDefaultNeighbor;
+        if (nameBlank) {
+            nameCol = codeCol + 1;
+            nameDefaultNeighbor = true;
+        } else {
+            nameCol = MonfExcelColumnRef.resolve(sheet, nameColumn, () -> codeCol + 1, scanRows);
+            nameDefaultNeighbor = false;
+            if (nameCol < 0) {
+                throw new IpgMonfExcelException(
+                        "На листе «" + sheet.getSheetName()
+                                + "» не найдена колонка имени/stCost «" + nameColumn.trim() + "»");
+            }
+        }
+        return new ResolvedCodeName(codeCol, nameCol, codeAuto, nameDefaultNeighbor);
     }
 
     private int findLimColumn(Sheet sheet, String limColumn) {

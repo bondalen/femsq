@@ -4,6 +4,7 @@ import com.femsq.database.model.ImpIpgLoadMonf;
 import com.femsq.database.model.ImpIpgMonfApplyResult;
 import com.femsq.database.model.ImpIpgMonfCompareResult;
 import com.femsq.database.model.ImpIpgMonfCompareRow;
+import com.femsq.database.model.ImpIpgMonfCoverageAgShRow;
 import com.femsq.database.model.ImpIpgMonfCoverageResult;
 import com.femsq.database.model.ImpIpgMonfCoverageRow;
 import com.femsq.database.model.ImpIpgMonfParseResult;
@@ -21,6 +22,7 @@ import com.femsq.web.ipg.excel.MonfStcFilterProfile;
 import com.femsq.web.api.dto.ImpIpgMonfApplyResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCompareResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCompareRowDto;
+import com.femsq.web.api.dto.ImpIpgMonfCoverageAgShRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfCoverageResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCoverageRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfParseResultDto;
@@ -146,7 +148,9 @@ public class ImpIpgLoadMonfGraphqlController {
                 quarter,
                 input.sumFirst(),
                 input.note(),
-                input.branchColumn()));
+                input.branchColumn(),
+                input.codeColumn(),
+                input.nameColumn()));
     }
 
     @MutationMapping
@@ -164,7 +168,9 @@ public class ImpIpgLoadMonfGraphqlController {
                 quarter,
                 input.sumFirst(),
                 input.note(),
-                input.branchColumn()));
+                input.branchColumn(),
+                input.codeColumn(),
+                input.nameColumn()));
     }
 
     @MutationMapping
@@ -311,6 +317,9 @@ public class ImpIpgLoadMonfGraphqlController {
         List<ImpIpgMonfCoverageRowDto> rows = result.rows().stream()
                 .map(this::toCoverageRowDto)
                 .collect(Collectors.toList());
+        List<ImpIpgMonfCoverageAgShRowDto> agShRows = result.agShRows().stream()
+                .map(this::toCoverageAgShRowDto)
+                .collect(Collectors.toList());
         return new ImpIpgMonfCoverageResultDto(
                 result.monfKey(),
                 result.utPlKey(),
@@ -321,7 +330,13 @@ public class ImpIpgLoadMonfGraphqlController {
                 result.okCount(),
                 result.deltaCount(),
                 result.sitePassCount(),
-                rows);
+                result.stubSchemePointCount(),
+                result.stubAfterPlanCount(),
+                result.excelRowCount(),
+                result.excelSitePassCount(),
+                result.excelPassportCount(),
+                rows,
+                agShRows);
     }
 
     private ImpIpgMonfCoverageRowDto toCoverageRowDto(ImpIpgMonfCoverageRow row) {
@@ -329,6 +344,7 @@ public class ImpIpgLoadMonfGraphqlController {
                 row.ipgpKey(),
                 row.code(),
                 row.name(),
+                row.agentName(),
                 row.schemeKey(),
                 row.schemeName(),
                 row.smTtl(),
@@ -340,7 +356,25 @@ public class ImpIpgLoadMonfGraphqlController {
                 row.sumParts(),
                 row.axisTOk(),
                 row.axisCOk(),
-                row.sitePass());
+                row.sitePass(),
+                row.failClass(),
+                row.inExcel());
+    }
+
+    private ImpIpgMonfCoverageAgShRowDto toCoverageAgShRowDto(ImpIpgMonfCoverageAgShRow row) {
+        return new ImpIpgMonfCoverageAgShRowDto(
+                row.agentName(),
+                row.schemeKey(),
+                row.schemeName(),
+                row.pointCount(),
+                row.coveredCount(),
+                row.missingCount(),
+                row.sitePassCount(),
+                row.sumSmTtl(),
+                row.sumUtPlLim(),
+                row.diffSm(),
+                row.stubScheme(),
+                row.stubAfterPlan());
     }
 
     private ImpIpgMonfCompareRowDto toCompareRowDto(ImpIpgMonfCompareRow row) {
@@ -407,7 +441,9 @@ public class ImpIpgLoadMonfGraphqlController {
                 row.iilmCreated() != null ? row.iilmCreated().toString() : null,
                 row.iilmResults(),
                 row.iilmStcFilter(),
-                row.iilmBranchColumn());
+                row.iilmBranchColumn(),
+                row.iilmCodeColumn(),
+                row.iilmNameColumn());
     }
 
     @MutationMapping
@@ -430,7 +466,9 @@ public class ImpIpgLoadMonfGraphqlController {
             Boolean quarter,
             Integer sumFirst,
             String note,
-            String branchColumn) {
+            String branchColumn,
+            String codeColumn,
+            String nameColumn) {
     }
 
     public record UpdateImpIpgLoadMonfInput(
@@ -442,6 +480,8 @@ public class ImpIpgLoadMonfGraphqlController {
             Boolean quarter,
             Integer sumFirst,
             String note,
-            String branchColumn) {
+            String branchColumn,
+            String codeColumn,
+            String nameColumn) {
     }
 }

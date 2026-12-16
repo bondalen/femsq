@@ -592,6 +592,10 @@ type ImpIpgLoadMonf {
   stcFilter: String
   """§6.9.3: якорь колонки филиала; null/blank = филиалы не читаются."""
   branchColumn: String
+  """§6.6.9.9: колонка кода стройки (AF|32|заголовок); null = автопоиск."""
+  codeColumn: String
+  """§6.6.9.9: колонка имени/stCost; null = сосед справа от кода."""
+  nameColumn: String
 }
 
 """Алиас филиала LdM в зоне агента (ags.ipgLdMOgAlias). C2 §6.9.3."""
@@ -918,6 +922,10 @@ input CreateImpIpgLoadMonfInput {
   note: String
   """§6.9.3: якорь колонки филиала."""
   branchColumn: String
+  """§6.6.9.9: колонка кода стройки."""
+  codeColumn: String
+  """§6.6.9.9: колонка имени/stCost."""
+  nameColumn: String
 }
 
 input UpdateImpIpgLoadMonfInput {
@@ -931,6 +939,10 @@ input UpdateImpIpgLoadMonfInput {
   note: String
   """§6.9.3: якорь колонки филиала."""
   branchColumn: String
+  """§6.6.9.9: колонка кода стройки."""
+  codeColumn: String
+  """§6.6.9.9: колонка имени/stCost."""
+  nameColumn: String
 }
 
 """Итог parse skeleton Monf (C2 §6.5). Staging только в ответе."""
@@ -1001,6 +1013,8 @@ type ImpIpgMonfCoverageRow {
   ipgpKey: Int!
   code: String!
   name: String
+  """Агент (cstapOgName / Access ogaNm)."""
+  agentName: String!
   schemeKey: Int!
   schemeName: String
   smTtl: Float
@@ -1020,9 +1034,32 @@ type ImpIpgMonfCoverageRow {
   axisCOk: Boolean
   """Зачёт: UtPlP ∧ Sm==lim ∧ T ∧ (C|N/A)."""
   sitePass: Boolean!
+  """Класс taxonomy при !sitePass: MISS_SIBLING_PASS|MISS_ALONE|PASSPORT|GIP|DELTA_OTHER."""
+  failClass: String
+  """Пара (code, scheme) есть в ROOT staging Monf — контур N_excel."""
+  inExcel: Boolean!
 }
 
-"""Итог §6.11 / §6.11.5 покрытия (вариант A, полное зерно)."""
+"""Сводка §6.11.6 агент×схема (Access ipgLdMnRsltGrAgSh)."""
+type ImpIpgMonfCoverageAgShRow {
+  agentName: String!
+  schemeKey: Int!
+  schemeName: String
+  pointCount: Int!
+  coveredCount: Int!
+  missingCount: Int!
+  sitePassCount: Int!
+  sumSmTtl: Float
+  sumUtPlLim: Float
+  """ΣSm − ΣLim."""
+  diffSm: Float
+  """schemeKey == 4 («Не определена»)."""
+  stubScheme: Boolean!
+  """stub и есть UtPlP — контроль после LdM."""
+  stubAfterPlan: Boolean!
+}
+
+"""Итог §6.11 / §6.11.5–.6 покрытия (вариант A: зерно + GrAgSh)."""
 type ImpIpgMonfCoverageResult {
   monfKey: Int!
   utPlKey: Int!
@@ -1033,7 +1070,19 @@ type ImpIpgMonfCoverageResult {
   okCount: Int!
   deltaCount: Int!
   sitePassCount: Int!
+  """Пунктов с ipgpSh=4."""
+  stubSchemePointCount: Int!
+  """Пунктов stub с UtPlP (нарушение контроля sh=4 после плана)."""
+  stubAfterPlanCount: Int!
+  """N_excel: строк зерна с inExcel."""
+  excelRowCount: Int!
+  """sitePass ∧ inExcel."""
+  excelSitePassCount: Int!
+  """PASSPORT ∧ inExcel (Sm null — очередь паспортов / корзина 2)."""
+  excelPassportCount: Int!
   rows: [ImpIpgMonfCoverageRow!]!
+  """Сводка агент×схема."""
+  agShRows: [ImpIpgMonfCoverageAgShRow!]!
 }
 
 """Итог §6.7 / §6.9.1.8 / §6.7.x Sum compare / G-ip / PART / ось C / месяц×PART."""

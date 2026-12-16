@@ -47,6 +47,12 @@ public final class ImpIpgLoadLogCodes {
     public static final String APPLY_START = "APPLY_START";
     public static final String APPLY_ROW_ERR = "APPLY_ROW_ERR";
     public static final String APPLY_SKIP_ALREADY = "APPLY_SKIP_ALREADY";
+    /** §3.8 / §5.9: безденежная строка — не создаём ipgPn. */
+    public static final String APPLY_SKIP_EMPTY = "APPLY_SKIP_EMPTY";
+    /** §3.8: покрытие multi по cstAgPn+Sm (в т.ч. ручные схемы). */
+    public static final String APPLY_SKIP_LIM_MATCH = "APPLY_SKIP_LIM_MATCH";
+    /** §3.8: ≥2 денежных на один cstAgPn без покрытия доменом. */
+    public static final String APPLY_DUP_CSTAGPN_MONEY = "APPLY_DUP_CSTAGPN_MONEY";
     public static final String APPLY_STATS = "APPLY_STATS";
     public static final String APPLY_END = "APPLY_END";
 

@@ -57,6 +57,31 @@ class MonfMonthPartAxisGateTest {
         assertEquals(0, result.mismatchMonths());
     }
 
+    @Test
+    void scopedAllowsTotalAboveParts() {
+        List<IpgUtPlPnLmMnCell> cells = List.of(
+                cell(1, 212, 1, "10"),
+                cell(1, 195, 1, "3"));
+        MonfMonthPartAxisGate.Result strict = MonfMonthPartAxisGate.evaluate(
+                cells, Set.of(195, 172, 187), false);
+        assertEquals(0, strict.okPlPn());
+        MonfMonthPartAxisGate.Result scoped = MonfMonthPartAxisGate.evaluate(
+                cells, Set.of(195, 172, 187), true);
+        assertEquals(1, scoped.okPlPn());
+        assertEquals(0, scoped.mismatchMonths());
+    }
+
+    @Test
+    void scopedStillFlagsPartsAboveTotal() {
+        List<IpgUtPlPnLmMnCell> cells = List.of(
+                cell(1, 212, 1, "2"),
+                cell(1, 195, 1, "5"));
+        MonfMonthPartAxisGate.Result scoped = MonfMonthPartAxisGate.evaluate(
+                cells, Set.of(195, 172, 187), true);
+        assertEquals(0, scoped.okPlPn());
+        assertEquals(1, scoped.mismatchMonths());
+    }
+
     private static IpgUtPlPnLmMnCell cell(int plPn, int stc, int month, String lim) {
         return new IpgUtPlPnLmMnCell(1, plPn, stc, month, new BigDecimal(lim));
     }

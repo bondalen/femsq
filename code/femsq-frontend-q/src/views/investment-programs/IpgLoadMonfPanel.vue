@@ -301,6 +301,26 @@
             </div>
             <div class="col-2">
               <QInput
+                v-model="monfForm.codeColumn"
+                dense
+                outlined
+                label="Колонка кода"
+                hint="AF · 32 · или заголовок; пусто = авто"
+                data-test="investment-programs-monf-code-column"
+              />
+            </div>
+            <div class="col-2">
+              <QInput
+                v-model="monfForm.nameColumn"
+                dense
+                outlined
+                label="Колонка имени/stCost"
+                hint="AG; пусто = справа от кода"
+                data-test="investment-programs-monf-name-column"
+              />
+            </div>
+            <div class="col-2">
+              <QInput
                 v-model.number="monfForm.sumFirst"
                 dense
                 outlined
@@ -1373,8 +1393,8 @@
         </QTabPanels>
       </QTabPanel>
 
-      <QTabPanel name="coverage" class="q-pa-sm column fill-pane no-wrap">
-        <div class="row q-col-gutter-sm items-center q-mb-sm shrink-0">
+      <QTabPanel name="coverage" class="q-pa-none column fill-pane no-wrap">
+        <div class="row q-col-gutter-sm items-center q-px-sm q-pt-sm shrink-0">
           <div class="col-auto">
             <QBtn
               dense
@@ -1394,14 +1414,6 @@
               @click="onCoverageRefresh"
             />
           </div>
-          <div class="col-auto">
-            <QToggle
-              v-model="coverageProblemsOnly"
-              dense
-              label="Только без зачёта / дыры / δ"
-              data-test="investment-programs-monf-coverage-problems-only"
-            />
-          </div>
           <div
             v-if="monfStore.coverageResult"
             class="col text-caption"
@@ -1413,35 +1425,107 @@
             · OK {{ monfStore.coverageResult.okCount }}
             · δ {{ monfStore.coverageResult.deltaCount }}
             · зачёт {{ monfStore.coverageResult.sitePassCount }}
+            · N_excel {{ monfStore.coverageResult.excelRowCount }}
+            · зачёт Excel {{ monfStore.coverageResult.excelSitePassCount }}
+            · passport {{ monfStore.coverageResult.excelPassportCount }}
+            · stub sh=4 {{ monfStore.coverageResult.stubSchemePointCount }}
+            · stub+план {{ monfStore.coverageResult.stubAfterPlanCount }}
             · UtPl #{{ monfStore.coverageResult.utPlKey }}
           </div>
         </div>
         <div
+          v-if="monfStore.coverageResult && monfStore.coverageResult.stubAfterPlanCount > 0"
+          class="text-negative text-caption q-px-sm q-pt-xs shrink-0"
+          data-test="investment-programs-monf-coverage-stub-warn"
+        >
+          После плана осталась схема 4 («Не определена») у
+          {{ monfStore.coverageResult.stubAfterPlanCount }} пункт(ов) с UtPlP — см. подвкладку
+          «Агент×схема».
+        </div>
+        <div
           v-if="monfStore.selectedId == null"
-          class="investment-programs-muted q-mb-sm"
+          class="investment-programs-muted q-px-sm q-pt-xs shrink-0"
           data-test="investment-programs-monf-coverage-need-monf"
         >
           Выберите файл Monf в полоске выше (например «LdM smoke 051») — затем «Обновить покрытие».
         </div>
         <div
           v-else-if="!monfStore.coverageResult && !monfStore.covering"
-          class="investment-programs-muted q-mb-sm"
+          class="investment-programs-muted q-px-sm q-pt-xs shrink-0"
           data-test="investment-programs-monf-coverage-hint"
         >
-          §6.11 Покрытие (Rslt): все пункты ИП vs UtPlP сессии Monf. Загрузка — по кнопке (lazy).
+          §6.11 Покрытие (Rslt): зерно ipgPn и сводка агент×схема (Access GrAgSh). Загрузка — по
+          кнопке (lazy).
         </div>
-        <FemsqTable
-          v-if="monfStore.coverageResult"
-          fill
-          class="col"
+        <QTabs
+          v-model="coverageSubTab"
           dense
-          flat
-          bordered
-          row-key="ipgpKey"
-          :rows="coverageVisibleRows"
-          :columns="coverageColumns"
-          data-test="investment-programs-monf-coverage-table"
-        />
+          class="text-primary shrink-0 q-px-sm"
+          data-test="investment-programs-monf-coverage-subtabs"
+        >
+          <QTab
+            name="grain"
+            label="Зерно"
+            data-test="investment-programs-monf-coverage-tab-grain"
+          />
+          <QTab
+            name="agSh"
+            label="Агент×схема"
+            data-test="investment-programs-monf-coverage-tab-agsh"
+          />
+        </QTabs>
+        <QTabPanels v-model="coverageSubTab" animated class="bg-transparent col column">
+          <QTabPanel name="grain" class="q-pa-sm column fill-pane no-wrap">
+            <div class="row items-center q-gutter-md q-mb-sm shrink-0">
+              <QToggle
+                v-model="coverageExcelOnly"
+                dense
+                label="Контур Excel (N_excel)"
+                data-test="investment-programs-monf-coverage-excel-only"
+              />
+              <QToggle
+                v-model="coverageGrainProblemsOnly"
+                dense
+                label="Только без зачёта / дыры / δ"
+                data-test="investment-programs-monf-coverage-grain-problems-only"
+              />
+            </div>
+            <FemsqTable
+              v-if="monfStore.coverageResult"
+              fill
+              class="col"
+              dense
+              flat
+              bordered
+              row-key="ipgpKey"
+              :rows="coverageVisibleRows"
+              :columns="coverageColumns"
+              data-test="investment-programs-monf-coverage-table"
+            />
+          </QTabPanel>
+          <QTabPanel name="agSh" class="q-pa-sm column fill-pane no-wrap">
+            <div class="row items-center q-mb-sm shrink-0">
+              <QToggle
+                v-model="coverageAgShProblemsOnly"
+                dense
+                label="Только stub / дыры / δ"
+                data-test="investment-programs-monf-coverage-agsh-problems-only"
+              />
+            </div>
+            <FemsqTable
+              v-if="monfStore.coverageResult"
+              fill
+              class="col"
+              dense
+              flat
+              bordered
+              row-key="rowKey"
+              :rows="coverageAgShVisibleRows"
+              :columns="coverageAgShColumns"
+              data-test="investment-programs-monf-coverage-agsh-table"
+            />
+          </QTabPanel>
+        </QTabPanels>
       </QTabPanel>
 
       <QTabPanel name="settings" class="q-pa-none column fill-pane no-wrap">
@@ -1795,6 +1879,7 @@ import {
   type ImpIpgLoadMonfRowRevDto,
   type ImpIpgLoadMonfShDto,
   type ImpIpgMonfAggCostReviewRowDto,
+  type ImpIpgMonfCoverageAgShRowDto,
   type ImpIpgMonfCoverageRowDto,
   type ImpIpgMonfPassportBasket2RowDto,
   type ImpIpgMonfPassportBasket4RowDto,
@@ -1812,8 +1897,14 @@ const ldmOuterTab = ref<'file' | 'coverage' | 'settings'>('file');
 const fileInnerTab = ref<'params' | 'parse' | 'cost' | 'passports' | 'run'>('params');
 const paramsSubTab = ref<'aliases' | 'fsh' | 'note'>('aliases');
 const parseSubTab = ref<'staging' | 'review'>('staging');
-/** §6.11: по умолчанию только дыры / δ. */
-const coverageProblemsOnly = ref(true);
+/** §6.11.6: подвкладки Покрытие — зерно | агент×схема (свои фильтры). */
+const coverageSubTab = ref<'grain' | 'agSh'>('grain');
+/** Фильтр зерна: только без зачёта / дыры / δ. */
+/** Приёмка по N_excel (ROOT staging); выкл. — весь N_A. */
+const coverageExcelOnly = ref(true);
+const coverageGrainProblemsOnly = ref(true);
+/** Фильтр GrAgSh: только stub / дыры / δ. */
+const coverageAgShProblemsOnly = ref(true);
 
 /** Подсказка липкого тулбара по текущей фазе «Файл» (§6.6.9.14.2). */
 const pipelinePhaseHint = computed(() => {
@@ -1986,6 +2077,14 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
     cellOverflow: 'ellipsis'
   },
   {
+    name: 'agentName',
+    label: 'Агент',
+    field: 'agentName',
+    align: 'left',
+    style: 'width: 10rem',
+    cellOverflow: 'ellipsis'
+  },
+  {
     name: 'schemeName',
     label: 'Схема',
     field: 'schemeName',
@@ -2075,6 +2174,24 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
     format: (v: boolean | null | undefined) => (v ? 'да' : 'нет')
   },
   {
+    name: 'failClass',
+    label: 'Класс',
+    field: 'failClass',
+    align: 'left',
+    style: 'width: 9rem',
+    cellOverflow: 'ellipsis',
+    format: (v: string | null | undefined) => formatCoverageFailClass(v)
+  },
+  {
+    name: 'inExcel',
+    label: 'Excel',
+    field: 'inExcel',
+    align: 'left',
+    style: 'width: 4rem',
+    cellOverflow: 'ellipsis',
+    format: (v: boolean | null | undefined) => (v ? 'да' : 'нет')
+  },
+  {
     name: 'status',
     label: 'Sm',
     field: 'status',
@@ -2099,18 +2216,139 @@ function formatAxisFlag(v: boolean | null | undefined): string {
   return v ? '+' : '−';
 }
 
-const coverageVisibleRows = computed(() => {
-  const all = monfStore.coverageResult?.rows ?? [];
-  if (!coverageProblemsOnly.value) {
-    return all;
+/** PASSPORT = очередь паспортов (Sm null); прочие классы — как в taxonomy. */
+function formatCoverageFailClass(v: string | null | undefined): string {
+  if (!v) {
+    return '—';
   }
-  return all.filter(
+  if (v === 'PASSPORT' || v === 'SM_NULL') {
+    return 'passport';
+  }
+  return v;
+}
+
+const coverageVisibleRows = computed(() => {
+  let rows = monfStore.coverageResult?.rows ?? [];
+  if (coverageExcelOnly.value) {
+    rows = rows.filter((r) => r.inExcel);
+  }
+  if (!coverageGrainProblemsOnly.value) {
+    return rows;
+  }
+  return rows.filter(
     (r) => !r.sitePass || r.status === 'MISSING' || r.status === 'DELTA'
   );
 });
 
+type CoverageAgShTableRow = ImpIpgMonfCoverageAgShRowDto & { rowKey: string };
+
+const coverageAgShColumns: FemsqTableColumn<CoverageAgShTableRow>[] = [
+  {
+    name: 'agentName',
+    label: 'Агент',
+    field: 'agentName',
+    align: 'left',
+    style: 'width: 14rem',
+    cellOverflow: 'ellipsis'
+  },
+  {
+    name: 'schemeName',
+    label: 'Схема',
+    field: 'schemeName',
+    align: 'left',
+    style: 'width: 9rem',
+    cellOverflow: 'ellipsis',
+    format: (v: string | null | undefined) => v || '—'
+  },
+  {
+    name: 'pointCount',
+    label: 'Пунктов',
+    field: 'pointCount',
+    align: 'right',
+    style: 'width: 5rem'
+  },
+  {
+    name: 'coveredCount',
+    label: 'Покрыто',
+    field: 'coveredCount',
+    align: 'right',
+    style: 'width: 5rem'
+  },
+  {
+    name: 'missingCount',
+    label: 'Дыр',
+    field: 'missingCount',
+    align: 'right',
+    style: 'width: 4rem'
+  },
+  {
+    name: 'sitePassCount',
+    label: 'Зачёт',
+    field: 'sitePassCount',
+    align: 'right',
+    style: 'width: 5rem'
+  },
+  {
+    name: 'sumSmTtl',
+    label: 'Σ Sm',
+    field: 'sumSmTtl',
+    align: 'right',
+    style: 'width: 7rem',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'sumUtPlLim',
+    label: 'Σ Lim',
+    field: 'sumUtPlLim',
+    align: 'right',
+    style: 'width: 7rem',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'diffSm',
+    label: 'δ',
+    field: 'diffSm',
+    align: 'right',
+    style: 'width: 7rem',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'stubScheme',
+    label: 'sh=4',
+    field: 'stubScheme',
+    align: 'left',
+    style: 'width: 4rem',
+    format: (v: boolean) => (v ? 'да' : '')
+  },
+  {
+    name: 'stubAfterPlan',
+    label: 'stub+план',
+    field: 'stubAfterPlan',
+    align: 'left',
+    style: 'width: 6rem',
+    format: (v: boolean) => (v ? 'да' : '')
+  }
+];
+
+const coverageAgShVisibleRows = computed((): CoverageAgShTableRow[] => {
+  const all = (monfStore.coverageResult?.agShRows ?? []).map((r) => ({
+    ...r,
+    rowKey: `${r.agentName}|${r.schemeKey}`
+  }));
+  if (!coverageAgShProblemsOnly.value) {
+    return all;
+  }
+  return all.filter(
+    (r) =>
+      r.stubAfterPlan ||
+      r.stubScheme ||
+      r.missingCount > 0 ||
+      (r.diffSm != null && r.diffSm !== 0)
+  );
+});
+
 /**
- * Lazy-загрузка покрытия §6.11.
+ * Lazy-загрузка покрытия §6.11 / §6.11.6.
  */
 async function onCoverageRefresh(): Promise<void> {
   try {
@@ -2427,6 +2665,8 @@ const monfForm = reactive({
   sheet: '',
   limColumn: '',
   branchColumn: '',
+  codeColumn: '',
+  nameColumn: '',
   quarter: true,
   sumFirst: null as number | null,
   utPlKey: null as number | null,
@@ -3298,6 +3538,8 @@ function syncMonfForm(): void {
     monfForm.sheet = '';
     monfForm.limColumn = '';
     monfForm.branchColumn = '';
+    monfForm.codeColumn = '';
+    monfForm.nameColumn = '';
     monfForm.quarter = true;
     monfForm.sumFirst = null;
     monfForm.utPlKey = null;
@@ -3315,6 +3557,8 @@ function syncMonfForm(): void {
   monfForm.sheet = row.sheet ?? '';
   monfForm.limColumn = row.limColumn ?? '';
   monfForm.branchColumn = row.branchColumn ?? '';
+  monfForm.codeColumn = row.codeColumn ?? '';
+  monfForm.nameColumn = row.nameColumn ?? '';
   monfForm.quarter = row.quarter !== false;
   monfForm.sumFirst = row.sumFirst ?? null;
   monfForm.utPlKey = row.utPlKey ?? null;
@@ -3485,6 +3729,8 @@ async function onSaveMonf(): Promise<void> {
       sheet: monfForm.sheet || null,
       limColumn: monfForm.limColumn || null,
       branchColumn: monfForm.branchColumn || null,
+      codeColumn: monfForm.codeColumn || null,
+      nameColumn: monfForm.nameColumn || null,
       quarter: monfForm.quarter,
       sumFirst: monfForm.sumFirst,
       utPlKey: monfForm.utPlKey,
@@ -3893,6 +4139,8 @@ async function saveMonfForm(): Promise<void> {
     sheet: monfForm.sheet || null,
     limColumn: monfForm.limColumn || null,
     branchColumn: monfForm.branchColumn || null,
+    codeColumn: monfForm.codeColumn || null,
+    nameColumn: monfForm.nameColumn || null,
     quarter: monfForm.quarter,
     sumFirst: monfForm.sumFirst,
     utPlKey: monfForm.utPlKey,

@@ -19,6 +19,8 @@ import java.time.LocalDateTime;
  * @param iilmResults       HTML-лог
  * @param iilmStcFilter     профиль PART (§6.9.1): ALL|TRIPLET|CUSTOM:… (null=ALL)
  * @param iilmBranchColumn  якорь колонки филиала (§6.9.3); null/blank = не читать
+ * @param iilmCodeColumn    колонка кода стройки (§6.6.9.9); null = автопоиск
+ * @param iilmNameColumn    колонка имени/stCost (§6.6.9.9); null = code+1
  */
 public record ImpIpgLoadMonf(
         int iilmKey,
@@ -34,6 +36,8 @@ public record ImpIpgLoadMonf(
         LocalDateTime iilmCreated,
         String iilmResults,
         String iilmStcFilter,
-        String iilmBranchColumn
+        String iilmBranchColumn,
+        String iilmCodeColumn,
+        String iilmNameColumn
 ) {
 }

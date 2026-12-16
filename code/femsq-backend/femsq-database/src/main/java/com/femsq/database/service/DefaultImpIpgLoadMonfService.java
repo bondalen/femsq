@@ -50,7 +50,9 @@ public class DefaultImpIpgLoadMonfService implements ImpIpgLoadMonfService {
             boolean quarter,
             Integer sumFirst,
             String note,
-            String branchColumn) {
+            String branchColumn,
+            String codeColumn,
+            String nameColumn) {
         requireName(name);
         if (loadDao.findLoadByKey(loadKey).isEmpty()) {
             throw new DaoException("Сессия impIpgLoad не найдена: " + loadKey);
@@ -66,7 +68,9 @@ public class DefaultImpIpgLoadMonfService implements ImpIpgLoadMonfService {
                 quarter,
                 sumFirst,
                 blankToNull(note),
-                blankToNull(branchColumn));
+                blankToNull(branchColumn),
+                blankToNull(codeColumn),
+                blankToNull(nameColumn));
     }
 
     @Override
@@ -80,7 +84,9 @@ public class DefaultImpIpgLoadMonfService implements ImpIpgLoadMonfService {
             boolean quarter,
             Integer sumFirst,
             String note,
-            String branchColumn) {
+            String branchColumn,
+            String codeColumn,
+            String nameColumn) {
         requireName(name);
         return monfDao.update(
                 iilmKey,
@@ -92,7 +98,9 @@ public class DefaultImpIpgLoadMonfService implements ImpIpgLoadMonfService {
                 quarter,
                 sumFirst,
                 blankToNull(note),
-                blankToNull(branchColumn));
+                blankToNull(branchColumn),
+                blankToNull(codeColumn),
+                blankToNull(nameColumn));
     }
 
     @Override

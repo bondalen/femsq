@@ -1,18 +1,18 @@
 # План: C2 / D1.1 — ввод ИП, цепочек, планов и лимитов в FEMSQ (DEV)
 
 **Дата создания:** 2026-11-20  
-**Последнее обновление:** 2026-12-15  
+**Последнее обновление:** 2026-12-16  
 **Образцы загрузки ИП:** `/mnt/nb-win-share/femsq/excel/2026-1120/ipg-sql-load/` (README там же)  
 **Проект:** FEMSQ  
-**Версия плана:** 0.16.130  
-**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.6.9** 🔶 **.14 ✅** · **.13 ✅** · **.12 ✅** · **§6.6.10–6.6.11 ✅** · **§6.7.x ✅** · **§6.10** 🔶 **6.10.6.4/.6–.13** · **§6.11** 🔶 **.11.5 ✅** · **§6.12–6.13/§7 ✅**
+**Версия плана:** 0.16.147  
+**Статус плана:** 🔶 in-progress — O1/**O2 ✅** · **§3.8 ✅** money pre-pass · **§5 ✅** · **§6.1–6.9.3 ✅** · **§6.6.9** 🔶 **.14 ✅** · **.13 ✅** · **.12 ✅** · **.9 ✅** · **§6.6.10–6.6.11 ✅** · **§6.7.x ✅** · **§6.10** 🔶 **6.10.6.5 ✅** · **§6.11** 🔶 **.11.5–.11.7 ✅** · taxonomy ✅ · N_excel accept ✅ · **§6.12–6.13/§7 ✅**
  
-**Приоритет (2026-12-15):**  
-1. хвост **051-** sitePass **410**/413: остаток **3** (0618/0961/1182) — Sm≠Excel lim + TRIPLET C (212⊃PART); не silent fix  
-2. Apply: dual=2 закрыт в селекторе (Σ); error=1 · корзина 2  
-3. C-m struct по остатку 3 + δm после re-Apply  
-4. отложено: **6.6.9.9** 014 · multi-Monf lim · FE static refresh для колонок покрытия  
-**UI full-cycle smoke (monf3):** [66912](./notes/26-1211-c2-ldm-66912-ui-full-cycle-smoke.md) · Apply [6611](./notes/26-1214-c2-ldm-6611-apply-bulk.md) · Compare [6612](./notes/26-1214-c2-ldm-6612-compare-perf.md) · timestamps [61066](./notes/26-1214-c2-ldm-61066-hod-timestamps.md) · I-block [iblock](./notes/26-1215-c2-ldm-iblock-identity-gate.md)  
+**Приоритет (2026-12-16):**  
+1. лог «Ход» — регрессия **6.10.7–.8** / аудит **6.10.9** (хвосты monf2)  
+2. отложено: multi-Monf lim · FE static refresh · авто-Sm  
+3. хвосты R1 по желанию владельца
+
+**UI full-cycle smoke (monf3):** [66912](./notes/26-1211-c2-ldm-66912-ui-full-cycle-smoke.md) · Apply [6611](./notes/26-1214-c2-ldm-6611-apply-bulk.md) · Compare [6612](./notes/26-1214-c2-ldm-6612-compare-perf.md) · timestamps [61066](./notes/26-1214-c2-ldm-61066-hod-timestamps.md) · I-block [iblock](./notes/26-1215-c2-ldm-iblock-identity-gate.md) · monf2 e2e [61065](./notes/26-1216-c2-ldm-61065-monf2-e2e.md)  
 
 
 
@@ -26,16 +26,18 @@
 **§6.6.9.13 корзины + D-финал:** [four-baskets](./notes/26-1211-c2-ldm-progprep-four-baskets.md) — **.13.0–.13.5 ✅ закрыт** · smoke [669135](./notes/26-1211-c2-ldm-669135-passport-accept-smoke.md) · фаза «Паспорта»  
 **§6.6.9.14 фазы UI Файл:** [ui-phases](./notes/26-1211-c2-ldm-ui-phases.md) — **.14.0–.14.4 ✅ закрыт**  
 **§6.10 RowRev DDL:** [sql/26-1208-imp-ipg-load-monf-row-rev](../../sql/26-1208-imp-ipg-load-monf-row-rev/) — `impIpgLoadMonfRowRev` на noM6 ✅  
-**§6.11 покрытие Rslt:** [notes/26-1203-c2-ldm-611-coverage-rslt.md](./notes/26-1203-c2-ldm-611-coverage-rslt.md) — вариант A · lazy · зерно+agg · вкладка в 6.13.3  
+**§6.11 покрытие Rslt:** [notes/26-1203-c2-ldm-611-coverage-rslt.md](./notes/26-1203-c2-ldm-611-coverage-rslt.md) — вариант A · lazy · зерно+agg · **.11.6 GrAgSh ✅** · next **.11.7** split ([ADR 015](../../../../project/decisions/015-ldm-scheme-split-coverage-agsh.md) · [scheme-split](./notes/26-1216-c2-ldm-scheme-split.md))  
+
 **§6.12 раскладка UI LdM:** [notes/26-1203-c2-ldm-612-ui-layout.md](./notes/26-1203-c2-ldm-612-ui-layout.md) — ✅ 2026-12-04 · **п.4 липкий тулбар + фазы** канон **6.6.9.14.4** (2026-12-11)  
 **§6.13 UI polish UtPl/LdM:** [notes/26-1204-c2-ldm-613-ui-polish.md](./notes/26-1204-c2-ldm-613-ui-polish.md) — ✅  
 **`ipgpNum` / формулы Excel:** [notes/26-1203-c2-ipgpnum-formula-cache.md](./notes/26-1203-c2-ipgpnum-formula-cache.md) — фикс парсера + renumber ipg 30 ✅  
 **§7 G5 / 2.1.0:** [notes/26-1203-c2-g5-ra-period-sender.md](./notes/26-1203-c2-g5-ra-period-sender.md) — периоды `ra_period` + отправители (MVP)  
 
 **§6.6.1 блоки:** [ldm-decomp-graph](./notes/26-1130-c2-ldm-decomp-graph.md)  
-**§6.6.2 алгоритм:** [ldm-table-to-db](./notes/26-1202-c2-ldm-table-to-db.md) — design gate ✅ · цель конвейера: E→G′→filter→**D**→SE ([корзины §1.3](./notes/26-1211-c2-ldm-progprep-four-baskets.md#13-конвейер-подготовки-d--финал-идентификации-одна-таблица-vs-вторая))  
+**§3.8 алгоритм годовой ИП:** [ipg-excel-to-db](./notes/26-1216-c2-o1-ipg-excel-to-db.md) — Prep→Parse→Gate→sti→sh→**money pre-pass**→Apply · контракт §5.9  
+**§6.6.2 алгоритм Monf:** [ldm-table-to-db](./notes/26-1202-c2-ldm-table-to-db.md) — design gate ✅ · цель конвейера: E→G′→filter→**D**→SE ([корзины §1.3](./notes/26-1211-c2-ldm-progprep-four-baskets.md#13-конвейер-подготовки-d--финал-идентификации-одна-таблица-vs-вторая))  
 **§6.6.3–6.6.8:** DDL · ProgPrep A–H · MERGE · smoke — ✅  
-**§6.6.9:** gates **.12.0/.13.0/.14.0 ✅** · **.14 ✅** · **.13 ✅** · **.12 ✅** · **.9** 014 отложен  
+**§6.6.9:** gates **.12.0/.13.0/.14.0 ✅** · **.14 ✅** · **.13 ✅** · **.12 ✅** · **.9** явные колонки ✅  
 **§6.6.10:** perf Apply ✅ — `writeMonthsAtStc` · smoke **591 с** · [6610](./notes/26-1214-c2-ldm-6610-apply-perf.md)  
 **§6.6.11:** bulk Apply ✅ — `#tmp` + кэш plPn · smoke **30 с** · [6611](./notes/26-1214-c2-ldm-6611-apply-bulk.md)  
 **§6.7 compare:** `compareImpIpgLoadMonf` — ✅ (глубина «Ход» Compare → 6.10.6.4 после .13/.14)  
@@ -72,7 +74,8 @@
 
 
 **O1 дельта/требования:** [notes/26-1123-c2-o1-prod-delta-requirements.md](./notes/26-1123-c2-o1-prod-delta-requirements.md)  
-**O1 контракт загрузки (вердикт):** [notes/26-1124-c2-o1-excel-load-contract.md](./notes/26-1124-c2-o1-excel-load-contract.md)  
+**O1 контракт загрузки (вердикт):** [notes/26-1124-c2-o1-excel-load-contract.md](./notes/26-1124-c2-o1-excel-load-contract.md) · §5.9 money  
+**O1 алгоритм Excel→домен (§3.8):** [notes/26-1216-c2-o1-ipg-excel-to-db.md](./notes/26-1216-c2-o1-ipg-excel-to-db.md)  
 **Пилот Structure 2026:** [notes/26-1124-c2-o1-structure-pilot-2026.md](./notes/26-1124-c2-o1-structure-pilot-2026.md)  
 **Prep пунктов §3.2.0:** [notes/26-1124-c2-o1-points-prep-320.md](./notes/26-1124-c2-o1-points-prep-320.md)  
 **Дорожная карта:** [chat-plan-26-1116-roadmap-r1.md](./chat-plan-26-1116-roadmap-r1.md) — веха **D1.1** = трек **C2**  
@@ -386,6 +389,23 @@
 │     │         DEFAULT_UNDEFINED_SH=2; §5.2 обновлён
 │     └─ (шаг 3 ipgpSh из планов — **не здесь**) → §4.2.x / O2
 │
+│  ├─ 3.8 Алгоритм apply годовой ИП + money pre-pass           ✅ 2026-12-16
+│  │      note: [26-1216-c2-o1-ipg-excel-to-db](./notes/26-1216-c2-o1-ipg-excel-to-db.md)
+│  │      контракт §5.9 · закрыт; next LdM 6.10.6.4
+│  │  ├─ 3.8.0 Design gate: note-алгоритм (mermaid, фазы)     ✅ 2026-12-16
+│  │  ├─ 3.8.1 Контракт O1 §5.9 + правка §2.0.1 п.3           ✅ 2026-12-16
+│  │  ├─ 3.8.2 BE: pre-pass в ImpIpgPointsApplyService        ✅ 2026-12-16
+│  │  │         SKIP_EMPTY · DUP_CSTAGPN_MONEY · SKIP_LIM_MATCH
+│  │  │         запрет insert нулевого Sm; nnn gaps survivors
+│  │  ├─ 3.8.3 Unit: empty · 1+empty · multi ERROR ·           ✅ 2026-12-16
+│  │  │         lim-match · UK skip — 14/14 DefaultImpIpg…
+│  │  ├─ 3.8.4 Smoke sql_iii + UI Cursor browser               ✅ 2026-12-16
+│  │  │         ipg **32** / load **13**; JAR **420**; applied=573
+│  │  │         skippedEmpty=90; zeroSm=0; idempotent skip=573
+│  │  │         UI: Пункты=573, gaps №; «Проверить» ready
+│  │  │         ipg30: удалены 72 zeroSm без UtPl (осталось 18 с UtPl)
+│  │  └─ 3.8.5 Changelog · next → LdM 6.10.6.4                 ✅ 2026-12-16
+│
 │  (спин-офф) факт RS × stCost — НЕ в C2:
 │     [chat-plan-26-1126-fn2-stcost-fact-rs.md](./chat-plan-26-1126-fn2-stcost-fact-rs.md)
 │
@@ -492,8 +512,8 @@
 │  │     │  └─ 6.6.9.7.3 «Подготовить»=принятие; sibling→бэклог ✅
 │  │     ├─ 6.6.9.8 Smoke 051 recognize+Hod (ALL)             ✅ 2026-12-10
 │  │     │     29/29 manual=2; ProgPrep ~244с reuse; 060/014 → .9
-│  │     ├─ 6.6.9.9 Хвост 014: суффикс `_Имя` / шапка колонок ☐ отложен
-│  │     │     (не блокер полного «Подготовить»; после 6.6.9.12)
+│  │     ├─ 6.6.9.9 Явные колонки кода/имени (ADR 016)        ✅ 2026-12-16
+│  │     │     iilmCodeColumn/NameColumn; 014 AF/AG; не суффикс `_СМР`
 │  │     ├─ 6.6.9.10 Лог «Ход» L2 B0…B2 + краткий recognize   ✅ 2026-12-10
 │  │     │     MonfAggCostLogStats; recognize→iilmResults; FE patch
 │  │     ├─ 6.6.9.11 Разбор блоков AGG + ∪ + unique окон      ✅ 2026-12-10
@@ -651,7 +671,9 @@
 │        │     ├─ 6.10.6.4 Кнопка 4 · Сравнить — L1 осей/
 │        │     │     PART/G-ip + perf bulk LmMn                 ✅ 2026-12-14
 │        │     ├─ 6.10.6.5 Сквозной 1→4 на monf 2 + фиксация
-│        │     │     контракта (хвосты → 6.10.9)                 ☐
+│        │     │     контракта (хвосты → 6.10.9)               ✅ 2026-12-16
+│        │     │     note: [26-1216-…-61065-…](./notes/26-1216-c2-ldm-61065-monf2-e2e.md)
+│        │     │     AggRow code>64 (шапка AF) → null; JAR 421
 │        │     ├─ 6.10.6.6 Метки времени / длительность (A3·B0) ✅ 2026-12-14
 │        │     │     note: [26-1214-…-61066-…](./notes/26-1214-c2-ldm-61066-hod-timestamps.md)
 │        │     │     L0 start; closing L0/L1+ end+t=; B1 отложен
@@ -673,18 +695,23 @@
 │        ├─ 6.10.8 Регрессия 060 + «Ход» (после / ≈1.4.5)   ☐
 │        ├─ 6.10.9 Аудит «Ход» + хвосты (+ вширь при нужде)  ☐
 │        └─ 6.10.10 Фиксация; next §8                         ☐
-│     ├─ 6.11 Покрытие LdM (Rslt) vs Access                   🔶 MVP UI ✅ · .11.5 ☐
+│     ├─ 6.11 Покрытие LdM (Rslt) vs Access                   🔶 MVP UI ✅ · .11.5–.11.7 ✅
 │           note: [26-1203-…-611-coverage-rslt](./notes/26-1203-c2-ldm-611-coverage-rslt.md)
 │           A: все ipgPn vs UtPlP сессии; lazy; зерно+agg
+│           ADR 015 · [scheme-split](./notes/26-1216-c2-ldm-scheme-split.md) · taxonomy
 │        ├─ 6.11.0 Контракт / A / lazy / grain / non-goals    ✅ 2026-12-03
 │        ├─ 6.11.1 Индексы + план запроса (зерно)            ✅ 2026-12-15
 │        ├─ 6.11.2 GraphQL query покрытия                    ✅ 2026-12-15
 │        ├─ 6.11.3 UI панель «Покрытие» + фильтр + lazy      ✅ 2026-12-15
 │        ├─ 6.11.4 Smoke 014/051 + multi-Monf lim TBD        🔶 051 re-Apply ✅ · 014/multi TBD
-│        └─ 6.11.5 Оси T/C + sitePass в зерне (pass==0)      ✅ 2026-12-15
-│              sumLm212 · sumParts · axisTOk/COk · sitePass; read ==0;
-│              smoke **051-** sitePass **399**/413 · missing 63 · δ6 · C−11;
-│              матрица статья×месяц → §6.7.x / Apply gate
+│        ├─ 6.11.5 Оси T/C + sitePass в зерне (pass==0)      ✅ 2026-12-15
+│        │     sumLm212 · sumParts · axisTOk/COk · sitePass; read ==0;
+│        │     smoke **051-** sitePass **399**/413 · missing 63 · δ6 · C−11;
+│        │     матрица статья×месяц → §6.7.x / Apply gate
+│        ├─ 6.11.6 Покрытие agg агент×схема (GrAgSh) + sh=4 ✅ 2026-12-16
+│        │     GQL agShRows · stubScheme*/stubAfterPlan*; UI подвкладки Зерно|Агент×схема
+│        └─ 6.11.7 LdM split stub→схемы (ProgPrep/Apply)     ✅ 2026-12-16
+│              Sm ∝ lim · matcher (code,sh); 2384/2669 → 2 ipgPn; Apply 414/414; sitePass×4
 │     ├─ 6.12 Раскладка UI LdM + «Сессии загрузки»           ✅ 2026-12-04
 │           note: [26-1203-…-612-ui-layout](./notes/26-1203-c2-ldm-612-ui-layout.md)
 │        ├─ 6.12.0 Контракт (решения 1–7)                    ✅ 2026-12-03
@@ -770,7 +797,7 @@ ipg (ipgStRlSh = единственный выбор stNet)
 |---|---------|-----------|
 | 1 | Импорт staging — **FEMSQ** с основного листа, не SSMS+лист sql | Парсер «Приложение № 1» / аналог; превью несопоставленных |
 | 2 | Домен после gate: только **① ipgPn + ② ipgStPn** | Без `stiKey` — **не пишем** пункт (ERROR в логе строки); пакет не валим |
-| 3 | `ipgSh`: Excel не даёт схему. Загрузка: **из предшествующей ИП** по `cstAgPn`, иначе **4**; дубли cstAgPn → разные схемы / ERROR; истина — помесячный план (O2) | notes O1 §5.2; ipgSh=4 на noM6 ✅ |
+| 3 | `ipgSh`: Excel не даёт схему. Загрузка: **из предшествующей ИП** по `cstAgPn`, иначе default (см. §3.7 / §5.2). **Дубли cstAgPn:** empty drop; multi без покрытия → ERROR; покрытие lim-match/UK → OK (§5.9 / §3.8). Истина схем — план O2/LdM + ручной CRUD | [ipg-excel-to-db](./notes/26-1216-c2-o1-ipg-excel-to-db.md) · контракт §5.9 |
 | 4 | **Суррогат не грузим** | `importIpgSt_*` — вне объёма C2 |
 | 5 | Ручной CRUD `ipg` / `ipgPn` | Карточки UI как Access |
 | 6 | Excel шире исторического `sql` | Маппинг колонок на экране **ipg** → полный `ipgPn` |
@@ -993,6 +1020,23 @@ Access уже даёт этот UI (bound-формы + вкладки child/pare
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-16 | 0.16.147 | **§6.10.6.5 ✅** сквозной monf2 1→4: Parse29→Prep AggRow186→Apply6→Compare 6/6; fix truncate iilmarCode>64 (шапка AF); JAR 421; next **6.10.7/.9** |
+| 2026-12-16 | 0.16.146 | **§3.8 ✅** smoke sql_iii: ipg32/load13 applied=573 empty=90 zeroSm=0; UI Cursor 573 пунктов; cleanup ipg30 −72 zero; JAR 420; next **6.10.6.4** |
+| 2026-12-16 | 0.16.145 | **§3.8.2–.3 ✅** money pre-pass в `DefaultImpIpgPointsApplyService`; unit 14/14; next **3.8.4** smoke sql_iii (осторожно после panic) или LdM |
+| 2026-12-16 | 0.16.144 | **§3.8** алгоритм годовой ИП + money pre-pass: note [ipg-excel-to-db](./notes/26-1216-c2-o1-ipg-excel-to-db.md); контракт §5.9; WBS 3.8.0–.5; next **3.8.2** BE (до LdM) |
+| 2026-12-16 | 0.16.143 | **N_excel accept + split ipgpNum ✅** create копирует № донора; backfill 2384/2669; smoke excel 414/393 + PASSPORT×18 + GIP×3; next лог 6.10.6.4 |
+| 2026-12-16 | 0.16.142 | **§6.6.9.9 ✅** ADR 016: `iilmCodeColumn`/`iilmNameColumn`; Parse+Agg; UI; SQL `26-1216-…-code-name-columns`; 014 → AF/AG |
+| 2026-12-16 | 0.16.141 | **PASSPORT UI ✅** failClass `SM_NULL`→`PASSPORT`; GQL `excelPassportCount`; сводка/колонка «passport»; Sm — через accept lim «Паспорта» |
+| 2026-12-16 | 0.16.140 | **N_excel + failClass UI ✅** GQL `failClass`/`inExcel`/`excelRowCount`/`excelSitePassCount`; toggle «Контур Excel»; колонка класса; unit Coverage+Taxonomy 7/7 |
+| 2026-12-16 | 0.16.139 | **taxonomy вердикты ✅** N_excel=414; MISS_*+GIP+SM_NULL→ACCEPT; EPS ε_q+UPDATE lim; CM purge stale PART (12721); Apply `deleteLmMnOutsideKeepStc` |
+| 2026-12-16 | 0.16.138 | **§6.11.7 ✅** Apply monf3 414/414; 2384/2669 Sm≡UtPlLim по схемам · grain sitePass×4 · stubAfterPlan=0 |
+| 2026-12-16 | 0.16.137 | **§6.11.7 spike+ProgPrep smoke ✅** Sm ∝ lim · Ensure · matcher `(code,sh)`; unit 11/11; monf3: 2384/2669 → 2 ipgPn (ID/AD Sm=lim) |
+| 2026-12-16 | 0.16.136 | **§6.11.6 ✅** GrAgSh: GQL `agShRows` + stub sh=4 / stubAfterPlan; UI «Агент×схема» на «Покрытие»; unit 5/5; UI smoke monf3 |
+| 2026-12-16 | 0.16.135 | **ADR 015** + note scheme-split: вкладка «Покрытие» → аналог Access `*RsltGrAgSh` (агент×схема, контроль `sh=4`); WBS **§6.11.6–.11.7**; taxonomy + P-2026-12-16-001 |
+| 2026-12-16 | 0.16.134 | **Coverage fail taxonomy MVP**: зерно ipgPn≡cstAgPn+sh (UK); снимок 051- N**476**/P**409**/F**67** (MISS_SIB 32 · MISS_ALONE 31 · GIP 3 · EPS 1) + CM plPn 12721; note `26-1216-…-taxonomy` |
+| 2026-12-16 | 0.16.133 | **ALL smoke** monf3: Prep→Apply **55**/56 (blockHard I-block C) · Compare C-m **1**/413 · coverage sitePass **1** (`axisCBlocksPass=true`, «ALL (C в зачёте)»); restore TRIPLET sitePass **409** · C-m **412**/413 (δm=1 хвост) |
+| 2026-12-16 | 0.16.132 | **UI smoke** monf3: Verify→Apply→Compare→Покрытие; «Ход» C-m **413**/413 · scoped TRIPLET в Compare; coverage UI зачёт **409**; fix `#femsqApplyKeys` (Hikari leftover, DROP до CREATE) |
+| 2026-12-16 | 0.16.131 | **filter-aware C/C-m**: `axisCBlocksPass` только ALL; `scopedAllowSurplus` для TRIPLET|CUSTOM|…; re-Apply 412/414 problems=[]; Compare C-m **413**/413; coverage sitePass **409**/413 (G-ip×3 + ε7235); unit Coverage+MonthGate |
 | 2026-12-15 | 0.16.130 | **dual Σ** ROOT/PART + PART skip foreign code; smoke sitePass **410**/413 (+5 от 405); хвост 3 = G-ip/TRIPLET; unit selectors 5/5 |
 | 2026-12-15 | 0.16.129 | **Q-fix LmMn C** после bulk: `quantumFixLmMnAxisC` (δ≤ε_q →187); smoke 051 sitePass **405**/413 (+6) · C-m **408**/413 · δm=56; хвост 8 = struct/Sm |
 | 2026-12-15 | 0.16.128 | **§6.7.x ✅** gate месяц×PART: `MonfMonthPartAxisGate` + `listLmMnByPlan`; Compare C-m + Apply post-bulk; SQL smoke 051 utPl206 **402**/413 · δm=62 |

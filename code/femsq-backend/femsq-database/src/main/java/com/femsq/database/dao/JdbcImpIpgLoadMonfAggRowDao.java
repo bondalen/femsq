@@ -201,14 +201,28 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
         statement.setInt(i++, row.monfKey());
         statement.setInt(i++, row.aggKey());
         statement.setInt(i++, row.excelRow());
-        setNvarchar(statement, i++, row.name());
-        setNvarchar(statement, i++, row.code());
+        // DDL: name nvarchar(512), code nvarchar(64) — страховка от шапки Excel / HOLE.
+        setNvarchar(statement, i++, clampNvarchar(row.name(), 512, "iilmarName"));
+        setNvarchar(statement, i++, clampNvarchar(row.code(), 64, "iilmarCode"));
         setDecimal(statement, i++, row.limYear());
         setIntOrNull(statement, i++, row.stcKey());
         statement.setString(i++, row.stcSource());
         setIntOrNull(statement, i++, row.stcAutoKey());
         statement.setString(i++, row.nameStatus());
         statement.setString(i, row.gridStatus());
+    }
+
+    /**
+     * Обрезать строку под DDL; null/короткие без изменений.
+     */
+    private static String clampNvarchar(String value, int maxChars, String column) {
+        if (value == null || value.length() <= maxChars) {
+            return value;
+        }
+        String clipped = value.substring(0, maxChars);
+        log.warning(() -> "clamp " + column + " len=" + value.length() + "→" + maxChars
+                + " monfAggRow insert");
+        return clipped;
     }
 
     private static ImpIpgLoadMonfAggRow mapRow(ResultSet rs) throws SQLException {

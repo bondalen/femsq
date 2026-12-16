@@ -18,6 +18,7 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -536,6 +537,11 @@ public class JdbcIpgUtPlDao implements IpgUtPlDao {
                 }
 
                 try (Statement ddl = connection.createStatement()) {
+                    // Hikari переиспользует сессию: #tmp живут до disconnect —
+                    // DROP до CREATE (синтаксис 2012, без DROP IF EXISTS).
+                    dropTempIfExists(ddl, "#femsqApplyKeys");
+                    dropTempIfExists(ddl, "#femsqApplyCells");
+                    dropTempIfExists(ddl, "#femsqApplyWide");
                     ddl.executeUpdate("CREATE TABLE #femsqApplyKeys ("
                             + "plPn int NOT NULL, stCost int NOT NULL)");
                     ddl.executeUpdate("CREATE TABLE #femsqApplyCells ("
@@ -678,6 +684,13 @@ public class JdbcIpgUtPlDao implements IpgUtPlDao {
                 }
                 throw ex;
             } finally {
+                try (Statement cleanup = connection.createStatement()) {
+                    dropTempIfExists(cleanup, "#femsqApplyKeys");
+                    dropTempIfExists(cleanup, "#femsqApplyCells");
+                    dropTempIfExists(cleanup, "#femsqApplyWide");
+                } catch (SQLException cleanupEx) {
+                    log.log(Level.WARNING, "cleanup #femsqApply* failed", cleanupEx);
+                }
                 connection.setAutoCommit(prevAuto);
             }
         } catch (SQLException | DatabaseConfigurationService.MissingConfigurationException exception) {
@@ -685,6 +698,14 @@ public class JdbcIpgUtPlDao implements IpgUtPlDao {
                     "Не удалось writeMonthSeriesBatch pl=" + plKey + " n=" + writes.size(),
                     exception);
         }
+    }
+
+    /**
+     * DROP локальной {@code #tmp} (SQL Server 2012; пул соединений не рвёт сессию).
+     */
+    private static void dropTempIfExists(Statement statement, String tempName) throws SQLException {
+        statement.executeUpdate(
+                "IF OBJECT_ID('tempdb.." + tempName + "') IS NOT NULL DROP TABLE " + tempName);
     }
 
     /**
@@ -791,6 +812,63 @@ public class JdbcIpgUtPlDao implements IpgUtPlDao {
                 throw new DaoException("Не получен IDENTITY для " + label);
             }
             return keys.getInt(1);
+        }
+    }
+
+    @Override
+    public int deleteLmMnOutsideKeepStc(
+            int plKey, Collection<Integer> ipgpKeys, Set<Integer> keepStc) {
+        Objects.requireNonNull(ipgpKeys, "ipgpKeys");
+        Objects.requireNonNull(keepStc, "keepStc");
+        if (ipgpKeys.isEmpty() || keepStc.isEmpty()) {
+            return 0;
+        }
+        List<Integer> ipgps = new ArrayList<>(new HashSet<>(ipgpKeys));
+        List<Integer> keep = new ArrayList<>(keepStc);
+        StringBuilder ipgpPh = new StringBuilder();
+        StringBuilder keepPh = new StringBuilder();
+        for (int i = 0; i < ipgps.size(); i++) {
+            if (i > 0) {
+                ipgpPh.append(',');
+            }
+            ipgpPh.append('?');
+        }
+        for (int i = 0; i < keep.size(); i++) {
+            if (i > 0) {
+                keepPh.append(',');
+            }
+            keepPh.append('?');
+        }
+        // SQL Server 2012: DELETE … FROM … JOIN
+        String sql = "DELETE m FROM " + q("ipgUtPlPnLmMn") + " m"
+                + " INNER JOIN " + q("ipgUtPlP") + " p ON p.iuplpKey = m.iuplpmPlPn"
+                + " WHERE p.iuplpPl = ?"
+                + " AND p.iuplpIpgPn IN (" + ipgpPh + ")"
+                + " AND m.iuplpmStCost NOT IN (" + keepPh + ")";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            int i = 1;
+            statement.setInt(i++, plKey);
+            for (Integer ipgp : ipgps) {
+                statement.setInt(i++, ipgp);
+            }
+            for (Integer stc : keep) {
+                statement.setInt(i++, stc);
+            }
+            int deleted = statement.executeUpdate();
+            if (deleted > 0) {
+                final int delF = deleted;
+                log.info(() -> "deleteLmMnOutsideKeepStc pl=" + plKey
+                        + " ipgp=" + ipgps.size()
+                        + " keep=" + keep.size()
+                        + " deleted=" + delF);
+            }
+            return deleted;
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException(
+                    "Не удалось deleteLmMnOutsideKeepStc pl=" + plKey, exception);
         }
     }
 }

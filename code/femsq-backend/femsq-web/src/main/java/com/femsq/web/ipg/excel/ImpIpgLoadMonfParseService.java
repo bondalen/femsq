@@ -12,6 +12,7 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PARSE_STATS;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.ERROR;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.INFO;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.SUCCESS;
+import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.WARNING;
 import static com.femsq.database.ipglog.ImpIpgLoadLogScope.FILE;
 import static com.femsq.database.ipglog.ImpIpgLoadLogScope.PARSE;
 import static com.femsq.web.ipg.excel.ImpIpgMonfStageLog.Stage;
@@ -120,13 +121,23 @@ public class ImpIpgLoadMonfParseService {
             boolean quarter = monf.iilmQuarter();
 
             String paramsSpan = logCtx.beginSpan(INFO, PARSE, PARSE_SHEET, "Параметры Monf");
+            String codeColParam = monf.iilmCodeColumn();
+            String nameColParam = monf.iilmNameColumn();
             logCtx.append(INFO, PARSE, PARSE_SHEET,
                     "sheet=" + ImpIpgLoadLogContext.esc(nullToDash(monf.iilmSheet()))
                             + " · limColumn «" + ImpIpgLoadLogContext.esc(limColumn)
                             + "» · " + (quarter ? "кварталы+месяцы" : "12 месяцев")
                             + " · SumFirst=" + sumFirst
                             + " · branchColumn="
-                            + ImpIpgLoadLogContext.esc(nullToDash(monf.iilmBranchColumn())));
+                            + ImpIpgLoadLogContext.esc(nullToDash(monf.iilmBranchColumn()))
+                            + " · codeColumn="
+                            + ImpIpgLoadLogContext.esc(nullToDash(codeColParam))
+                            + " · nameColumn="
+                            + ImpIpgLoadLogContext.esc(nullToDash(nameColParam)));
+            if (codeColParam == null || codeColParam.isBlank()) {
+                logCtx.append(WARNING, PARSE, PARSE_SHEET,
+                        "codeColumn не задан — автопоиск якоря «Код…» (ADR 016)");
+            }
             logCtx.endSpan(paramsSpan, SUCCESS, PARSE, PARSE_SHEET, "Параметры");
 
             List<ImpIpgLoadMonfSh> schemes = stagingService.listShByMonf(monfKey);
@@ -164,6 +175,8 @@ public class ImpIpgLoadMonfParseService {
                     quarter,
                     sumFirst,
                     monf.iilmBranchColumn(),
+                    codeColParam,
+                    nameColParam,
                     windows,
                     new WindowStagingCallbacks() {
                         @Override
@@ -338,7 +351,9 @@ public class ImpIpgLoadMonfParseService {
                         monf.iilmQuarter(),
                         monf.iilmSumFirst(),
                         monf.iilmNote(),
-                        monf.iilmBranchColumn());
+                        monf.iilmBranchColumn(),
+                        monf.iilmCodeColumn(),
+                        monf.iilmNameColumn());
             }
 
             ImpIpgMonfStageLog.endActive(

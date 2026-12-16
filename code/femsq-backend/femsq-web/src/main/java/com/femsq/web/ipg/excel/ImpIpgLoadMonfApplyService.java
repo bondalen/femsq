@@ -27,8 +27,10 @@ import com.femsq.database.service.ImpIpgLoadService;
 import com.femsq.database.service.IpgUtPlService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.logging.Level;
@@ -261,8 +263,44 @@ public class ImpIpgLoadMonfApplyService {
         if (bulkOk) {
             MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
             Set<Integer> partKeys = new HashSet<>(filter.effectivePartWhitelist());
+            boolean scoped = filter.mode() != MonfStcFilterProfile.Mode.ALL;
+            // CM: после ALL→TRIPLET/CUSTOM —
+            // 1) снести LmMn вне whitelist ∪ {212};
+            // 2) у пунктов с PART в bulk — снести whitelist-статьи, не писавшиеся в этом Apply
+            //    (иначе stale 195 после смены фильтра, когда в Excel PART только 172/187).
+            if (scoped && !partKeys.isEmpty()) {
+                Set<Integer> keep = new HashSet<>(partKeys);
+                keep.add(212);
+                Set<Integer> touched = new HashSet<>();
+                Map<Integer, Set<Integer>> writtenByPn = new HashMap<>();
+                for (IpgUtPlMonthSeriesWrite w : bulk) {
+                    touched.add(w.ipgpKey());
+                    writtenByPn
+                            .computeIfAbsent(w.ipgpKey(), ignored -> new HashSet<>())
+                            .add(w.stCost());
+                }
+                int purged = utPlService.deleteLmMnOutsideKeepStc(utPlKey, touched, keep);
+                int purgedStalePart = 0;
+                for (Map.Entry<Integer, Set<Integer>> e : writtenByPn.entrySet()) {
+                    boolean hasPart = e.getValue().stream().anyMatch(partKeys::contains);
+                    if (!hasPart) {
+                        continue;
+                    }
+                    Set<Integer> keepWritten = new HashSet<>(e.getValue());
+                    keepWritten.add(212);
+                    purgedStalePart += utPlService.deleteLmMnOutsideKeepStc(
+                            utPlKey, Set.of(e.getKey()), keepWritten);
+                }
+                if (purged + purgedStalePart > 0) {
+                    logCtx.append(INFO, MERGE, MERGE_STATS,
+                            "CM purge · вне фильтра " + purged
+                                    + " · stale PART " + purgedStalePart
+                                    + " · пунктов " + touched.size());
+                }
+            }
             List<IpgUtPlPnLmMnCell> cells = utPlService.listLmMnByPlan(utPlKey);
-            MonfMonthPartAxisGate.Result monthAxis = MonfMonthPartAxisGate.evaluate(cells, partKeys);
+            MonfMonthPartAxisGate.Result monthAxis = MonfMonthPartAxisGate.evaluate(
+                    cells, partKeys, scoped);
             boolean monthWarn = monthAxis.mismatchMonths() > 0;
             String monthSpan = logCtx.beginSpan(
                     monthWarn ? WARNING : INFO, MERGE, MERGE_START, "Месяц×PART (C-m)");

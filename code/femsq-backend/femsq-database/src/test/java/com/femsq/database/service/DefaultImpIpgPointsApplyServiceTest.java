@@ -194,6 +194,129 @@ class DefaultImpIpgPointsApplyServiceTest {
         assertTrue(ipgDao.created.isEmpty());
     }
 
+    /** §3.8: одиночная безденежная строка — не создаём ipgPn. */
+    @Test
+    void skipEmptyMonetaryDoesNotCreatePn() {
+        prepareHappyPath();
+        String emptyCtx = "{\"cstAgPn\":\"051-1\",\"nnn\":\"1\",\"ttl\":0,\"work\":0,\"equip\":0,\"others\":0}";
+        loadDao.rows = List.of(
+                new ImpIpgRow(1, 8, 1, "S", "sec", null, 55, "{}"),
+                new ImpIpgRow(10, 8, 2, "L", "leaf", 1, null, emptyCtx));
+
+        ImpIpgPointsApplyResult result = service.apply(8, null, false);
+
+        assertTrue(result.ready());
+        assertEquals(0, result.appliedCount());
+        assertTrue(ipgDao.created.isEmpty());
+        assertTrue(result.logHtml().contains(DefaultImpIpgPointsApplyService.SKIP_EMPTY));
+    }
+
+    /** §3.8: 1 денежная + пустой повтор того же кода → одна запись. */
+    @Test
+    void dedupEmptyKeepsSingleMonetary() {
+        loadDao.load = sampleLoad(8, 27);
+        String money = "{\"cstAgPn\":\"051-1\",\"nnn\":\"67\",\"ttl\":0.471,\"work\":0.471,\"equip\":0,\"others\":0}";
+        String empty = "{\"cstAgPn\":\"051-1\",\"nnn\":\"487\"}";
+        loadDao.rows = List.of(
+                new ImpIpgRow(1, 8, 1, "S", "sec", null, 55, "{}"),
+                new ImpIpgRow(10, 8, 2, "L", "leaf-m", 1, null, money),
+                new ImpIpgRow(11, 8, 3, "L", "leaf-e", 1, null, empty));
+        cstDao.byCode.put("051-1", new CstAgPn(1001, 200, "051-1", null));
+        sti.result = new ImpIpgStiInheritResult(
+                8, 27, 2, 2, 0, true, List.of(), List.of(),
+                List.of(
+                        new ImpIpgStiInheritLeaf(10, 2, "leaf-m", 1, 55, null),
+                        new ImpIpgStiInheritLeaf(11, 3, "leaf-e", 1, 55, null)));
+        sh.result = new ImpIpgShResolveResult(
+                8, 27, null, 2, 2, 0, 0, 2, 0, true, List.of(), List.of(),
+                List.of(
+                        new ImpIpgShResolveLeaf(
+                                10, 2, "leaf-m", "051-1", 4, ImpIpgShResolveSource.DEFAULT_4, null),
+                        new ImpIpgShResolveLeaf(
+                                11, 3, "leaf-e", "051-1", 4, ImpIpgShResolveSource.DEFAULT_4, null)));
+        ipgDao.nextKey = 501;
+
+        ImpIpgPointsApplyResult result = service.apply(8, null, false);
+
+        assertTrue(result.ready());
+        assertEquals(1, result.appliedCount());
+        assertEquals(1, ipgDao.created.size());
+        assertEquals(67, ipgDao.created.get(0).ipgpNum());
+        assertTrue(result.logHtml().contains(DefaultImpIpgPointsApplyService.SKIP_EMPTY));
+    }
+
+    /** §3.8: ≥2 денежных без покрытия → ERROR, ничего не пишем. */
+    @Test
+    void multiMonetaryWithoutCoverageErrors() {
+        loadDao.load = sampleLoad(8, 27);
+        String a = "{\"cstAgPn\":\"051-1\",\"nnn\":\"1\",\"ttl\":10,\"work\":10,\"equip\":0,\"others\":0}";
+        String b = "{\"cstAgPn\":\"051-1\",\"nnn\":\"2\",\"ttl\":20,\"work\":20,\"equip\":0,\"others\":0}";
+        loadDao.rows = List.of(
+                new ImpIpgRow(1, 8, 1, "S", "sec", null, 55, "{}"),
+                new ImpIpgRow(10, 8, 2, "L", "leaf-a", 1, null, a),
+                new ImpIpgRow(11, 8, 3, "L", "leaf-b", 1, null, b));
+        cstDao.byCode.put("051-1", new CstAgPn(1001, 200, "051-1", null));
+        sti.result = new ImpIpgStiInheritResult(
+                8, 27, 2, 2, 0, true, List.of(), List.of(),
+                List.of(
+                        new ImpIpgStiInheritLeaf(10, 2, "leaf-a", 1, 55, null),
+                        new ImpIpgStiInheritLeaf(11, 3, "leaf-b", 1, 55, null)));
+        sh.result = new ImpIpgShResolveResult(
+                8, 27, null, 2, 2, 0, 0, 2, 0, true, List.of(), List.of(),
+                List.of(
+                        new ImpIpgShResolveLeaf(
+                                10, 2, "leaf-a", "051-1", 4, ImpIpgShResolveSource.DEFAULT_4, null),
+                        new ImpIpgShResolveLeaf(
+                                11, 3, "leaf-b", "051-1", 4, ImpIpgShResolveSource.DEFAULT_4, null)));
+
+        ImpIpgPointsApplyResult result = service.apply(8, null, false);
+
+        assertFalse(result.ready());
+        assertEquals(0, result.appliedCount());
+        assertTrue(ipgDao.created.isEmpty());
+        assertEquals(2, result.problemRowIds().size());
+        assertTrue(result.errors().stream()
+                .allMatch(e -> e.contains(DefaultImpIpgPointsApplyService.ERR_DUP_CSTAGPN_MONEY)));
+    }
+
+    /** §3.8: после ручных ipgPn со схемами lim-match снимает ERROR. */
+    @Test
+    void multiMonetaryLimMatchSkipsWithoutError() {
+        loadDao.load = sampleLoad(8, 27);
+        String a = "{\"cstAgPn\":\"051-1\",\"nnn\":\"1\",\"ttl\":10,\"work\":10,\"equip\":0,\"others\":0}";
+        String b = "{\"cstAgPn\":\"051-1\",\"nnn\":\"2\",\"ttl\":20,\"work\":20,\"equip\":0,\"others\":0}";
+        loadDao.rows = List.of(
+                new ImpIpgRow(1, 8, 1, "S", "sec", null, 55, "{}"),
+                new ImpIpgRow(10, 8, 2, "L", "leaf-a", 1, null, a),
+                new ImpIpgRow(11, 8, 3, "L", "leaf-b", 1, null, b));
+        cstDao.byCode.put("051-1", new CstAgPn(1001, 200, "051-1", null));
+        sti.result = new ImpIpgStiInheritResult(
+                8, 27, 2, 2, 0, true, List.of(), List.of(),
+                List.of(
+                        new ImpIpgStiInheritLeaf(10, 2, "leaf-a", 1, 55, null),
+                        new ImpIpgStiInheritLeaf(11, 3, "leaf-b", 1, 55, null)));
+        sh.result = new ImpIpgShResolveResult(
+                8, 27, null, 2, 2, 0, 0, 2, 0, true, List.of(), List.of(),
+                List.of(
+                        new ImpIpgShResolveLeaf(
+                                10, 2, "leaf-a", "051-1", 4, ImpIpgShResolveSource.DEFAULT_4, null),
+                        new ImpIpgShResolveLeaf(
+                                11, 3, "leaf-b", "051-1", 4, ImpIpgShResolveSource.DEFAULT_4, null)));
+        ipgDao.existingPns = List.of(
+                pnWithSm(101, 27, 1001, "051-1", 1,
+                        new BigDecimal("10"), new BigDecimal("10"), BigDecimal.ZERO, BigDecimal.ZERO),
+                pnWithSm(102, 27, 1001, "051-1", 2,
+                        new BigDecimal("20"), new BigDecimal("20"), BigDecimal.ZERO, BigDecimal.ZERO));
+
+        ImpIpgPointsApplyResult result = service.apply(8, null, false);
+
+        assertTrue(result.ready());
+        assertEquals(0, result.appliedCount());
+        assertEquals(2, result.skippedAlreadyCount());
+        assertTrue(ipgDao.created.isEmpty());
+        assertTrue(result.logHtml().contains(DefaultImpIpgPointsApplyService.SKIP_LIM_MATCH));
+    }
+
     @Test
     void extractHelpersFromCtx() {
         String ctx = "{\"nnn\":\"12\",\"ttl\":16423.18,\"work\":1,\"equip\":2,\"others\":3,"
@@ -250,8 +373,15 @@ class DefaultImpIpgPointsApplyServiceTest {
     }
 
     private static IpgPn pn(int key, int ipg, int cstKey, String code, int sh) {
+        return pnWithSm(key, ipg, cstKey, code, sh,
+                BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    private static IpgPn pnWithSm(
+            int key, int ipg, int cstKey, String code, int sh,
+            BigDecimal ttl, BigDecimal wrk, BigDecimal equ, BigDecimal oth) {
         return new IpgPn(key, ipg, 1, cstKey, code, "cst", "og",
-                BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                ttl, wrk, equ, oth,
                 null, null, null, null, sh, "Не определена");
     }
 

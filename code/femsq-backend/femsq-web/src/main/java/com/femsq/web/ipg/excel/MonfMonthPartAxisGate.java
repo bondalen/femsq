@@ -12,9 +12,11 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Gate §6.7.x: ∀ месяц m ∈ 1…12: Σ PART(m) == LmMn@212(m) (после {@code roundMln}).
+ * Gate §6.7.x: ∀ месяц m ∈ 1…12 сверка Σ PART(m) vs LmMn@212(m) (после {@code roundMln}).
  *
  * <p>Матрица статья×месяц — не в UI покрытия; сверка в Compare / post-Apply.
+ * При scoped-фильтре (TRIPLET/CUSTOM) полный 212 может превышать Σ whitelist —
+ * режим {@code scopedAllowSurplus}: mismatch только если ΣPART &gt; @212.
  */
 public final class MonfMonthPartAxisGate {
 
@@ -56,12 +58,26 @@ public final class MonfMonthPartAxisGate {
     }
 
     /**
-     * Проверка ячеек LmMn плана.
+     * Проверка ячеек LmMn плана (строгий ==, как ALL).
      *
      * @param cells    все ячейки плана (или одного UtPlP)
      * @param partKeys ключи PART; {@code null}/пусто → все stCost ≠ 212
      */
     public static Result evaluate(List<IpgUtPlPnLmMnCell> cells, Set<Integer> partKeys) {
+        return evaluate(cells, partKeys, false);
+    }
+
+    /**
+     * Проверка ячеек LmMn плана.
+     *
+     * @param cells               все ячейки плана
+     * @param partKeys            ключи PART; пусто → все ≠ 212
+     * @param scopedAllowSurplus  true → 212≥ΣPART ок; mismatch только ΣPART&gt;212
+     */
+    public static Result evaluate(
+            List<IpgUtPlPnLmMnCell> cells,
+            Set<Integer> partKeys,
+            boolean scopedAllowSurplus) {
         Objects.requireNonNull(cells, "cells");
         Set<Integer> parts = normalizePartKeys(partKeys);
 
@@ -112,7 +128,10 @@ public final class MonfMonthPartAxisGate {
                     continue;
                 }
                 any = true;
-                if (sum212.compareTo(sumParts) != 0) {
+                boolean monthOk = scopedAllowSurplus
+                        ? sumParts.compareTo(sum212) <= 0
+                        : sum212.compareTo(sumParts) == 0;
+                if (!monthOk) {
                     allOk = false;
                     mismatchMonths++;
                     BigDecimal delta = FemsqMoney.roundMln(sum212.subtract(sumParts));

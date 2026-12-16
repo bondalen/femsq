@@ -4,7 +4,8 @@
 **Опора:** [LdM Monf](./26-1127-c2-o6-ldm-monf.md) · [decomp](./26-1130-c2-ldm-decomp-graph.md) · Access `ipgLdMnRslt*` / `ipg>LdM_t>Rslt*`  
 **Связь:** §6.7 `compareImpIpgLoadMonf` остаётся **per-Monf** (после Apply); §6.11 — **сессионный** обзор покрытия UtPlP ↔ Monf (аналог Access Rslt / RsltGr).
 
-**Статус:** 🔶 in-progress — контракт ✅ · **6.11.1–.3 MVP ✅** · **6.11.4** 🔶 · **6.11.5 ✅** · 014/multi TBD
+**Статус:** 🔶 in-progress — контракт ✅ · **6.11.1–.3 MVP ✅** · **6.11.4** 🔶 · **6.11.5–.6 ✅** · **6.11.7 ☐** (split) · 014/multi TBD  
+**ADR:** [015](../../../../../project/decisions/015-ldm-scheme-split-coverage-agsh.md) · [scheme-split](./26-1216-c2-ldm-scheme-split.md)
 
 ---
 
@@ -67,6 +68,8 @@
 | **6.11.3** | UI панель «Покрытие» + фильтр + lazy | ✅ 2026-12-15 · кнопка + «только проблемы» |
 | **6.11.4** | Smoke 014/051 + фиксация; хвост multi-Monf | 🔶 **051** re-Apply 2026-12-15 (ниже) · **014**/multi TBD |
 | **6.11.5** | Оси T/C + `sitePass` в зерне покрытия | ✅ 2026-12-15 · pass = **`== 0`** после `roundMln`; UI колонки + фильтр «без зачёта»; матрица статья×месяц — §6.7.x |
+| **6.11.6** | Сводка **агент × схема** (аналог Access `ipgLdMnRsltGrAgSh` / `ipgLdM_rsltGrSchAg`) + контроль остатка **`ipgpSh=4`** на вкладке «Покрытие» | ✅ 2026-12-16 · GQL `agShRows` / stub* · UI «Агент×схема» · ADR 015 |
+| **6.11.7** | LdM **split** stub/`sh=4` → реальные схемы при Apply (эталон 2384/2669) | ☐ · [scheme-split](./26-1216-c2-ldm-scheme-split.md) |
 
 ### 6.11.4 re-smoke 051 (2026-12-15, после cost-role fix)
 
@@ -103,8 +106,13 @@
 
 | Дата | Изменение |
 |------|-----------|
+| 2026-12-16 | **fail taxonomy MVP**: ipgPn≡cstAgPn+схема; 051- N476/P409/F67; note `26-1216-c2-ldm-coverage-fail-taxonomy` |
+| 2026-12-16 | **filter-aware C**: `axisCBlocksPass` только **ALL**; scoped (TRIPLET\|CUSTOM\|…) — C не блокирует sitePass; re-Apply problems=[]; Compare C-m **413**/413; sitePass **409**/413 (G-ip×3 + ε7235) |
 | 2026-12-15 | **dual Σ + foreign PART**: sitePass **051-** **410**/413; хвост 3 = G-ip/TRIPLET (0618/0961/1182) |
 | 2026-12-15 | **Q-fix C** после Apply: sitePass **051-** **405**/413 (+6 ulp); C− **5** struct · δ Sm **6**; C-m 408/413 |
+| 2026-12-16 | **§6.11.6 UI**: подвкладки «Зерно» / «Агент×схема» (свои фильтры; без общего toggle) |
+| 2026-12-16 | **§6.11.6 ✅**: GQL `agShRows` / `stubSchemePointCount` / `stubAfterPlanCount`; UI toggle Зерно\|Агент×схема; smoke monf3 agSh=37 · stub=0; unit 5/5; план 0.16.136 |
+| 2026-12-16 | **§6.11.6–.7 заведены**: аналог Access GrAgSh на «Покрытие» + split stub→схемы; ADR 015 · note `26-1216-c2-ldm-scheme-split` · план 0.16.135 |
 | 2026-12-15 | **§6.11.5 ✅**: `sumLm212`/`sumParts`/`axisTOk`/`axisCOk`/`sitePass`; smoke **051-** зачёт 399/413 (дыры 63 · δ Sm 6 · C− 11); full sitePassCount=399 |
 | 2026-12-15 | **I-block sticky blockHard fix** → Apply 412/414; покрытие **051-** 476/413/63/407/6 (full 663/413/250); Compare T413 Ex412 G407; next **6.11.5** |
 | 2026-12-15 | **6.11.4 re-Apply 051** после cost-role fix: Apply 55/56 (blockHard≈358); покрытие 663/413/250/407/6; Compare T413 Ex55 G407 PART977 C408; WBS **6.11.5** (sitePass / ==0) |

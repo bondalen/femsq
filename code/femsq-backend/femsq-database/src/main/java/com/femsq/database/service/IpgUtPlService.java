@@ -126,4 +126,12 @@ public interface IpgUtPlService {
      * @return число месяцев, где применено QUANTUM_FIX
      */
     int quantumFixLmMnAxisC(int plKey);
+
+    /**
+     * После scoped Apply (TRIPLET/CUSTOM): удалить LmMn вне keep-статей у затронутых пунктов.
+     *
+     * @return число удалённых ячеек
+     */
+    int deleteLmMnOutsideKeepStc(
+            int plKey, java.util.Collection<Integer> ipgpKeys, java.util.Set<Integer> keepStc);
 }

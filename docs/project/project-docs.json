@@ -6,7 +6,7 @@
       "description": "Cистема работы с контрагентами и объектами при капитальном строительстве на основе БД MS SQL Server FEMSQ (Fish Eye MS SQL Server)",
       "author": "Александр",
       "created": "2025-10-08",
-      "lastUpdated": "2026-12-02",
+      "lastUpdated": "2026-12-16",
       "status": "in_progress",
       "repository": "https://github.com/bondalen/femsq.git",
       "license": "MIT",
@@ -17,7 +17,7 @@
       ],
       "documentationRules": "docs/project-documentation-rules.md",
       "updatedBy": "Александр",
-      "updateReason": "0096 completed: P-2026-11-27-002 resolved; C2 O2 unblocked"
+      "updateReason": "P-2026-12-16-001 + ADR 015: LdM scheme-split / Coverage GrAgSh (sh=4)"
     },
     "architecture": {
       "type": "full-stack",
@@ -935,6 +935,24 @@
       }
     ],
     "problems": [
+      {
+        "id": "P-2026-12-16-001",
+        "title": "LdM: stub ipgpSh=4 и Σ окон ИД+АД в один ipgPn; нет покрытия агент×схема (Access GrAgSh)",
+        "status": "open",
+        "discovered": "2026-12-16",
+        "lastUpdated": "2026-12-16",
+        "description": "Годовая ИП без схемы → заглушка ipgpSh=4. LdM окна ИД/АД сейчас часто матчятся в один ipgPn (эталон 2384/2669: lim = Σ, ось схемы теряется). На вкладке «Покрытие» нет аналога Access ipgLdMnRsltGrAgSh / ipgLdM_rsltGrSchAg (контроль остатка схемы 4 после помесячных планов). Решение 015: split при LdM + сводка агент×схема на «Покрытие» (§6.11.6–.11.7).",
+        "impact": "high",
+        "workaround": "До split: Σ lim верна арифметически; отчёты/_2606 по схемам для dual-окон ненадёжны. Контроль sh=4 — вручную SQL.",
+        "links": {
+          "decision": "docs/project/decisions/015-ldm-scheme-split-coverage-agsh.md",
+          "note": "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-scheme-split.md",
+          "taxonomy": "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
+          "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+          "task": "0081",
+          "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+        }
+      },
       {
         "id": "P-2026-11-27-002",
         "title": "_2606: @stCostNet ошибочно получает IPG-net (ipgcStNetIpg), не cost-net",

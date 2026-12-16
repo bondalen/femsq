@@ -25,6 +25,10 @@ export interface ImpIpgLoadMonfDto {
   stcFilter?: string | null;
   /** §6.9.3: якорь колонки филиала; пусто = не читать. */
   branchColumn?: string | null;
+  /** §6.6.9.9: колонка кода (AF|32|заголовок); пусто = авто. */
+  codeColumn?: string | null;
+  /** §6.6.9.9: колонка имени/stCost; пусто = code+1. */
+  nameColumn?: string | null;
 }
 
 /** Ввод создания. */
@@ -39,6 +43,8 @@ export interface CreateImpIpgLoadMonfInput {
   sumFirst?: number | null;
   note?: string | null;
   branchColumn?: string | null;
+  codeColumn?: string | null;
+  nameColumn?: string | null;
 }
 
 /** Ввод обновления. */
@@ -52,6 +58,8 @@ export interface UpdateImpIpgLoadMonfInput {
   sumFirst?: number | null;
   note?: string | null;
   branchColumn?: string | null;
+  codeColumn?: string | null;
+  nameColumn?: string | null;
 }
 
 /** Строка staging parse (§6.5). */
@@ -116,6 +124,8 @@ const MONF_FIELDS = `
   logHtml
   stcFilter
   branchColumn
+  codeColumn
+  nameColumn
 `;
 
 const UPDATE_MONF_STC_FILTER = gql`
@@ -349,6 +359,7 @@ export interface ImpIpgMonfCoverageRowDto {
   ipgpKey: number;
   code: string;
   name?: string | null;
+  agentName: string;
   schemeKey: number;
   schemeName?: string | null;
   smTtl?: number | null;
@@ -361,9 +372,29 @@ export interface ImpIpgMonfCoverageRowDto {
   axisTOk?: boolean | null;
   axisCOk?: boolean | null;
   sitePass: boolean;
+  /** Taxonomy: MISS_SIBLING_PASS | MISS_ALONE | PASSPORT | GIP | DELTA_OTHER */
+  failClass?: string | null;
+  /** Контур N_excel: (code, scheme) в ROOT staging. */
+  inExcel: boolean;
 }
 
-/** Итог §6.11 / §6.11.5 покрытия (вариант A). */
+/** Сводка §6.11.6 агент×схема (Access GrAgSh). */
+export interface ImpIpgMonfCoverageAgShRowDto {
+  agentName: string;
+  schemeKey: number;
+  schemeName?: string | null;
+  pointCount: number;
+  coveredCount: number;
+  missingCount: number;
+  sitePassCount: number;
+  sumSmTtl?: number | null;
+  sumUtPlLim?: number | null;
+  diffSm?: number | null;
+  stubScheme: boolean;
+  stubAfterPlan: boolean;
+}
+
+/** Итог §6.11 / §6.11.5–.6 покрытия (зерно + GrAgSh). */
 export interface ImpIpgMonfCoverageResultDto {
   monfKey: number;
   utPlKey: number;
@@ -374,7 +405,14 @@ export interface ImpIpgMonfCoverageResultDto {
   okCount: number;
   deltaCount: number;
   sitePassCount: number;
+  stubSchemePointCount: number;
+  stubAfterPlanCount: number;
+  excelRowCount: number;
+  excelSitePassCount: number;
+  /** PASSPORT ∧ inExcel — очередь паспортов (Sm null). */
+  excelPassportCount: number;
   rows: ImpIpgMonfCoverageRowDto[];
+  agShRows: ImpIpgMonfCoverageAgShRowDto[];
 }
 
 const COMPARE_IMP_IPG_LOAD_MONF = gql`
@@ -622,10 +660,16 @@ const IMP_IPG_LOAD_MONF_COVERAGE = gql`
       okCount
       deltaCount
       sitePassCount
+      stubSchemePointCount
+      stubAfterPlanCount
+      excelRowCount
+      excelSitePassCount
+      excelPassportCount
       rows {
         ipgpKey
         code
         name
+        agentName
         schemeKey
         schemeName
         smTtl
@@ -638,6 +682,22 @@ const IMP_IPG_LOAD_MONF_COVERAGE = gql`
         axisTOk
         axisCOk
         sitePass
+        failClass
+        inExcel
+      }
+      agShRows {
+        agentName
+        schemeKey
+        schemeName
+        pointCount
+        coveredCount
+        missingCount
+        sitePassCount
+        sumSmTtl
+        sumUtPlLim
+        diffSm
+        stubScheme
+        stubAfterPlan
       }
     }
   }

@@ -14,8 +14,9 @@ import java.util.Objects;
  * Отбор строк staging к set-based MERGE UtPlP/LmMn@212 (C2 §6.6.7).
  *
  * <p>Кандидаты: ROOT + {@code ipgPn} + без {@code mergedInto} + без {@code blockHard} + без
- * {@code stcKey}. При нескольких строках на один {@code ipgPn} (АД/ИД dual) — <strong>Σ</strong>
+ * {@code stcKey}. При нескольких строках на один {@code ipgPn} — <strong>Σ</strong>
  * limYear/M/Q (как Sm); носитель = min excelRow; свёртка в лог.
+ * После §6.11.7 dual ИД/АД получают разные {@code ipgPn} — Σ по схемам не срабатывает.
  */
 public final class MonfStagingWriteSelector {
 

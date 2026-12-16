@@ -7,8 +7,10 @@ import com.femsq.database.model.IpgUtPlPnLmMnCell;
 import com.femsq.database.model.IpgUtPlPnLmMnStcSum;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * DAO планов UtPl / UtPlP / LmMn (C2 O2 §4.2).
@@ -108,4 +110,14 @@ public interface IpgUtPlDao {
      * @param writes нормализованные серии (порядок сохраняется)
      */
     void writeMonthSeriesBatch(int plKey, List<IpgUtPlMonthSeriesWrite> writes);
+
+    /**
+     * Удаляет LmMn затронутых пунктов вне keep-статей (после ALL→TRIPLET / CUSTOM).
+     *
+     * @param plKey    план UtPl
+     * @param ipgpKeys пункты ИП, затронутые Apply
+     * @param keepStc  допустимые stCost (обычно whitelist PART ∪ {212})
+     * @return число удалённых ячеек
+     */
+    int deleteLmMnOutsideKeepStc(int plKey, Collection<Integer> ipgpKeys, Set<Integer> keepStc);
 }

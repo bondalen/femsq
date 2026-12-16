@@ -56,7 +56,7 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
     private String selectCols() {
         return "SELECT iilmKey, iilmLoad, iilmUtPl, iilmNm, iilmFilePath, iilmSheet,"
                 + " iilmLimColumn, iilmQuarter, iilmSumFirst, iilmNote, iilmCreated, iilmResults,"
-                + " iilmStcFilter, iilmBranchColumn"
+                + " iilmStcFilter, iilmBranchColumn, iilmCodeColumn, iilmNameColumn"
                 + " FROM " + q("impIpgLoadMonf");
     }
 
@@ -78,7 +78,7 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
     public List<ImpIpgLoadMonf> findByIpg(int ipgKey) {
         String sql = "SELECT m.iilmKey, m.iilmLoad, m.iilmUtPl, m.iilmNm, m.iilmFilePath, m.iilmSheet,"
                 + " m.iilmLimColumn, m.iilmQuarter, m.iilmSumFirst, m.iilmNote, m.iilmCreated, m.iilmResults,"
-                + " m.iilmStcFilter, m.iilmBranchColumn"
+                + " m.iilmStcFilter, m.iilmBranchColumn, m.iilmCodeColumn, m.iilmNameColumn"
                 + " FROM " + q("impIpgLoadMonf") + " m"
                 + " INNER JOIN " + q("impIpgLoad") + " l ON l.iilKey = m.iilmLoad"
                 + " WHERE l.iilIpg = ? ORDER BY m.iilmKey DESC";
@@ -123,11 +123,14 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
             boolean quarter,
             Integer sumFirst,
             String note,
-            String branchColumn) {
+            String branchColumn,
+            String codeColumn,
+            String nameColumn) {
         String sql = "INSERT INTO " + q("impIpgLoadMonf")
                 + " (iilmLoad, iilmUtPl, iilmNm, iilmFilePath, iilmSheet, iilmLimColumn,"
-                + " iilmQuarter, iilmSumFirst, iilmNote, iilmBranchColumn)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + " iilmQuarter, iilmSumFirst, iilmNote, iilmBranchColumn,"
+                + " iilmCodeColumn, iilmNameColumn)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             statement.setInt(1, loadKey);
@@ -140,6 +143,8 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
             setNullableInt(statement, 8, sumFirst);
             setNullableString(statement, 9, note);
             setNullableString(statement, 10, branchColumn);
+            setNullableString(statement, 11, codeColumn);
+            setNullableString(statement, 12, nameColumn);
             statement.executeUpdate();
             int key = readGeneratedKey(statement);
             log.info(() -> "insertMonf iilmKey=" + key + " load=" + loadKey);
@@ -162,10 +167,13 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
             boolean quarter,
             Integer sumFirst,
             String note,
-            String branchColumn) {
+            String branchColumn,
+            String codeColumn,
+            String nameColumn) {
         String sql = "UPDATE " + q("impIpgLoadMonf")
                 + " SET iilmUtPl = ?, iilmNm = ?, iilmFilePath = ?, iilmSheet = ?, iilmLimColumn = ?,"
-                + " iilmQuarter = ?, iilmSumFirst = ?, iilmNote = ?, iilmBranchColumn = ?"
+                + " iilmQuarter = ?, iilmSumFirst = ?, iilmNote = ?, iilmBranchColumn = ?,"
+                + " iilmCodeColumn = ?, iilmNameColumn = ?"
                 + " WHERE iilmKey = ?";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -178,7 +186,9 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
             setNullableInt(statement, 7, sumFirst);
             setNullableString(statement, 8, note);
             setNullableString(statement, 9, branchColumn);
-            statement.setInt(10, iilmKey);
+            setNullableString(statement, 10, codeColumn);
+            setNullableString(statement, 11, nameColumn);
+            statement.setInt(12, iilmKey);
             int updated = statement.executeUpdate();
             if (updated == 0) {
                 throw new DaoException("impIpgLoadMonf не найден: " + iilmKey);
@@ -257,7 +267,9 @@ public class JdbcImpIpgLoadMonfDao implements ImpIpgLoadMonfDao {
                 createdAt,
                 resultSet.getString("iilmResults"),
                 resultSet.getString("iilmStcFilter"),
-                resultSet.getString("iilmBranchColumn"));
+                resultSet.getString("iilmBranchColumn"),
+                resultSet.getString("iilmCodeColumn"),
+                resultSet.getString("iilmNameColumn"));
     }
 
     @Override

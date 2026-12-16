@@ -21,5 +21,9 @@ public record ImpIpgLoadMonfDto(
         /** Профиль PART: ALL|TRIPLET|CUSTOM:… (null=ALL). */
         String stcFilter,
         /** Якорь колонки филиала; null/blank = не читать (§6.9.3). */
-        String branchColumn) {
+        String branchColumn,
+        /** Колонка кода стройки (§6.6.9.9); null = автопоиск. */
+        String codeColumn,
+        /** Колонка имени/stCost (§6.6.9.9); null = code+1. */
+        String nameColumn) {
 }

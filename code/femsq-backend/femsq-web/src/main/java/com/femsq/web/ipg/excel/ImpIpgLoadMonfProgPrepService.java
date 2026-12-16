@@ -590,7 +590,12 @@ public class ImpIpgLoadMonfProgPrepService {
                 windows.add(new int[] {agg.iilmaStart(), agg.iilmaEnd(), agg.iilmaKey()});
             }
             List<AggExtractLine> extracted = parser.extractAggCostWindows(
-                    path, monf.iilmSheet(), limColumn, windows);
+                    path,
+                    monf.iilmSheet(),
+                    limColumn,
+                    monf.iilmCodeColumn(),
+                    monf.iilmNameColumn(),
+                    windows);
             extractedCount = extracted.size();
             List<MonfAggCostStamp.AggDraft> drafts = new ArrayList<>(extracted.size());
             for (AggExtractLine line : extracted) {
@@ -1360,6 +1365,9 @@ public class ImpIpgLoadMonfProgPrepService {
      * D — ipgPn для ROOT-носителей после G′ (§6.6.9.13.0.1). Доноры {@code merged_into} пропускаются.
      * В «Ход» — сводка корзины 2, не простыня {@code D row} (§6.6.9.13.4).
      *
+     * <p>§6.11.7: матч {@code (код, схема окна)}; перед штампом —
+     * {@link MonfSchemeSplitEnsure} (create недостающих sh + Sm ∝ lim).
+     *
      * @return число штампов + строки после D (в памяти)
      */
     private IpgStampResult stampIpgPn(
@@ -1372,6 +1380,38 @@ public class ImpIpgLoadMonfProgPrepService {
         String dSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "D Пункты ИП (ROOT)");
         List<IpgPn> points = leavesService.listPns(ipgKey);
         Map<String, List<IpgPn>> byCode = MonfIpgPnMatcher.indexByCode(points);
+        Map<Integer, Integer> monfShToScheme = new HashMap<>();
+        for (ImpIpgLoadMonfSh sh : stagingService.listShByMonf(monfKey)) {
+            monfShToScheme.put(sh.iilmsKey(), sh.iilmsScheme());
+        }
+
+        List<MonfSchemeSplitEnsure.RootWindow> rootWindows = new ArrayList<>();
+        for (ImpIpgLoadMonfRow row : rows) {
+            if (!isRootStampCandidate(row, costPool)) {
+                continue;
+            }
+            Integer scheme = monfShToScheme.get(row.iilmrSh());
+            rootWindows.add(new MonfSchemeSplitEnsure.RootWindow(
+                    row.iilmrCode().trim(),
+                    row.iilmrCstAgPn(),
+                    scheme,
+                    row.iilmrLimYear()));
+        }
+        MonfSchemeSplitEnsure.Result split = MonfSchemeSplitEnsure.ensure(
+                ipgKey, rootWindows, monfShToScheme, byCode, leavesService);
+        if (split.created() > 0 || split.updated() > 0) {
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                    ImpIpgLoadLogContext.esc("D scheme-split · кодов " + split.codesTouched()
+                            + " · create " + split.created()
+                            + " · update Sm " + split.updated()));
+            for (String line : split.logLines()) {
+                logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+            }
+            // Перечитать имена схем / код после create
+            points = leavesService.listPns(ipgKey);
+            byCode = MonfIpgPnMatcher.indexByCode(points);
+        }
+
         int ipg = 0;
         Map<Integer, ImpIpgLoadMonfRow> baseline = indexByKey(rows);
         List<ImpIpgLoadMonfRow> afterD = new ArrayList<>(rows.size());
@@ -1380,26 +1420,14 @@ public class ImpIpgLoadMonfProgPrepService {
         Map<String, Integer> dMissByCode = new LinkedHashMap<>();
         for (ImpIpgLoadMonfRow row : rows) {
             ImpIpgLoadMonfRow stamped = row;
-            String role = row.iilmrRole();
-            boolean costNamed = row.iilmrName() != null
-                    && costPool.names().contains(MonfCostNamedRoleFix.normalizeName(row.iilmrName()));
-            // Имена ∈ cost-пула и COST_FILTERED — не ROOT (Access: cost ≠ стройка)
-            boolean rootCandidate = row.iilmrMergedInto() == null
-                    && row.iilmrStcKey() == null
-                    && row.iilmrCstAgPn() != null
-                    && row.iilmrCode() != null
-                    && !row.iilmrCode().isBlank()
-                    && !"COST".equals(role)
-                    && !MonfCostPartBinder.ROLE_COST_FILTERED.equals(role)
-                    && !"DETAIL".equals(role)
-                    && !"SKIP".equals(role)
-                    && !costNamed;
-            if (rootCandidate) {
+            if (isRootStampCandidate(row, costPool)) {
                 String code = row.iilmrCode().trim();
+                Integer scheme = monfShToScheme.get(row.iilmrSh());
                 int before = dMissScratch.size();
                 String label = "D row " + row.iilmrExcelRow() + " " + code;
                 MonfIpgPnMatcher.Match match = MonfIpgPnMatcher.match(
                         code,
+                        scheme,
                         row.iilmrLimYear(),
                         byCode,
                         label,
@@ -1788,6 +1816,25 @@ public class ImpIpgLoadMonfProgPrepService {
                 row.iilmrRole(), row.iilmrMergedInto(), row.iilmrBlockHard(),
                 row.iilmrBlockStart(), row.iilmrBlockEnd(),
                 row.iilmrNote(), row.iilmrCreated());
+    }
+
+    /**
+     * Кандидат штампа D: ROOT-стройка (не COST / FILTERED / DETAIL / merged / cost-имя).
+     */
+    private static boolean isRootStampCandidate(ImpIpgLoadMonfRow row, CostPool costPool) {
+        String role = row.iilmrRole();
+        boolean costNamed = row.iilmrName() != null
+                && costPool.names().contains(MonfCostNamedRoleFix.normalizeName(row.iilmrName()));
+        return row.iilmrMergedInto() == null
+                && row.iilmrStcKey() == null
+                && row.iilmrCstAgPn() != null
+                && row.iilmrCode() != null
+                && !row.iilmrCode().isBlank()
+                && !"COST".equals(role)
+                && !MonfCostPartBinder.ROLE_COST_FILTERED.equals(role)
+                && !"DETAIL".equals(role)
+                && !"SKIP".equals(role)
+                && !costNamed;
     }
 
     private static ImpIpgLoadMonfRow withIpg(ImpIpgLoadMonfRow row, int ipgPn, String role) {

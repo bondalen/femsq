@@ -1171,7 +1171,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-15",
+            "lastUpdated": "2026-12-16",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1182,14 +1182,21 @@
               "UtPl",
               "ipg",
               "FishEye_prod_noM6",
-              "DEV"
+              "DEV",
+              "coverage-taxonomy",
+              "scheme-split"
             ],
             "links": {
               "projectDocsRefs": [
                 "docs/project/business-processes.md",
                 "docs/project/proposals/vba-analysis/c1-inventory/registry.md",
                 "docs/project/decisions/013-utpl-branch-multi-defer.md",
-                "docs/project/glossary.md"
+                "docs/project/decisions/015-ldm-scheme-split-coverage-agsh.md",
+                "docs/project/glossary.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-scheme-split.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1216-c2-o1-ipg-excel-to-db.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1124-c2-o1-excel-load-contract.md"
               ],
               "developmentTasks": [
                 "0081"
@@ -1200,6 +1207,434 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 §6.10.6.5 сквозной monf2 1→4 (success). № log-2026-12-16-016",
+                "log-attributes": {
+                  "id": "log-2026-12-16-016",
+                  "timestamp": "2026-12-16T14:30:00Z",
+                  "level": "success",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-61065-monf2-e2e.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§6.10.6.5 ✅: monf2 Parse29→Prep AggRow186→Apply6→Compare T/Ex/G/C 6/6; fix iilmarCode>64 (шапка AF); JAR 421; fSh restore 180…13233. План 0.16.147. Next 6.10.7/.9.",
+                  "details": "extractAggCostWindows null code>64; Dao clamp; smoke fSh 180…400; «Ход» L0 1–4."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §3.8 smoke sql_iii + UI Cursor (success). № log-2026-12-16-015",
+                "log-attributes": {
+                  "id": "log-2026-12-16-015",
+                  "timestamp": "2026-12-16T14:10:00Z",
+                  "level": "success",
+                  "effort": "2.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-o1-ipg-excel-to-db.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§3.8 ✅: JAR 420; ipg32/load13 sql_iii applied=573 skippedEmpty=90 zeroSm=0; UI Cursor Пункты=573 + dry-run skip=573; ipg30 −72 orphan zeroSm. Next LdM 6.10.6.4.",
+                  "details": "createInvestmentProgram 32; parse+reconcile+sti copy; GraphQL apply; browser Инвестпрограммы §3.8 smoke."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §3.8 money pre-pass Excel ИП (success). № log-2026-12-16-014",
+                "log-attributes": {
+                  "id": "log-2026-12-16-014",
+                  "timestamp": "2026-12-16T13:30:00Z",
+                  "level": "success",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-o1-ipg-excel-to-db.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1124-c2-o1-excel-load-contract.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§3.8.0–.3: алгоритм ipg-excel-to-db; контракт §5.9; BE SKIP_EMPTY/DUP/LIM_MATCH; unit 14/14. Smoke sql_iii (§3.8.4) отложен после panic ядра. План 0.16.145.",
+                  "details": "DefaultImpIpgPointsApplyService money pre-pass; lim-match 1:1 по Sm ε_q; безденежные не пишутся."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 N_excel accept + split copy ipgpNum (success). № log-2026-12-16-013",
+                "log-attributes": {
+                  "id": "log-2026-12-16-013",
+                  "timestamp": "2026-12-16T11:10:00Z",
+                  "level": "success",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-scheme-split.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "N_excel accept ✅ 414/393; PASSPORT×18+GIP×3; split create копирует ipgpNum донора; backfill 2384/2669. План 0.16.143. Next: лог 6.10.6.4.",
+                  "details": "MonfSchemeSplitEnsure.createPn(donor.ipgpNum); unit SplitEnsure+SmSplit+Matcher 7/7."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.9 explicit Monf code/name columns (success). № log-2026-12-16-012",
+                "log-attributes": {
+                  "id": "log-2026-12-16-012",
+                  "timestamp": "2026-12-16T10:20:00Z",
+                  "level": "success",
+                  "effort": "1.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/project/decisions/016-ldm-monf-explicit-code-name-columns.md",
+                      "docs/development/notes/sql/26-1216-imp-ipg-load-monf-code-name-columns/README.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§6.6.9.9 ✅ ADR 016: iilmCodeColumn/NameColumn; Parse+Agg; UI AF/AG; DDL noM6. План 0.16.142.",
+                  "details": "Суффикс _СМР в скрытом C не в контуре; оператор задаёт колонки; пусто→авто+WARN."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 coverage PASSPORT status for SM_NULL (success). № log-2026-12-16-011",
+                "log-attributes": {
+                  "id": "log-2026-12-16-011",
+                  "timestamp": "2026-12-16T09:35:00Z",
+                  "level": "success",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "PASSPORT UI ✅: failClass SM_NULL→PASSPORT; excelPassportCount; UI «passport»; Sm через accept lim. План 0.16.141.",
+                  "details": "Не автозаполняем ipgpSmTtl — очередь паспортов / корзина 2."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 coverage N_excel + failClass UI emit (success). № log-2026-12-16-010",
+                "log-attributes": {
+                  "id": "log-2026-12-16-010",
+                  "timestamp": "2026-12-16T09:30:00Z",
+                  "level": "success",
+                  "effort": "0.6h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "N_excel UI ✅: GQL failClass/inExcel/excelRowCount/excelSitePassCount; toggle «Контур Excel»; колонка класса; unit 7/7. План 0.16.140.",
+                  "details": "MonfCoverageFailTaxonomy + CoverageService annotate from ROOT staging; FE grain filter default on N_excel."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 coverage fail taxonomy verdicts + EPS/CM fix (success). № log-2026-12-16-009",
+                "log-attributes": {
+                  "id": "log-2026-12-16-009",
+                  "timestamp": "2026-12-16T09:15:00Z",
+                  "level": "success",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
+                      "docs/project/decisions/015-ldm-scheme-split-coverage-agsh.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Taxonomy ✅: N_excel=414; MISS_ALONE×31/MISS_SIB×14/GIP×3/SM_NULL×18→ACCEPT; EPS+CM FIXED; Apply purge stale PART. План 0.16.139.",
+                  "details": "Coverage exactEqual ≤ε_q; deleteLmMnOutsideKeepStc + stale PART not in bulk; 12721: 212≡ΣTRIPLET; 7235 lim rounded."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.11.7 Apply scheme-split UtPl smoke (success). № log-2026-12-16-008",
+                "log-attributes": {
+                  "id": "log-2026-12-16-008",
+                  "timestamp": "2026-12-16T09:05:00Z",
+                  "level": "success",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/project/decisions/015-ldm-scheme-split-coverage-agsh.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-scheme-split.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§6.11.7 ✅ Apply monf3: 414/414; 2384/2669 Sm≡UtPlLim (ID+AD); coverage sitePass×4 · stubAfterPlan=0. План 0.16.138.",
+                  "details": "UtPl 206: iuplpLim ID/AD раздельно. Coverage 665/433; agSh=37. Next: taxonomy N_excel / fail-вердикты."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.11.7 spike scheme-split Sm∝lim + matcher (success). № log-2026-12-16-007",
+                "log-attributes": {
+                  "id": "log-2026-12-16-007",
+                  "timestamp": "2026-12-16T09:00:00Z",
+                  "level": "success",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/project/decisions/015-ldm-scheme-split-coverage-agsh.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-scheme-split.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§6.11.7 spike+ProgPrep smoke ✅: Sm ∝ lim; Ensure create (code,sh); unit 11/11; monf3 2384/2669 → 2 ipgPn (SmTtl=lim окон). План 0.16.137.",
+                  "details": "MonfSchemeSmSplit / Ensure / matcher; ProgPrep id=3: create 14966(ID)/14967(ID), update AD 14380/13932. Next: Apply re-write UtPl на схемные ключи."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.11.6 Coverage GrAgSh agent×scheme UI/GQL (success). № log-2026-12-16-006",
+                "log-attributes": {
+                  "id": "log-2026-12-16-006",
+                  "timestamp": "2026-12-16T08:30:00Z",
+                  "level": "success",
+                  "effort": "1.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/project/decisions/015-ldm-scheme-split-coverage-agsh.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-scheme-split.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§6.11.6 ✅: покрытие агент×схема (Access GrAgSh). GQL agShRows + stub sh=4/stubAfterPlan; UI toggle Зерно|Агент×схема; unit 5/5; UI smoke monf3 agSh=37 stub=0. План 0.16.136.",
+                  "details": "Зерно GROUP BY cstapOgName×ipgpSh. Контроль stubAfterPlan = sh=4 ∧ UtPlP. Next: §6.11.7 split stub→схемы (эталон 2384/2669)."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 ADR 015 scheme-split + Покрытие GrAgSh / sh=4 (success). № log-2026-12-16-005",
+                "log-attributes": {
+                  "id": "log-2026-12-16-005",
+                  "timestamp": "2026-12-16T08:15:00Z",
+                  "level": "success",
+                  "effort": "0.7h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/project/decisions/015-ldm-scheme-split-coverage-agsh.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-scheme-split.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "ADR 015: split stub sh=4→схемы при LdM; на вкладке «Покрытие» — аналог Access *RsltGrAgSh (агент×схема + контроль sh=4). WBS §6.11.6–.11.7; P-2026-12-16-001; план 0.16.135.",
+                  "details": "Access queryDefs ipgLdMnRsltGrAgSh / ipgLdM_rsltGrSchAg зафиксированы как целевой смысл сводки. Эталон dual 2384/2669: Σ lim=Sm, но один ipgPn — семантика схем теряется. Next: реализация .11.6 UI/GQL, затем .11.7 Apply split."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 coverage fail taxonomy MVP 051- N476/P409/F67 (success). № log-2026-12-16-004",
+                "log-attributes": {
+                  "id": "log-2026-12-16-004",
+                  "timestamp": "2026-12-16T07:40:00Z",
+                  "level": "success",
+                  "effort": "0.8h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
+                      "docs/project/decisions/012-money-agg-axes.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Зерно ipgPn≡cstAgPn+схема (UK). Снимок TRIPLET 051-: F=67 = MISS_SIB32+MISS_ALONE31+GIP3+EPS1; CM plPn12721. План 0.16.134.",
+                  "details": "Идентификация fail без silent fix. Next: вердикты GIP×3; fix CM/EPS; разбор MISS."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 ALL vs TRIPLET filter smoke; restore baseline (success). № log-2026-12-16-003",
+                "log-attributes": {
+                  "id": "log-2026-12-16-003",
+                  "timestamp": "2026-12-16T06:40:00Z",
+                  "level": "success",
+                  "effort": "0.6h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/project/decisions/012-money-agg-axes.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "ALL: Apply 55 (blockHard) · C-m 1/413 · sitePass 1 · лог «ALL (C в зачёте)». Restore TRIPLET: Apply 412 · sitePass 409 · C-m 412/413 δm=1. План 0.16.133.",
+                  "details": "Контраст filter-aware C подтверждён. После ALL→TRIPLET остался δm=1 (ΣPART>212 на 1 plPn); sitePass baseline восстановлен."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 UI smoke Apply/Compare/Coverage + #tmp pool fix (success). № log-2026-12-16-002",
+                "log-attributes": {
+                  "id": "log-2026-12-16-002",
+                  "timestamp": "2026-12-16T06:35:00Z",
+                  "level": "success",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/project/decisions/012-money-agg-axes.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "UI monf3 TRIPLET: Verify→Apply 412/414→Compare C-m 413/413 (scoped в «Ход»)→Покрытие зачёт 409. Fix writeMonthSeriesBatch DROP #femsqApply* (Hikari). План 0.16.132.",
+                  "details": "Полный wipe UtPl не делали (Apply идемпотентен). Первый UI Apply поймал leftover #femsqApplyKeys. Compare: «ось C … scoped TRIPLET (C диагностич.; 212⊃ΣPART ожидаемо)»."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 filter-aware C/C-m; re-Apply sitePass 409/413 (success). № log-2026-12-16-001",
+                "log-attributes": {
+                  "id": "log-2026-12-16-001",
+                  "timestamp": "2026-12-16T06:15:00Z",
+                  "level": "success",
+                  "effort": "1.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/project/decisions/012-money-agg-axes.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "C/C-m: block только filter=ALL; scoped (TRIPLET|CUSTOM|…) — 212⊃ΣPART ок. Apply 412/414 problems=[]; Compare monthAxis 413/413; sitePass 409/413; план 0.16.131.",
+                  "details": "axisCBlocksPass / scopedAllowSurplus в Coverage+MonthGate+Apply+Compare. Хвост: 0618/0961/1182 = G-ip (не silent fix); 7235 |δ|≈2e-8. unit Coverage+MonthGate OK."
+                }
+              }
+            },
             {
               "log": {
                 "displayName": "C2 dual Σ + foreign PART skip; sitePass 410/413 (success). № log-2026-12-15-013",

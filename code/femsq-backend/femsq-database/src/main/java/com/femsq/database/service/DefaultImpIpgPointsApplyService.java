@@ -22,6 +22,7 @@ import com.femsq.database.model.IpgPnBulkDraft;
 import com.femsq.database.util.AggAxis;
 import com.femsq.database.util.AggAxisKind;
 import com.femsq.database.util.AggAxisResult;
+import com.femsq.database.util.FemsqMoney;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,10 +41,11 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.*;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.*;
 
 /**
- * Apply пунктов из staging (§3.2.4 / §3.2.7 partial).
+ * Apply пунктов из staging (§3.2.4 / §3.2.7 partial · §3.8 money pre-pass).
  *
  * <p>Ошибка строки → лог + skip; успешные пишутся (TX на один лист).
  * Уже есть unique {@code (ipg,cstAgPn,sh)} → skip OK (идемпотентный повтор).
+ * Безденежные строки не создают {@code ipgPn}; ≥2 денежных без lim-match → ERROR.
  * Жёсткий отказ всего прохода — только нет сессии / ipg / {@code ipgStRlSh}.
  */
 public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService {
@@ -54,6 +56,9 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
     static final String ERR_STI_HOLE = "STI_HOLE";
     static final String ERR_SH = "SH_RESOLVE";
     static final String SKIP_ALREADY = "ALREADY_EXISTS";
+    static final String SKIP_EMPTY = "SKIP_EMPTY";
+    static final String SKIP_LIM_MATCH = "SKIP_LIM_MATCH";
+    static final String ERR_DUP_CSTAGPN_MONEY = "DUP_CSTAGPN_MONEY";
     static final String ERR_INSERT_FAIL = "INSERT_FAIL";
     static final String ERR_AGG_BLOCK = "AGG_BLOCK";
 
@@ -198,14 +203,16 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
             shByRow.put(leaf.rowId(), leaf);
         }
 
+        List<IpgPn> domainPns = ipgLeavesDao.findPnsByIpg(ipgKey);
         Set<String> existingUnique = new HashSet<>();
-        for (IpgPn pn : ipgLeavesDao.findPnsByIpg(ipgKey)) {
+        Map<Integer, List<IpgPn>> domainByCst = new HashMap<>();
+        for (IpgPn pn : domainPns) {
             existingUnique.add(uniqueKey(pn.ipgpCstAgPn(), pn.ipgpSh()));
+            domainByCst.computeIfAbsent(pn.ipgpCstAgPn(), k -> new ArrayList<>()).add(pn);
         }
+        Set<Integer> limMatchedPnKeys = new HashSet<>();
 
-        List<IpgPnBulkDraft> drafts = new ArrayList<>();
-        int skippedAlready = 0;
-
+        List<MoneyCandidate> candidates = new ArrayList<>();
         for (ImpIpgRow leaf : leaves) {
             int rowId = leaf.iiKey();
             ImpIpgStiInheritLeaf stiLeaf = stiByRow.get(rowId);
@@ -234,12 +241,6 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
                         ERR_CSTAGPN_MISSING + " code=" + code + " row=" + rowId);
                 continue;
             }
-            int shKey = shLeaf.resolvedSh();
-            String uk = uniqueKey(cstAgPn.cstapKey(), shKey);
-            if (existingUnique.contains(uk)) {
-                skippedAlready++;
-                continue;
-            }
             String ctx = leaf.iiCtx();
             AggAxisResult agg = AggAxis.reconcileMln(
                     extractDecimal(ctx, "ttl"),
@@ -254,33 +255,101 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
                                 + " (Ttl≠Wrk+Equ+Oth; исправьте Excel или override)");
                 continue;
             }
-            drafts.add(new IpgPnBulkDraft(
+            candidates.add(new MoneyCandidate(
                     rowId,
-                    extractNnn(ctx),
+                    code,
                     cstAgPn.cstapKey(),
-                    shKey,
-                    agg.ttl(),
-                    agg.wrk(),
-                    agg.equ(),
-                    agg.oth(),
+                    shLeaf.resolvedSh(),
+                    extractNnn(ctx),
                     extractCommissioning(ctx),
-                    stiLeaf.resolvedStiKey()));
-            existingUnique.add(uk);
+                    stiLeaf.resolvedStiKey(),
+                    agg));
         }
 
-        // Страховка: устаревший кэш формул «№» в staging → дубли ipgpNum (sql_iii / ipg 30).
+        List<IpgPnBulkDraft> drafts = new ArrayList<>();
+        int skippedAlready = 0;
+        int skippedEmpty = 0;
+
+        Map<Integer, List<MoneyCandidate>> byCst = new LinkedHashMap<>();
+        for (MoneyCandidate c : candidates) {
+            byCst.computeIfAbsent(c.cstAgPnKey(), k -> new ArrayList<>()).add(c);
+        }
+
+        for (Map.Entry<Integer, List<MoneyCandidate>> entry : byCst.entrySet()) {
+            List<MoneyCandidate> group = entry.getValue();
+            List<MoneyCandidate> monetary = new ArrayList<>();
+            List<MoneyCandidate> emptyRows = new ArrayList<>();
+            for (MoneyCandidate c : group) {
+                if (hasMoney(c.agg())) {
+                    monetary.add(c);
+                } else {
+                    emptyRows.add(c);
+                }
+            }
+            for (MoneyCandidate empty : emptyRows) {
+                skippedEmpty++;
+                logCtx.append(INFO, ImpIpgLoadLogScope.APPLY, APPLY_SKIP_EMPTY,
+                        SKIP_EMPTY + " code=" + empty.code() + " row=" + empty.rowId()
+                                + " nnn=" + empty.nnn() + " — безденежная, не вносим",
+                        Map.of("row", String.valueOf(empty.rowId()), "code", empty.code()));
+            }
+            if (monetary.isEmpty()) {
+                continue;
+            }
+            if (monetary.size() == 1) {
+                MoneyCandidate one = monetary.get(0);
+                String uk = uniqueKey(one.cstAgPnKey(), one.shKey());
+                if (existingUnique.contains(uk)) {
+                    skippedAlready++;
+                    continue;
+                }
+                drafts.add(toDraft(one));
+                existingUnique.add(uk);
+                continue;
+            }
+            // ≥2 денежных: только lim-match 1:1; без покрытия — ERROR (не insert).
+            for (MoneyCandidate m : monetary) {
+                IpgPn matched = findLimMatch(
+                        domainByCst.getOrDefault(m.cstAgPnKey(), List.of()),
+                        m.agg(),
+                        limMatchedPnKeys);
+                if (matched != null) {
+                    limMatchedPnKeys.add(matched.ipgpKey());
+                    skippedAlready++;
+                    logCtx.append(INFO, ImpIpgLoadLogScope.APPLY, APPLY_SKIP_LIM_MATCH,
+                            SKIP_LIM_MATCH + " code=" + m.code() + " row=" + m.rowId()
+                                    + " nnn=" + m.nnn() + " → ipgp=" + matched.ipgpKey()
+                                    + " sh=" + matched.ipgpSh(),
+                            Map.of("row", String.valueOf(m.rowId()), "code", m.code(),
+                                    "ipgp", String.valueOf(matched.ipgpKey())));
+                } else {
+                    addError(errors, problemRowIds, errorsByCode, ERR_DUP_CSTAGPN_MONEY, m.rowId(),
+                            ERR_DUP_CSTAGPN_MONEY + " code=" + m.code() + " row=" + m.rowId()
+                                    + " nnn=" + m.nnn() + " ttl=" + m.agg().ttl()
+                                    + " — ≥2 денежных; создайте ipgPn со схемами вручную");
+                    logCtx.append(ERROR, ImpIpgLoadLogScope.APPLY, APPLY_DUP_CSTAGPN_MONEY,
+                            ERR_DUP_CSTAGPN_MONEY + " code=" + m.code() + " row=" + m.rowId()
+                                    + " nnn=" + m.nnn() + " ttl=" + m.agg().ttl(),
+                            Map.of("row", String.valueOf(m.rowId()), "code", m.code()));
+                }
+            }
+        }
+
+        // Страховка: устаревший кэш формул «№» в staging → дубли ipgpNum среди survivors.
         ensureUniqueSequentialNnn(drafts);
 
         if (dryRun) {
             boolean ready = errors.isEmpty();
             final int wouldApply = drafts.size();
             final int skippedDry = skippedAlready;
+            final int emptyDry = skippedEmpty;
             log.info(() -> "pointsApply dryRun load=" + loadKey
                     + " wouldApply=" + wouldApply
                     + " skippedAlready=" + skippedDry
+                    + " skippedEmpty=" + emptyDry
                     + " errors=" + errors.size());
             String html = closeApplyLog(logCtx, loadSpan, applySpan, previousHtml, false, loadKey,
-                    true, leafCount, wouldApply, skippedDry, errors.size(), errorsByCode);
+                    true, leafCount, wouldApply, skippedDry, emptyDry, errors.size(), errorsByCode);
             return new ImpIpgPointsApplyResult(
                     loadKey, ipgKey, previousIpgKey, true, leafCount, wouldApply,
                     skippedDry, ready, errors, problemRowIds, List.of(), html);
@@ -310,11 +379,13 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
         boolean ready = errors.isEmpty();
         final int applied = created.size();
         final int skipped = skippedAlready;
+        final int empty = skippedEmpty;
         log.info(() -> "pointsApply committed load=" + loadKey + " ipg=" + ipgKey
                 + " applied=" + applied + " skippedAlready=" + skipped
+                + " skippedEmpty=" + empty
                 + " errors=" + errors.size() + " ready=" + ready);
         String html = closeApplyLog(logCtx, loadSpan, applySpan, previousHtml, true, loadKey,
-                false, leafCount, applied, skipped, errors.size(), errorsByCode);
+                false, leafCount, applied, skipped, empty, errors.size(), errorsByCode);
         return new ImpIpgPointsApplyResult(
                 loadKey, ipgKey, previousIpgKey, false, leafCount, applied,
                 skippedAlready, ready, errors, problemRowIds, created, html);
@@ -335,6 +406,7 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
             int leafCount,
             int appliedOrWould,
             int skippedAlready,
+            int skippedEmpty,
             int errorCount,
             Map<String, List<String>> errorsByCode) {
         for (Map.Entry<String, List<String>> group : errorsByCode.entrySet()) {
@@ -356,6 +428,11 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
             logCtx.append(ERROR, ImpIpgLoadLogScope.APPLY, APPLY_ROW_ERR, sb.toString(),
                     Map.of("reason", group.getKey(), "count", String.valueOf(items.size())));
         }
+        if (skippedEmpty > 0) {
+            logCtx.append(INFO, ImpIpgLoadLogScope.APPLY, APPLY_SKIP_EMPTY,
+                    SKIP_EMPTY + ": безденежных " + skippedEmpty + " — не внесены",
+                    Map.of("count", String.valueOf(skippedEmpty)));
+        }
         if (skippedAlready > 0) {
             logCtx.append(INFO, ImpIpgLoadLogScope.APPLY, APPLY_SKIP_ALREADY,
                     SKIP_ALREADY + ": уже есть в домене " + skippedAlready + " пункт(ов) — пропущено",
@@ -363,15 +440,93 @@ public class DefaultImpIpgPointsApplyService implements ImpIpgPointsApplyService
         }
         logCtx.append(SUMMARY, ImpIpgLoadLogScope.SUMMARY, APPLY_STATS,
                 "листьев " + leafCount + ", " + (dryRun ? "будет применено " : "применено ") + appliedOrWould
-                        + ", пропущено (уже есть) " + skippedAlready + ", ошибок " + errorCount,
+                        + ", пропущено (уже есть) " + skippedAlready
+                        + ", безденежных " + skippedEmpty + ", ошибок " + errorCount,
                 Map.of("leaf", String.valueOf(leafCount), "applied", String.valueOf(appliedOrWould),
-                        "skipped", String.valueOf(skippedAlready), "errors", String.valueOf(errorCount)));
+                        "skipped", String.valueOf(skippedAlready),
+                        "empty", String.valueOf(skippedEmpty),
+                        "errors", String.valueOf(errorCount)));
         logCtx.endSpan(applySpan, errorCount > 0 ? WARNING : SUCCESS, ImpIpgLoadLogScope.APPLY, APPLY_END,
                 "Применение завершено");
         logCtx.endSpan(loadSpan, errorCount > 0 ? WARNING : SUCCESS, ImpIpgLoadLogScope.LOAD, IPG_LOAD_END,
                 "Загрузка пунктов завершена" + (dryRun ? " (dry-run, лог не сохраняется в сессии)" : ""));
         return ImpIpgLoadLogSupport.finishAndPersist(
                 logCtx, previousHtml, persist, loadDao::updateLoadResults, loadKey, log);
+    }
+
+
+    /**
+     * Кандидат листа после sti/sh/AggAxis (§3.8 money pre-pass).
+     */
+    private record MoneyCandidate(
+            int rowId,
+            String code,
+            int cstAgPnKey,
+            int shKey,
+            Integer nnn,
+            String commissioning,
+            int stiKey,
+            AggAxisResult agg) {
+    }
+
+    private static IpgPnBulkDraft toDraft(MoneyCandidate c) {
+        AggAxisResult agg = c.agg();
+        return new IpgPnBulkDraft(
+                c.rowId(),
+                c.nnn(),
+                c.cstAgPnKey(),
+                c.shKey(),
+                agg.ttl(),
+                agg.wrk(),
+                agg.equ(),
+                agg.oth(),
+                c.commissioning(),
+                c.stiKey());
+    }
+
+    /**
+     * Есть ненулевая ось Sm (явные нули = пусто).
+     */
+    static boolean hasMoney(AggAxisResult agg) {
+        if (agg == null) {
+            return false;
+        }
+        return isNonZero(agg.ttl()) || isNonZero(agg.wrk()) || isNonZero(agg.equ()) || isNonZero(agg.oth());
+    }
+
+    static boolean isNonZero(BigDecimal value) {
+        return FemsqMoney.nz(value).compareTo(BigDecimal.ZERO) != 0;
+    }
+
+    /**
+     * Первое неиспользованное {@code ipgPn} того же cstAgPn с Sm≈Excel ({@code ε_q}).
+     */
+    static IpgPn findLimMatch(List<IpgPn> candidates, AggAxisResult agg, Set<Integer> usedPnKeys) {
+        if (candidates == null || agg == null) {
+            return null;
+        }
+        for (IpgPn pn : candidates) {
+            if (pn == null || usedPnKeys.contains(pn.ipgpKey())) {
+                continue;
+            }
+            if (axesMatch(agg, pn)) {
+                return pn;
+            }
+        }
+        return null;
+    }
+
+    static boolean axesMatch(AggAxisResult agg, IpgPn pn) {
+        return axisClose(agg.ttl(), pn.ipgpSmTtl())
+                && axisClose(agg.wrk(), pn.ipgpSmWrk())
+                && axisClose(agg.equ(), pn.ipgpSmEqu())
+                && axisClose(agg.oth(), pn.ipgpSmOth());
+    }
+
+    static boolean axisClose(BigDecimal excel, BigDecimal domain) {
+        BigDecimal a = FemsqMoney.roundMln(FemsqMoney.nz(excel));
+        BigDecimal b = FemsqMoney.roundMln(FemsqMoney.nz(domain));
+        return a.subtract(b).abs().compareTo(FemsqMoney.EPS_Q_MLN) <= 0;
     }
 
     private static String uniqueKey(int cstAgPnKey, int sh) {

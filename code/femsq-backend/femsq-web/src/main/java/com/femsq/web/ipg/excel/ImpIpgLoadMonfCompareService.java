@@ -140,6 +140,8 @@ public class ImpIpgLoadMonfCompareService {
             BigDecimal s172 = FemsqMoney.roundMln(stcSums.get(ST_EQU));
             BigDecimal s187 = FemsqMoney.roundMln(stcSums.get(ST_OTH));
             boolean hasPart = isNonZero(s195) || isNonZero(s172) || isNonZero(s187);
+            // Ось C (212≟195+172+187) — канон Access; при scoped-фильтре 212⊃ΣPART
+            // ожидаемо (PART только whitelist) — в лог как WARN, не «ошибка профиля».
             if (hasPart) {
                 axisCChecked++;
                 AggAxisResult axisC = AggAxis.reconcileMln(sum212, s195, s172, s187);
@@ -186,7 +188,9 @@ public class ImpIpgLoadMonfCompareService {
         MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
         Set<Integer> partKeys = new HashSet<>(filter.effectivePartWhitelist());
         List<IpgUtPlPnLmMnCell> lmCells = utPlService.listLmMnByPlan(utPlKey);
-        MonfMonthPartAxisGate.Result monthAxis = MonfMonthPartAxisGate.evaluate(lmCells, partKeys);
+        boolean scopedForMonth = filter.mode() != MonfStcFilterProfile.Mode.ALL;
+        MonfMonthPartAxisGate.Result monthAxis = MonfMonthPartAxisGate.evaluate(
+                lmCells, partKeys, scopedForMonth);
         List<String> monthAxisLog = new ArrayList<>();
         for (MonfMonthPartAxisGate.MonthMismatch miss : monthAxis.mismatches()) {
             monthAxisLog.add(MonfMonthPartAxisGate.formatMismatch(miss));
@@ -253,12 +257,18 @@ public class ImpIpgLoadMonfCompareService {
                 gipMiss,
                 "ΣM ≟ Sm (ipgpSmTtl)");
 
-        boolean partWarn = !partLog.isEmpty() || (axisCChecked > 0 && axisCOk < axisCChecked);
+        boolean scopedFilter = filter.mode() != MonfStcFilterProfile.Mode.ALL;
+        boolean partWarn = !partLog.isEmpty()
+                || (!scopedFilter && axisCChecked > 0 && axisCOk < axisCChecked);
         String partSpan = logCtx.beginSpan(
                 partWarn ? WARNING : INFO, COMPARE, COMPARE_START, "PART / ось C");
         logCtx.append(INFO, COMPARE, COMPARE_STATS,
                 "PART ok=" + partOk + "/" + parts.writers().size()
-                        + " · ось C ok=" + axisCOk + "/" + axisCChecked);
+                        + " · ось C ok=" + axisCOk + "/" + axisCChecked
+                        + (scopedFilter
+                        ? " · scoped " + filter.serialize()
+                        + " (C диагностич.; 212⊃ΣPART ожидаемо)"
+                        : " · ALL (C в зачёте)"));
         appendTopN(logCtx, partLog, TOP_N);
         appendTopN(logCtx, axisCLog, TOP_N);
         logCtx.endSpan(
@@ -267,7 +277,8 @@ public class ImpIpgLoadMonfCompareService {
                 COMPARE,
                 COMPARE_END,
                 "PART " + partOk + "/" + parts.writers().size()
-                        + (axisCChecked > 0 ? " · C " + axisCOk + "/" + axisCChecked : ""));
+                        + (axisCChecked > 0 ? " · C " + axisCOk + "/" + axisCChecked : "")
+                        + (scopedFilter ? " · scoped" : ""));
 
         boolean monthWarn = monthAxis.mismatchMonths() > 0;
         List<String> monthMiss = monthAxisLog.size() <= TOP_N

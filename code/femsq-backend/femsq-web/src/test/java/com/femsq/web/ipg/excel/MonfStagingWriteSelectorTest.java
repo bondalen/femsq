@@ -28,6 +28,20 @@ class MonfStagingWriteSelectorTest {
                 .compareTo(result.writers().get(0).iilmrLimYear()));
     }
 
+    /**
+     * После §6.11.7 split у ИД/АД разные {@code ipgPn} — Σ dual не срабатывает.
+     */
+    @Test
+    void keepsSeparateWritersWhenDifferentIpgPn() {
+        ImpIpgLoadMonfRow id = root(10, 100, "0.280583", 5);
+        ImpIpgLoadMonfRow ad = root(20, 200, "0.000417", 25);
+        MonfStagingWriteSelector.Result result =
+                MonfStagingWriteSelector.select(List.of(id, ad));
+        assertEquals(2, result.candidateCount());
+        assertEquals(2, result.writers().size());
+        assertEquals(0, result.duplicateSkipCount());
+    }
+
     @Test
     void skipsBlockHardAndMerged() {
         ImpIpgLoadMonfRow ok = root(1, 10, "1", 1);

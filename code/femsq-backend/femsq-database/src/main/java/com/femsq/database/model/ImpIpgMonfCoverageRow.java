@@ -8,6 +8,7 @@ import java.math.BigDecimal;
  * @param ipgpKey     пункт ИП
  * @param code        код САК
  * @param name        наименование стройки
+ * @param agentName   агент ({@code cstapOgName}; Access {@code ogaNm})
  * @param schemeKey   схема
  * @param schemeName  имя схемы
  * @param smTtl       SmTtl пункта (млн)
@@ -20,11 +21,14 @@ import java.math.BigDecimal;
  * @param axisTOk     ΣM@212 == lim (null если MISSING)
  * @param axisCOk     212 == Σ PART при ненулевых частях; null если MISSING или частей нет
  * @param sitePass    зачёт стройки: есть UtPlP ∧ Sm==lim ∧ T ∧ (C или N/A)
+ * @param failClass   класс taxonomy при {@code !sitePass}; null при зачёте
+ * @param inExcel     пара (code, scheme) есть в ROOT staging Monf (контур N_excel)
  */
 public record ImpIpgMonfCoverageRow(
         int ipgpKey,
         String code,
         String name,
+        String agentName,
         int schemeKey,
         String schemeName,
         BigDecimal smTtl,
@@ -36,5 +40,18 @@ public record ImpIpgMonfCoverageRow(
         BigDecimal sumParts,
         Boolean axisTOk,
         Boolean axisCOk,
-        boolean sitePass) {
+        boolean sitePass,
+        String failClass,
+        boolean inExcel) {
+
+    /**
+     * Копия с метаданными fail / Excel.
+     */
+    public ImpIpgMonfCoverageRow withFailMeta(String failClass, boolean inExcel) {
+        return new ImpIpgMonfCoverageRow(
+                ipgpKey, code, name, agentName, schemeKey, schemeName,
+                smTtl, iuplpKey, utPlLim, diffSm, status,
+                sumLm212, sumParts, axisTOk, axisCOk, sitePass,
+                failClass, inExcel);
+    }
 }

@@ -149,6 +149,13 @@ public class DefaultIpgUtPlService implements IpgUtPlService {
     }
 
     @Override
+    public int deleteLmMnOutsideKeepStc(
+            int plKey, java.util.Collection<Integer> ipgpKeys, java.util.Set<Integer> keepStc) {
+        requirePlan(plKey);
+        return utPlDao.deleteLmMnOutsideKeepStc(plKey, ipgpKeys, keepStc);
+    }
+
+    @Override
     public int quantumFixLmMnAxisC(int plKey) {
         requirePlan(plKey);
         List<IpgUtPlPnLmMnCell> cells = utPlDao.listLmMnByPlan(plKey);
