@@ -6,7 +6,8 @@
 
 **Обновление 2026-12-16 (после §6.11.7 + вердикты):** split 2384/2669 · Apply 414/414 · EPS/CM fix · N_excel зафиксирован.  
 **Обновление 2026-12-16 (0.16.140):** API/UI эмит `failClass` + контур `inExcel` / `excelRowCount` / `excelSitePassCount`; toggle «Контур Excel (N_excel)» на зерне покрытия.  
-**Обновление 2026-12-16 (0.16.141):** `SM_NULL` → явный класс **`PASSPORT`** + `excelPassportCount`; в UI колонка «passport»; Sm заполняется через вкладку «Паспорта» (accept lim), не автоматом.
+**Обновление 2026-12-16 (0.16.141):** `SM_NULL` → явный класс **`PASSPORT`** + `excelPassportCount`; в UI колонка «passport»; Sm заполняется через вкладку «Паспорта» (accept lim), не автоматом.  
+**Re-verify 2026-12-17 (§6.11.4.1 ✅, JAR 421):** monf3 GQL — excelRow **414** · excelSitePass **393** · excelPassport **18** · GIP×**3** · unexpected failClass=0 · stubAfterPlan=0 · 2384/2669 схемы 1+2 sitePass.
 
 ---
 
@@ -97,6 +98,9 @@ EPS/CM  = FIXED
 
 1. ~~UI эмит failClass + контур N_excel~~ ✅ 0.16.140.  
 2. ~~Явный статус passport (SM_NULL→PASSPORT)~~ ✅ 0.16.141 (`excelPassportCount`; Sm — через accept lim «Паспорта»).  
-3. ~~**6.6.9.9** явные колонки~~ ✅ ADR 016. Отложено: multi-Monf lim · авто-Sm.
+3. ~~**6.6.9.9** явные колонки~~ ✅ ADR 016. Отложено: multi-Monf lim · авто-Sm.  
+4. ~~**6.11.4.1** re-verify N_excel~~ ✅ 2026-12-17 (414/393/18/GIP3).  
+5. ~~**6.11.4.2** sync notes~~ ✅ 2026-12-17 (coverage-rslt критерии + UI Покрытие).  
+6. ~~**6.11.4.3–.4** smoke 014 + multi-Monf switch~~ ✅ 2026-12-17 (monf2 N_excel 6/6 · monf3 414; полная multi-Monf lim отложена). Next: **6.10.7** / **6.10.9.0**.
 
 §6.11.6 GrAgSh ✅ · §6.11.7 split ✅ · taxonomy вердикты ✅ (2026-12-16).

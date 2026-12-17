@@ -1435,8 +1435,12 @@ public class ImpIpgLoadMonfProgPrepService {
                 if (match != null) {
                     stamped = withIpg(row, match.pn().ipgpKey(), "ROOT");
                     ipg++;
-                } else if (dMissScratch.size() > before) {
-                    dMissByCode.merge(code, 1, Integer::sum);
+                } else {
+                    // δ≠0 / miss: снять stamp, иначе корзина 2 не увидит unbound (§6.6.9.13.6)
+                    stamped = clearIpg(row, "ROOT");
+                    if (dMissScratch.size() > before) {
+                        dMissByCode.merge(code, 1, Integer::sum);
+                    }
                 }
             }
             afterD.add(stamped);
@@ -1838,6 +1842,17 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     private static ImpIpgLoadMonfRow withIpg(ImpIpgLoadMonfRow row, int ipgPn, String role) {
+        return withIpgNullable(row, ipgPn, role);
+    }
+
+    /**
+     * Снять привязку {@code iilmrIpgPn} (промах D / δ≠0).
+     */
+    private static ImpIpgLoadMonfRow clearIpg(ImpIpgLoadMonfRow row, String role) {
+        return withIpgNullable(row, null, role);
+    }
+
+    private static ImpIpgLoadMonfRow withIpgNullable(ImpIpgLoadMonfRow row, Integer ipgPn, String role) {
         return new ImpIpgLoadMonfRow(
                 row.iilmrKey(), row.iilmrMonf(), row.iilmrSh(), row.iilmrExcelRow(),
                 row.iilmrCode(), row.iilmrName(), row.iilmrLimYear(),

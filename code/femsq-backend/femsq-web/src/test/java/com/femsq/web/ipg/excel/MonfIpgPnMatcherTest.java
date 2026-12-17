@@ -13,20 +13,32 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit-тесты матча ipgPn с учётом схемы (§6.11.7).
+ * Unit-тесты матча ipgPn: δ=0 only (§6.6.9.13.6 / §6.11.7).
  */
 class MonfIpgPnMatcherTest {
 
     @Test
-    void legacyUniqueCollapsesDualSchemes() {
+    void uniqueWithDeltaDoesNotStamp() {
         IpgPn ad = pn(14380, 2, "0.281");
         Map<String, List<IpgPn>> byCode = MonfIpgPnMatcher.indexByCode(List.of(ad));
         List<String> problems = new ArrayList<>();
         MonfIpgPnMatcher.Match m = MonfIpgPnMatcher.match(
                 "051-2002384", bd("0.280583"), byCode, "row", problems);
+        assertNull(m);
+        assertTrue(problems.get(0).contains("SmTtl не совпал"));
+    }
+
+    @Test
+    void exactLimMatchesUniqueCandidate() {
+        IpgPn ad = pn(14380, 2, "0.281");
+        Map<String, List<IpgPn>> byCode = MonfIpgPnMatcher.indexByCode(List.of(ad));
+        List<String> problems = new ArrayList<>();
+        MonfIpgPnMatcher.Match m = MonfIpgPnMatcher.match(
+                "051-2002384", bd("0.281"), byCode, "row", problems);
         assertNotNull(m);
         assertEquals(14380, m.pn().ipgpKey());
-        assertEquals("код(unique)", m.mode());
+        assertEquals("код+SmTtl", m.mode());
+        assertTrue(problems.isEmpty());
     }
 
     @Test
@@ -41,7 +53,7 @@ class MonfIpgPnMatcherTest {
     }
 
     @Test
-    void schemeAwareUniqueWithinScheme() {
+    void schemeAwareExactWithinScheme() {
         IpgPn id = pn(100, 1, "0.280583");
         IpgPn ad = pn(14380, 2, "0.000417");
         Map<String, List<IpgPn>> byCode = MonfIpgPnMatcher.indexByCode(List.of(id, ad));
@@ -57,9 +69,25 @@ class MonfIpgPnMatcherTest {
         assertTrue(problems.isEmpty());
     }
 
+    @Test
+    void schemeUniqueWithUlpDeltaDoesNotStamp() {
+        // 7235-класс: единственный sh=2, lim Excel ≠ Sm на 2·ε_q
+        IpgPn ad = pn(15736, 2, "1301.585", "051-2007235");
+        Map<String, List<IpgPn>> byCode = MonfIpgPnMatcher.indexByCode(List.of(ad));
+        List<String> problems = new ArrayList<>();
+        MonfIpgPnMatcher.Match m = MonfIpgPnMatcher.match(
+                "051-2007235", 2, bd("1301.58500002"), byCode, "row", problems);
+        assertNull(m);
+        assertTrue(problems.get(0).contains("корзина 2"));
+    }
+
     private static IpgPn pn(int key, int sh, String sm) {
+        return pn(key, sh, sm, "051-2002384");
+    }
+
+    private static IpgPn pn(int key, int sh, String sm, String code) {
         return new IpgPn(
-                key, 30, 1, 1813, "051-2002384", "cst", "ag",
+                key, 30, 1, 1813, code, "cst", "ag",
                 bd(sm), bd("0"), bd("0"), bd("0"),
                 bd("0"), bd("0"), bd("0"), null, sh, "sh");
     }

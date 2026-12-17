@@ -4,7 +4,7 @@
 **Опора:** [LdM Monf](./26-1127-c2-o6-ldm-monf.md) · [decomp](./26-1130-c2-ldm-decomp-graph.md) · Access `ipgLdMnRslt*` / `ipg>LdM_t>Rslt*`  
 **Связь:** §6.7 `compareImpIpgLoadMonf` остаётся **per-Monf** (после Apply); §6.11 — **сессионный** обзор покрытия UtPlP ↔ Monf (аналог Access Rslt / RsltGr).
 
-**Статус:** 🔶 in-progress — контракт ✅ · **6.11.1–.3 MVP ✅** · **6.11.4** 🔶 · **6.11.5–.6 ✅** · **6.11.7 ☐** (split) · 014/multi TBD  
+**Статус:** ✅ MVP закрыт — контракт ✅ · **6.11.1–.3 MVP ✅** · **6.11.4 ✅** (.4.1–.4) · **6.11.5–.7 ✅** · multi-Monf lim (полная) отложена  
 **ADR:** [015](../../../../../project/decisions/015-ldm-scheme-split-coverage-agsh.md) · [scheme-split](./26-1216-c2-ldm-scheme-split.md)
 
 ---
@@ -66,10 +66,10 @@
 | **6.11.1** | Индексы + план запроса (зерно) на noM6 | ✅ 2026-12-15 · `IX_ipgUtPlP_Pl_IpgPn` + UK `(ipgPn,pl,subAg)` |
 | **6.11.2** | GraphQL query покрытия (Monf → ipgPn × UtPlP) | ✅ 2026-12-15 · `impIpgLoadMonfCoverage` |
 | **6.11.3** | UI панель «Покрытие» + фильтр + lazy | ✅ 2026-12-15 · кнопка + «только проблемы» |
-| **6.11.4** | Smoke 014/051 + фиксация; хвост multi-Monf | 🔶 **051** re-Apply 2026-12-15 (ниже) · **014**/multi TBD |
+| **6.11.4** | Smoke 014/051 + фиксация; хвост multi-Monf | ✅ **.4.1–.4** 2026-12-17 · N_excel 051 **414** · 014 smoke **6**/6 · switch UtPl #209↔#206 · полная multi-Monf lim → бэклог |
 | **6.11.5** | Оси T/C + `sitePass` в зерне покрытия | ✅ 2026-12-15 · pass = **`== 0`** после `roundMln`; UI колонки + фильтр «без зачёта»; матрица статья×месяц — §6.7.x |
 | **6.11.6** | Сводка **агент × схема** (аналог Access `ipgLdMnRsltGrAgSh` / `ipgLdM_rsltGrSchAg`) + контроль остатка **`ipgpSh=4`** на вкладке «Покрытие» | ✅ 2026-12-16 · GQL `agShRows` / stub* · UI «Агент×схема» · ADR 015 |
-| **6.11.7** | LdM **split** stub/`sh=4` → реальные схемы при Apply (эталон 2384/2669) | ☐ · [scheme-split](./26-1216-c2-ldm-scheme-split.md) |
+| **6.11.7** | LdM **split** stub/`sh=4` → реальные схемы при Apply (эталон 2384/2669) | ✅ 2026-12-16 · [scheme-split](./26-1216-c2-ldm-scheme-split.md) |
 
 ### 6.11.4 re-smoke 051 (2026-12-15, после cost-role fix)
 
@@ -83,6 +83,37 @@
 | Compare | T **413**/413 · Ex **412**/413 · G-ip **407**/413 · PART **977**/978 · C **408**/413 |
 
 **Вывод:** sticky `blockHard` с прошлого Prep (ALL) ломал Apply; после пересчёта в I-block запись @212 восстановлена. Для агента 051 покрытие: дыр **63** (не 250). Next: **6.11.5** sitePass / ==0.
+
+### 6.11.4.1–.2 re-verify N_excel (2026-12-17)
+
+**Критерий приёмки 051 (контур Excel):**  
+`excelRowCount = excelSitePassCount + excelPassportCount + GIP(inExcel)` · unexpected failClass = 0 · `stubAfterPlanCount = 0`.
+
+| Метрика | Эталон (0.16.143) | GQL monf3 2026-12-17 |
+|---------|------------------:|---------------------:|
+| excelRowCount | 414 | **414** |
+| excelSitePassCount | 393 | **393** |
+| excelPassportCount | 18 | **18** |
+| GIP ∧ inExcel | 3 | **3** |
+| stubAfterPlanCount | 0 | **0** |
+| 2384 / 2669 | 2× sitePass | **OK** (sh 1+2) |
+
+**Вердикт .4.1:** PASS · JAR **0.1.0.421** · taxonomy [26-1216-…-taxonomy](./26-1216-c2-ldm-coverage-fail-taxonomy.md).  
+**UI Cursor (6.11.4.2):** ИП `2026 №4 · Корр. I пг.` · monf **3** LdM smoke 051 · вкладка Покрытие · сводка  
+`N_excel 414 · зачёт Excel 393 · passport 18 · stub+план 0 · UtPl #206` (фильтр «без зачёта» → 21 = PASSPORT+GIP).  
+
+### 6.11.4.3–.4 smoke 014 + multi-Monf switch (2026-12-17)
+
+**Развилка .4.3:** выбран путь **smoke 014** (закрыть §6.11.4 до полировки «Ход» / 6.10.9).
+
+| Monf | GQL / UI | Эталон |
+|------|----------|--------|
+| **2** ГИнф 014 (узкий e2e) | excel **6** / sitePass **6** / passport **0** / stub **0** · UtPl **#209** | Apply 6/6 ([61065](./26-1216-c2-ldm-61065-monf2-e2e.md)) |
+| **3** LdM smoke 051 | excel **414** / sitePass **393** / passport **18** / stub **0** · UtPl **#206** | 0.16.143 |
+
+UI Cursor: переключение monf2↔monf3 на «Покрытие» · зерно N_excel · 014-коды ×6 (T+/C+/δ0).  
+**Полная** multi-Monf lim (общий якорь lim между сессиями) — **отложена** (приоритет плана §2).  
+**§6.11.4 ✅** · **§6.11.7** split — ✅.
 
 ---
 
@@ -106,6 +137,8 @@
 
 | Дата | Изменение |
 |------|-----------|
+| 2026-12-17 | **6.11.4.3–.4 ✅**: развилка→smoke 014; monf2 N_excel 6/6 · monf3 414; §6.11.4 закрыт; next **6.10.7** / **6.10.9.0** |
+| 2026-12-17 | **6.11.4.1–.2 ✅**: re-verify N_excel 414/393/18/GIP3; sync note + критерии приёмки; next **6.11.4.3** |
 | 2026-12-16 | **fail taxonomy MVP**: ipgPn≡cstAgPn+схема; 051- N476/P409/F67; note `26-1216-c2-ldm-coverage-fail-taxonomy` |
 | 2026-12-16 | **filter-aware C**: `axisCBlocksPass` только **ALL**; scoped (TRIPLET\|CUSTOM\|…) — C не блокирует sitePass; re-Apply problems=[]; Compare C-m **413**/413; sitePass **409**/413 (G-ip×3 + ε7235) |
 | 2026-12-15 | **dual Σ + foreign PART**: sitePass **051-** **410**/413; хвост 3 = G-ip/TRIPLET (0618/0961/1182) |

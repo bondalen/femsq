@@ -9,11 +9,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Сопоставление Monf-строки с {@code ipgPn} (код+схема+SmTtl / unique в схеме).
+ * Сопоставление Monf-строки с {@code ipgPn} (код+схема+SmTtl).
  *
- * <p>Общий блок для Apply (§6.6) и ProgPrep D (§6.6.4 / §6.11.7).
- * При {@code schemeKey != null} кандидаты ограничиваются {@code ipgpSh}; cross-scheme
- * unique запрещён (иначе dual ИД+АД схлопывается в один носитель).
+ * <p>Общий блок для ProgPrep D (§6.6.4 / §6.6.9.13.6 / §6.11.7).
+ * При {@code schemeKey != null} кандидаты ограничиваются {@code ipgpSh}.
+ * Допуск матча по деньгам = <strong>0</strong> после {@code roundMln}.
+ * Fallback «unique при lim≠Sm» запрещён (δ≠0 → корзина 2, не silent stamp).
  */
 public final class MonfIpgPnMatcher {
 
@@ -42,7 +43,7 @@ public final class MonfIpgPnMatcher {
     }
 
     /**
-     * Матч без схемы (legacy): 1) код+SmTtl; 2) единственный пункт с кодом.
+     * Матч без схемы (legacy): только код+SmTtl (δ=0).
      *
      * @return матч или null (unmatched / ambiguous — причина в {@code problems})
      */
@@ -58,10 +59,8 @@ public final class MonfIpgPnMatcher {
     /**
      * Матч: при схеме — только {@code ipgpSh==schemeKey}; иначе legacy.
      *
-     * <ol>
-     *   <li>код+схема+SmTtl</li>
-     *   <li>единственный пункт с кодом (и схемой, если задана)</li>
-     * </ol>
+     * <p>Единственный путь успеха: {@code limYear ≡ ipgpSmTtl} после roundMln (ровно один
+     * кандидат). Unique при δ≠0 не штампует (§6.6.9.13.6).
      *
      * @param schemeKey {@code ipgsKey} окна Monf или {@code null}
      * @return матч или null
@@ -87,9 +86,6 @@ public final class MonfIpgPnMatcher {
         if (byLim.size() == 1) {
             return new Match(byLim.get(0), schemeKey == null ? "код+SmTtl" : "код+схема+SmTtl");
         }
-        if (byLim.isEmpty() && candidates.size() == 1) {
-            return new Match(candidates.get(0), schemeKey == null ? "код(unique)" : "код+схема(unique)");
-        }
         if (byLim.size() > 1) {
             problems.add(rowLabel + schemeTag + " lim=" + plain(lim) + ": " + byLim.size()
                     + " пунктов по SmTtl");
@@ -105,7 +101,7 @@ public final class MonfIpgPnMatcher {
             return null;
         }
         problems.add(rowLabel + schemeTag + " lim=" + plain(lim) + ": " + candidates.size()
-                + " пунктов по коду, SmTtl не совпал");
+                + " пунктов по коду, SmTtl не совпал (δ≠0 → корзина 2)");
         return null;
     }
 

@@ -1171,7 +1171,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-16",
+            "lastUpdated": "2026-12-17",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1184,7 +1184,8 @@
               "FishEye_prod_noM6",
               "DEV",
               "coverage-taxonomy",
-              "scheme-split"
+              "scheme-split",
+              "clean-reload"
             ],
             "links": {
               "projectDocsRefs": [
@@ -1196,7 +1197,8 @@
                 "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-scheme-split.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1216-c2-o1-ipg-excel-to-db.md",
-                "docs/development/notes/chats/chat-plan/notes/26-1124-c2-o1-excel-load-contract.md"
+                "docs/development/notes/chats/chat-plan/notes/26-1124-c2-o1-excel-load-contract.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1217-c2-clean-reload-ipg-ldm.md"
               ],
               "developmentTasks": [
                 "0081"
@@ -1207,6 +1209,193 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 §6.6.9.13.6 матч δ=0 / smoke 7235 (success). № log-2026-12-17-007",
+                "log-attributes": {
+                  "id": "log-2026-12-17-007",
+                  "timestamp": "2026-12-17T14:00:00Z",
+                  "level": "success",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1211-c2-ldm-progprep-four-baskets.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1217-c2-clean-reload-ipg-ldm.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.6.9.13.6 ✅: matcher δ=0; D clear stamp; Prep monf9 → корз.2 δ≠0 только 7235; accept lim + Apply 415 → N_excel 415/415.",
+                  "details": "JAR 421 class-patch (Matcher+ProgPrep). Unit MonfIpgPnMatcher. SE_AUTHOR M12 на accept. Next: 6.10.7 / 6.10.9.0; полный rebuild thin-jar по желанию."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 clean reload ✅ ipg33 + delete 30/32 (success). № log-2026-12-17-006",
+                "log-attributes": {
+                  "id": "log-2026-12-17-006",
+                  "timestamp": "2026-12-17T09:00:00Z",
+                  "level": "success",
+                  "effort": "2.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1217-c2-clean-reload-ipg-ldm.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/sql/26-1217-c2-clean-reload-delete-ipg30-32/README.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "План 0.16.154: чистый контур UI ipg33/load14/UtPl211/monf9; §3.8 smNull=0; N_excel 415=414+DELTA_OTHER×1 · PASSPORT=0; delete legacy 32→30; эталон №6.",
+                  "details": "STI caveat: 12× sti скопированы load13→14 перед 2-м Apply. DELTA_OTHER 051-2007235 diffSm=−2e−8. monf014 отложен. Next: 6.10.7 / 6.10.9.0 на clean."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 clean reload: старт UI ipg33/load14 (info). № log-2026-12-17-005",
+                "log-attributes": {
+                  "id": "log-2026-12-17-005",
+                  "timestamp": "2026-12-17T08:40:00Z",
+                  "level": "info",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1217-c2-clean-reload-ipg-ldm.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "План 0.16.153: чистый контур до delete 30/32. Окружение asus-kubuntu · JAR 421 · noM6. Созданы ipg33 №6 + load14; Parse 717; Reconcile 42/12; Apply UI запушен (prev=32).",
+                  "details": "DELETE dry-run зафиксирован в note; 30/32 не трогать до accept B+C."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.11.4.3–.4 smoke 014 + multi-Monf (success). № log-2026-12-17-004",
+                "log-attributes": {
+                  "id": "log-2026-12-17-004",
+                  "timestamp": "2026-12-17T07:00:00Z",
+                  "level": "success",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-61065-monf2-e2e.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§6.11.4.3→.4 ✅: развилка smoke 014; UI/GQL monf2 N_excel 6/6 UtPl #209 · monf3 414/393/18 #206; §6.11.4 закрыт. План 0.16.152. Next 6.10.7 / 6.10.9.0.",
+                  "details": "Cursor browser: ИП 2026 №4 · monf2 ГИнф → Покрытие зерно 6×014 · switch monf3. Полная multi-Monf lim отложена."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.11.4.2 sync notes + UI Покрытие (success). № log-2026-12-17-003",
+                "log-attributes": {
+                  "id": "log-2026-12-17-003",
+                  "timestamp": "2026-12-17T06:55:00Z",
+                  "level": "success",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md",
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§6.11.4.2 ✅: критерии N_excel в coverage-rslt; UI monf3 Покрытие N_excel 414 · зачёт Excel 393 · passport 18 · stub+план 0. План 0.16.151. Next 6.11.4.3 развилка.",
+                  "details": "Cursor browser: ИП 2026 №4 · LdM smoke 051 · вкладка Покрытие · контур Excel."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.11.4.1 re-verify N_excel 051 PASS (success). № log-2026-12-17-002",
+                "log-attributes": {
+                  "id": "log-2026-12-17-002",
+                  "timestamp": "2026-12-17T06:45:00Z",
+                  "level": "success",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-coverage-fail-taxonomy.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§6.11.4.1 ✅: monf3 GQL excel 414 / sitePass 393 / PASSPORT 18 / GIP 3; stubAfterPlan=0; 2384/2669×2 OK. JAR 421. План 0.16.150. Next 6.11.4.2 sync + .4.3 развилка.",
+                  "details": "WBS .4.1–.4 внесены; эталон N_excel подтверждён после §3.8/monf2."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 §6.10.9 WBS .0–.3 декомпозиция (info). № log-2026-12-17-001",
+                "log-attributes": {
+                  "id": "log-2026-12-17-001",
+                  "timestamp": "2026-12-17T06:26:23Z",
+                  "level": "info",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-61065-monf2-e2e.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "§6.10.9 декомпозиция .0 инвентарь · .1 DUP/корзина4 · .2 полный 014 · .3 аудит каталога. План 0.16.148. Next 6.10.9.0.",
+                  "details": "Лёгкая декомпозиция корзины аудита; без старта impl."
+                }
+              }
+            },
             {
               "log": {
                 "displayName": "C2 §6.10.6.5 сквозной monf2 1→4 (success). № log-2026-12-16-016",
