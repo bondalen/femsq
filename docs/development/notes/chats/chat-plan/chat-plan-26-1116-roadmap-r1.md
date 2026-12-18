@@ -1,10 +1,10 @@
 # Дорожная карта R1: освоение лимитов на `_2606` в FEMSQ
 
 **Дата создания:** 2026-11-16  
-**Последнее обновление:** 2026-12-04  
+**Последнее обновление:** 2026-12-18  
 **Проект:** FEMSQ  
-**Версия:** 0.2.61  
-**Статус:** целевое состояние зафиксировано; трек A ✅; трек R: DEV-гейт R1.0 ✅, выкладка на прод ⏸ до переключения R1; активный — **C2** (**§6.13** UI polish · next 6.13.6 accept · §6.12 ✅ · §6.10 ⏸ · §7 ✅); **0094**/**0095**/**0096**/**0097** ✅
+**Версия:** 0.2.63  
+**Статус:** целевое состояние зафиксировано; трек A ✅; трек R: DEV-гейт R1.0 ✅, выкладка на прод ⏸ до переключения R1; активный — **C2** (**§6.13** UI polish · next 6.13.6 accept · §6.12 ✅ · §6.10 ⏸ · §7 ✅); **0094**/**0095**/**0096**/**0097** ✅; **0098** 🔶 type5 ОА forever-NEW
 **Предшественник:** [chat-plan-26-1113-deploy-tracks-overview.md](./chat-plan-26-1113-deploy-tracks-overview.md) — решения R1–R6 от 2026-11-13 пересмотрены здесь  
 **Автор:** Александр  
 
@@ -131,6 +131,7 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 | [0508 `_2605`](./chat-plan-26-0508-spMstrg-2605.md) | Откат в C7 | Закрыть как выполненный |
 | [1012 комментарии QII](./chat-plan-26-1012-qii-cmm-d644.md), [0922 UI D](./chat-plan-26-0922-pmt-upl-ui-complete.md), [0921](./chat-plan-26-0921-dbt-upl-cst-ag-exp.md), [0819](./chat-plan-26-0819-cn-inv-pmt-upl.md) | — | Закрыть |
 | [1201 комментарии QIII и D644](./chat-plan-26-1201-qiii-cmm-d644.md) | DEV-раунд QIII (0097); родитель 0918 | ✅ completed (группа **1910**, D644@916); прод вне scope |
+| [1218 type5 ОА forever-NEW](./chat-plan-26-1218-type5-oa-forever-new.md) | C3 · hotfix prod JAR 156 (**0098**) | 🔶 in-progress; мини-файл стр. 15300 → RCA → фикс Excel/словарь |
 | [0918-qiii-ui-defects](./chat-plan-26-0918-qiii-ui-defects.md) | — | Закрыть |
 | [0911 asus-kubuntu](./chat-plan-26-0911-asus-kubuntu-setup.md) | — | Закрыт (окружение) |
 | [1113 обзор треков](./chat-plan-26-1113-deploy-tracks-overview.md) | — | Предшественник этой карты |
@@ -155,6 +156,10 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 - Ревизии: 0720 П1 (`AuditExecutionContext.year` из ревизии), П2 (`af_execute` type 3/5 на `dir=15`) — по необходимости.
 - Пользователи, роли, журнал изменений — если появится потребность.
 - **Хвосты трека R (2026-11-20):** план «Переключение R1» (окно, порядок DDL, прекращение записи Access, откат, критерий вывода 156 из §2.4 «Выкладка R1.x») — создать перед D1.3; DEV `FishEye` — только СУДЗ (проверенное состояние, без DDL R1; `ra_change_au` откачена 2026-11-20); стенд R1 — `FishEye_prod_noM6` (JAR 380 / C2–C5).
+- **DDL/код к следующей выкладке FEMSQ (накопить в план «Переключение R1» / пакет кандидата):**
+  - `docs/development/notes/sql/26-1218-ra-sign-map/MSSQL2012/` — `ags.ra_sign_map` CREATE+seed (type=5 Excel «Признак»→domain; совместимо с 156 до старта нового JAR);
+  - код **0098**: `Type5RaMatchFallback` (unique→CHANGED + UPDATE sender/cac) + `RaSignCatalog` lookup;
+  - уже в пакете R1.0: `26-1119-ra-change-au` (на прод — только в окне переключения R1).
 - **0095 хвост:** HARD13 @ipg21 (A-hard Excel); UtPl O2 — DoD A/B/G-agg (§4.2) + G-ip (§4.3/LdM); ось T: Q δ→M12 ([контракт](./notes/26-1127-c2-o2-utpl-lim-contract.md), 2026-11-27).
 - **Филиал multi (UtPl lim):** параллельный сплит лимита пункта на >1 филиал — **не** в R1/O2 ([Решение 013](../../../../project/decisions/013-utpl-branch-multi-defer.md), `P-2026-11-27-001`); обход — сумма к большему филиалу. Отдельная будущая задача: загрузка + `_2606`/`_2***`.
 - **Боковик UtPl мульти-DAG / stubEl:** идеал = каталоги осей + суперкласс экземпляра боковика (влияние на `_2606` поэтапно) — **не** в R1/D1.1 ([Решение 014](../../../../project/decisions/014-stub-multidag-defer.md), `P-2026-12-02-001`, [ideal-note](./notes/26-1202-c2-stub-multidag-ideal.md)); сейчас матрица осей (decomp-graph).
@@ -165,6 +170,7 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 
 | Дата | Версия | Что изменили |
 |------|--------|----------------|
+| 2026-12-18 | 0.2.63 | §6: накопить к выкладке FEMSQ — `26-1218-ra-sign-map` + код 0098 (fallback/RaSignCatalog); см. также `r1.0-candidate-operator.md` §2 |
 | 2026-12-04 | 0.2.61 | C2: **§6.13.5 ✅** CRUD ipgSh на Общее; next **6.13.6** |
 | 2026-12-04 | 0.2.60 | C2: **§6.13.4 ✅** Планы+Группы Table+Tree; next **6.13.5** |
 | 2026-12-04 | 0.2.59 | C2: **§6.13.3 ✅** Файл/Покрытие/Настройки + PART; next **6.13.4** |
@@ -187,6 +193,7 @@ Apply на FishEye (fn-path) + UtPl CHECK + VERIFY + замер `spMstrg_2606` (
 | 2026-12-03 | 0.2.44 | C2: **§7** WBS 7.0–7.6 (G5 MVP); next **7.0** контракт В5 |
 | 2026-12-03 | 0.2.43 | C2: **6.9.2 ✅** UI-smoke A+B (T/PART/C 16/48/16; B rollback м.6); next **§7** |
 | 2026-12-02 | 0.2.40 | C2: **6.9.2** UI-smoke A+B (LdM + грид Планы) оформлен; next prep/browser |
+| 2026-12-18 | 0.2.62 | §5: план [1218 type5 ОА forever-NEW](./chat-plan-26-1218-type5-oa-forever-new.md) (**0098**); C3 hotfix JAR 156 |
 | 2026-12-02 | 0.2.39 | C2: **6.9.1 ✅** compare PART/C + smoke 014/051/ALL; next §6.9/§7 |
 | 2026-12-02 | 0.2.38 | C2: **6.9.1** stCost PART+фильтр (ядро+UI); next smoke/compare |
 | 2026-12-02 | 0.2.37 | C2: **6.8 ✅** HTML-лог + polish UI Monf; next **6.9**/§7 |

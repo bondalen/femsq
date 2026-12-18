@@ -284,7 +284,8 @@ public final class Type5ReconcileErrorGrouper {
         }
         List<ErrorHit> out = new ArrayList<>();
         for (ErrorHit hit : hits) {
-            if (!"ОА изм".equals(hit.excelSign())) {
+            // RC-ветка: отбор по домену базы; excelSign может быть алиасом «ОА изм» из ra_sign_map.
+            if (hit.excelSign() == null) {
                 continue;
             }
             if (domainRaType == null) {

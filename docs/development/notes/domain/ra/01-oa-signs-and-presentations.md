@@ -31,10 +31,12 @@
 
 Источник строк type=5: свод `*Свод*ОА*.xlsm`, лист отбора по whitelist `ags.ra_sheet_conf` (`ОА;ОА изм;ОА прочие`).
 
+Маппинг Excel → домен / роль ветки — справочник **`ags.ra_sign_map`** (`rsm_excel`, `rsm_domain`, `rsm_kind` ∈ {`RA`,`RC`}), runtime: `RaSignCatalog`. Новое написание в своде: строка в `ra_sign_map` **и** значение в `rsc_sign_whitelist`. SQL-пакет: `docs/development/notes/sql/26-1218-ra-sign-map/`.
+
 | Excel `Признак` | Роль в сверке | Домен | Таблица(ы) |
 |-----------------|---------------|-------|-----------|
 | **ОА** | RA (собственно отчёт) | `ra.ra_type = N'ОА'` | `ags.ra`, `ags.ra_summ` |
-| **ОА прочие** | RA | `ra.ra_type = N'ОА, прочие'` (`mapToDomainRaType`) | те же |
+| **ОА прочие** | RA | `ra.ra_type = N'ОА, прочие'` (`ra_sign_map` / `RaSignCatalog`) | те же |
 | **ОА изм** | RC (изменение к базе) | строка `ags.ra_change`; тип базы — у связанного `ra` | `ags.ra_change`, `ags.ra_change_summ` |
 | **ОА Аренда** | **не** в whitelist type=5 | параллель аренды земли | см. §6; type=3 / `ralp*` |
 

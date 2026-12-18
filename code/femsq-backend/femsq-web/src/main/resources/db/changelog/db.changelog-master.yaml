@@ -13,3 +13,5 @@ databaseChangeLog:
       file: db/changelog/changes/2026-07-20-ra-stg-agfee-fk-keys.sql
   - include:
       file: db/changelog/changes/2026-07-21-ra-stg-agfee-excel-row.sql
+  - include:
+      file: db/changelog/changes/2026-12-18-ra-sign-map.sql

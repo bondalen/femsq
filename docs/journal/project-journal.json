@@ -3,9 +3,299 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-14"
+      "lastUpdated": "2026-12-18"
     },
     "sessions": [
+      {
+        "chat": {
+          "displayName": "🔶 Type5 ОА: вечный NEW стр. 15300 (in-progress, high). № chat-2026-12-18-001",
+          "chat-attributes": {
+            "id": "chat-2026-12-18-001",
+            "created": "2026-12-18",
+            "lastUpdated": "2026-12-18",
+            "owner": "Александр",
+            "status": "in-progress",
+            "priority": "high",
+            "tags": [
+              "type5",
+              "ОА",
+              "0098",
+              "JAR156",
+              "forever-NEW",
+              "НСК26-3000860-22"
+            ],
+            "links": {
+              "projectDocsRefs": [
+                "table:ra",
+                "module:backend.web"
+              ],
+              "developmentTasks": [
+                "0098"
+              ],
+              "aiRuleRefs": [],
+              "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1218-type5-oa-forever-new.md",
+              "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md",
+              "relatedTasks": [
+                "0082",
+                "0048"
+              ]
+            }
+          },
+          "entries": [
+            {
+              "log": {
+                "displayName": "ags.ra_sign_map — внешний справочник признаков (completed). № log-2026-12-18-007",
+                "log-attributes": {
+                  "id": "log-2026-12-18-007",
+                  "timestamp": "2026-12-18T14:07:28+03:00",
+                  "level": "info",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "tags": [
+                    "0098",
+                    "ra_sign_map",
+                    "type5",
+                    "ОА прочие"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "table:ra",
+                      "module:backend.database",
+                      "module:backend.web"
+                    ],
+                    "developmentTasks": [
+                      "0098"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1218-type5-oa-forever-new.md",
+                    "sqlPackage": "docs/development/notes/sql/26-1218-ra-sign-map/"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Вынести Excel «Признак» → ra_type/RA|RC из хардкода в ags.ra_sign_map",
+                    "details": "DDL+seed (Liquibase + MSSQL2012); RaSignCatalog/DAO/Service; AllAgentsReconcileService грузит каталог на reconcile (ThreadLocal); дерево лога группирует по домену. noM6: таблица+3 seed. Новое написание = ra_sign_map + rsc_sign_whitelist.",
+                    "outcome": "Правка написаний без пересборки JAR после выкладки кода со lookup; unit RaSignCatalogTest + Type5RaTypeMappingTest."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "4.3 UI JAR422 + ОА прочие (completed). № log-2026-12-18-006",
+                "log-attributes": {
+                  "id": "log-2026-12-18-006",
+                  "timestamp": "2026-12-18T13:10:30+03:00",
+                  "level": "info",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "tags": [
+                    "0098",
+                    "4.3",
+                    "JAR422",
+                    "ОА прочие",
+                    "UI"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "table:ra"
+                    ],
+                    "developmentTasks": [
+                      "0098"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1218-type5-oa-forever-new.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Идемпотентность мини+ОА прочие на JAR 422; разбор вечного CHANGED «ОА прочие»",
+                    "details": "Boot 0.1.0.422 → noM6; мини + строка ИРП26-2000714-22 (признак «ОА прочие», ra_key=129935). Dry22/apply23/re-dry24: UNCHANGED=7, NEW=0, CHANGED=0. UI Cursor: Ревизии открыты. RCA «ОА прочие»: Excel «ОА прочие» vs БД «ОА, прочие» — isSameAsSource без mapToDomainRaType давал вечный CHANGED (apply писал тот же тип). Исправлено в том же коммите сравнения. Откат: artifacts/.../rollback-mini-ra-2026-12-18.sql; бэкап xlsx before-oa-prochie.",
+                    "outcome": "4.3 ✅; «ОА прочие» на мини не в несоответствиях; next закрытие плана/check-docs."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "Прод SQL + код fallback CHANGED (completed). № log-2026-12-18-005",
+                "log-attributes": {
+                  "id": "log-2026-12-18-005",
+                  "timestamp": "2026-12-18T12:54:00+03:00",
+                  "level": "info",
+                  "effort": "1.2h",
+                  "status": "completed",
+                  "tags": [
+                    "0098",
+                    "4.2",
+                    "prod-sql",
+                    "Type5RaMatchFallback"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "table:ra"
+                    ],
+                    "developmentTasks": [
+                      "0098"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1218-type5-oa-forever-new.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Прод: выровнен sender; код: unique-fallback → CHANGED + UPDATE sender/cac",
+                    "details": "SSMS: ra_key=71456 имел ra_org_sender=8 (Надым) при ожидаемом 5 (Ноябрьск). UPDATE→COMMIT; dry-run без 15300 в NEW. Код HEAD: Type5RaMatchFallback, buildRaReadModel fallback (period,num), updateChangedRaRows пишет ra_org_sender/ra_cac, дерево/RA_FIELD_MISMATCH; тест Type5RaMatchFallbackTest (5 OK). Выкладка на прод — со следующей версией FEMSQ (не hotfix 156).",
+                    "outcome": "§4.2 ✅ (данные+код); next 4.3 идемпотентность на DEV / закрытие после выкладки."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "§3 пакет улик + gap/RCA 156 (completed). № log-2026-12-18-004",
+                "log-attributes": {
+                  "id": "log-2026-12-18-004",
+                  "timestamp": "2026-12-18T11:14:00+03:00",
+                  "level": "info",
+                  "effort": "0.6h",
+                  "status": "completed",
+                  "tags": [
+                    "0098",
+                    "3.1",
+                    "3.2",
+                    "3.3",
+                    "4.1",
+                    "JAR156",
+                    "RCA"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "table:ra"
+                    ],
+                    "developmentTasks": [
+                      "0098"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1218-type5-oa-forever-new.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Пакет улик прод + gap 156↔HEAD + RCA механизма",
+                    "details": "Артефакты: ssms-prod-ra-nck26.sql, log-harvest-prod-156.md, gap-156-vs-head.md, rca-forever-new.md; копия в Downloads/продОбмен/26-12/26-1218_09-32/в_Прод/. Gap: RA insert/match/UPDATE идентичны на prod-jar-0.1.0.156 и HEAD (+393/−38 = RC Au + money). Unique НомерОтчётаОдинЗаПериод (period,num). forever-NEW = NEW по 4-ключу при существующей строке по 2-ключу без правки cac/sender; staging≠domain. SSMS/лог с прода ещё не возвращены — §4.2 ждёт факт по -22.",
+                    "outcome": "§3.3 и §4.1 ✅; next = выполнить SSMS на FishEye + срез лога → точечный SQL/Excel фикс."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "1.3–2.4 Boot+dry/apply/re-dry mini (completed). № log-2026-12-18-003",
+                "log-attributes": {
+                  "id": "log-2026-12-18-003",
+                  "timestamp": "2026-12-18T11:03:30+03:00",
+                  "level": "info",
+                  "effort": "0.8h",
+                  "status": "completed",
+                  "tags": [
+                    "0098",
+                    "1.3",
+                    "2.1",
+                    "2.2",
+                    "2.3",
+                    "2.4",
+                    "JAR421"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [],
+                    "developmentTasks": [
+                      "0098"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1218-type5-oa-forever-new.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Прогон мини-файла на JAR 0.1.0.421 / FishEye_prod_noM6",
+                    "details": "Boot :8080 OK (noM6). af 315 mini-only (af 312 full OA execute=false). Dry 19: NEW=6, og miss=0. Apply 20: НСК26-3000860-22 → ra_key=130639 (period=232,cac=4469,og=5), sums OK. Re-dry 21: NEW=0 UNCHANGED=6 — forever-NEW на 421 не воспроизведён. Staging всегда пишет «Отчёт внесён…» даже после apply. Лог code/logs/boot-0098-type5.log.",
+                    "outcome": "Гипотеза UX staging подтверждена; RCA на проде → §3 JAR 156 / полный свод / состояние БД."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "1.4 ogNmF «ГД Ноябрьск» на noM6 (completed). № log-2026-12-18-002",
+                "log-attributes": {
+                  "id": "log-2026-12-18-002",
+                  "timestamp": "2026-12-18T10:55:00+03:00",
+                  "level": "info",
+                  "effort": "0.1h",
+                  "status": "completed",
+                  "tags": [
+                    "0098",
+                    "1.4",
+                    "ogNmF",
+                    "noM6"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [
+                      "table:ogNmF"
+                    ],
+                    "developmentTasks": [
+                      "0098"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1218-type5-oa-forever-new.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Добавлен короткий алиас агента на DEV-клоне",
+                    "details": "INSERT ags.ogNmF (onfOg=5, onfName=N'ГД Ноябрьск') → onfKey=110; view ogNmF_allVariantsNoRepeat резолвит ogKey=5. Паритет с продом для мини-прогона.",
+                    "outcome": "1.4 ✅; блокер next = Boot :8080 (1.3)."
+                  }
+                ]
+              }
+            },
+            {
+              "log": {
+                "displayName": "1.1–1.2 мини-файл ОА + каталог (completed). № log-2026-12-18-001",
+                "log-attributes": {
+                  "id": "log-2026-12-18-001",
+                  "timestamp": "2026-12-18T10:54:00+03:00",
+                  "level": "info",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "tags": [
+                    "0098",
+                    "1.1",
+                    "1.2",
+                    "mini-xlsx"
+                  ],
+                  "links": {
+                    "projectDocsRefs": [],
+                    "developmentTasks": [
+                      "0098"
+                    ],
+                    "aiRuleRefs": [],
+                    "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1218-type5-oa-forever-new.md"
+                  }
+                },
+                "entries": [
+                  {
+                    "action": "Создан мини-fixture свода ОА для repro forever-NEW",
+                    "details": "Файл docs/.../artifacts-26-1218-type5-oa/2026_OA_mini_r15300.xlsx (+ tmp copy). Строки источника: 1,150,13963,15297–15303; проблема = source 15300 / mini row 7 (НСК26-3000860-22). sha256 cb25db135a1337057526cdd4e1b9d496143d7b118c39e9adcb95b9e8a3d5c501. Листы: Отчеты, mini_map, README. Копия в Downloads/продОбмен не делалась (sandbox).",
+                    "outcome": "1.1–1.2 готовы к прогону FEMSQ; Boot :8080 ещё down — следующий 1.3/2.*"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
       {
         "chat": {
           "displayName": "✅ СУДЗ: комментарии QIII и Д644 (completed, high). № chat-2026-12-01-001",

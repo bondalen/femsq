@@ -1,6 +1,10 @@
 package com.femsq.web.audit.reconcile;
 
 import com.femsq.database.connection.ConnectionFactory;
+import com.femsq.database.dao.JdbcRaSignMapDao;
+import com.femsq.database.model.RaSignCatalog;
+import com.femsq.database.service.DefaultRaSignMapService;
+import com.femsq.database.service.RaSignMapService;
 import com.femsq.database.util.AggAxis;
 import com.femsq.database.util.AggAxisKind;
 import com.femsq.database.util.AggAxisResult;
@@ -37,11 +41,13 @@ import org.springframework.stereotype.Service;
  * Reconcile для type=5 (AllAgents): ветка RA (ОА / ОА прочие), ветка изменений RC (ОА изм) — read-model по {@code ra_ImpNewQuRa} / {@code ra_ImpNewQuRc}.
  * <p>RC multi-presentation (1.4.3): логическое {@code ra_change} + {@code ra_change_au} (ключ {@code racAu_rac}+{@code racAu_arrived});
  * на {@code ra_change} — зеркало актуального Au.
+ * <p>Маппинг Excel «Признак» → домен: {@code ags.ra_sign_map} через {@link RaSignCatalog} (на прогон).
  */
 @Service
 public class AllAgentsReconcileService extends AbstractTransactionalReconcileService {
 
     private static final Logger log = Logger.getLogger(AllAgentsReconcileService.class.getName());
+    private static final ThreadLocal<RaSignCatalog> SIGN_CATALOG = new ThreadLocal<>();
     private static final int TYPE_ALL_AGENTS = 5;
     // 1.5.1: идемпотентность apply через marker-таблицу на exec_key + step_code
     private static final String MARKER_TABLE = "ags.ra_reconcile_marker";
@@ -76,8 +82,22 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
     /** SCR-002-B: значение после обновления. */
     private static final String HTML_SEA_GREEN = "#2E8B57";
 
+    private final RaSignMapService raSignMapService;
+
+    /**
+     * @param connectionFactory фабрика JDBC (ITs / fallback-конструктор)
+     */
     public AllAgentsReconcileService(ConnectionFactory connectionFactory) {
+        this(connectionFactory, new DefaultRaSignMapService(new JdbcRaSignMapDao(connectionFactory)));
+    }
+
+    /**
+     * @param connectionFactory фабрика JDBC
+     * @param raSignMapService  справочник признаков
+     */
+    public AllAgentsReconcileService(ConnectionFactory connectionFactory, RaSignMapService raSignMapService) {
         super(connectionFactory);
+        this.raSignMapService = Objects.requireNonNull(raSignMapService, "raSignMapService");
     }
 
     @Override
@@ -87,6 +107,17 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
 
     @Override
     protected ReconcileResult reconcileInTransaction(Connection connection, ReconcileContext context) throws SQLException {
+        RaSignCatalog catalog = raSignMapService.loadCatalog(connection);
+        SIGN_CATALOG.set(catalog);
+        try {
+            return reconcileInTransactionWithCatalog(connection, context);
+        } finally {
+            SIGN_CATALOG.remove();
+        }
+    }
+
+    private ReconcileResult reconcileInTransactionWithCatalog(Connection connection, ReconcileContext context)
+            throws SQLException {
         List<StagingRaRow> stagingRowsData = loadStagingRows(connection, context.executionKey());
         LookupCaches lookupCaches = loadLookupCaches(connection);
         LookupResolutionResult lookupResult = resolveLookupKeys(stagingRowsData, lookupCaches);
@@ -532,7 +563,9 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
             Map<Long, ResolvedLookupKeys> byRowKey,
             ReconcileContext context
     ) throws SQLException {
-        Map<CanonicalMatchKey, List<DomainRaRow>> domainByKey = loadDomainRaRows(connection);
+        DomainRaIndexes domainIndexes = loadDomainRaRows(connection);
+        Map<CanonicalMatchKey, List<DomainRaRow>> domainByKey = domainIndexes.byCanonical();
+        Map<RaPeriodNumKey, List<DomainRaRow>> domainByPeriodNum = domainIndexes.byPeriodNum();
         List<NewRaRow> newRows = new ArrayList<>();
         List<ChangedRaRow> changedRows = new ArrayList<>();
         List<Type5ReconcileErrorGrouper.ErrorHit> errorHits = new ArrayList<>();
@@ -555,27 +588,28 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         int rejectedDisallowedSign = 0;
         for (StagingRaRow row : rows) {
             String sign = trimToNull(row.sign());
-            if ("ОА изм".equals(sign)) {
+            if (isRcSign(sign)) {
                 filteredSign++;
                 continue;
             }
             considered++;
-            CanonicalMatchKey canonical = toCanonicalMatchKey(row, byRowKey.get(row.key()));
+            ResolvedLookupKeys lookupKeys = byRowKey.get(row.key());
+            CanonicalMatchKey canonical = toCanonicalMatchKey(row, lookupKeys);
             if (canonical == null) {
                 invalid++;
                 categoryInvalid++;
                 rejectedInvalidCanonical++;
-                ResolvedLookupKeys failKeys = byRowKey.get(row.key());
-                String detail = describeMissingCanonicalParts(row, failKeys);
+                String detail = describeMissingCanonicalParts(row, lookupKeys);
                 appendRaValidationFail(context, row, "INVALID_CANONICAL_KEY", detail);
-                errorHits.add(toRaCanonicalErrorHit(row, failKeys, detail));
+                errorHits.add(toRaCanonicalErrorHit(row, lookupKeys, detail));
                 continue;
             }
             if (!isAllowedRaSign(sign)) {
                 invalid++;
                 categoryInvalid++;
                 rejectedDisallowedSign++;
-                String detail = "Знак «" + escapeHtml(trimToNull(sign)) + "» не допускается для ветки RA (ожидаются ОА / ОА прочие).";
+                String detail = "Знак «" + escapeHtml(trimToNull(sign))
+                        + "» не допускается для ветки RA (ожидаются признаки kind=RA из ags.ra_sign_map).";
                 appendRaValidationFail(context, row, "DISALLOWED_SIGN", detail);
                 errorHits.add(Type5ReconcileErrorGrouper.ErrorHit.of(
                         sign,
@@ -587,17 +621,29 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
                 ));
                 continue;
             }
-            List<DomainRaRow> candidates = domainByKey.get(canonical);
-            if (candidates == null || candidates.isEmpty()) {
+            List<DomainRaRow> canonicalCandidates = domainByKey.get(canonical);
+            int canonicalCount = canonicalCandidates == null ? 0 : canonicalCandidates.size();
+            RaPeriodNumKey periodNumKey = new RaPeriodNumKey(canonical.raPeriod(), canonical.raNum());
+            List<DomainRaRow> periodNumCandidates = domainByPeriodNum.get(periodNumKey);
+            int uniqueKeyCount = periodNumCandidates == null ? 0 : periodNumCandidates.size();
+            Type5RaMatchFallback.Kind matchKind = Type5RaMatchFallback.classify(canonicalCount, uniqueKeyCount);
+            if (matchKind == Type5RaMatchFallback.Kind.NEW) {
                 missing++;
                 categoryNew++;
-                newRows.add(new NewRaRow(row, byRowKey.get(row.key())));
+                newRows.add(new NewRaRow(row, lookupKeys));
                 continue;
             }
-            if (candidates.size() > 1) {
+            if (matchKind == Type5RaMatchFallback.Kind.AMBIGUOUS_CANONICAL
+                    || matchKind == Type5RaMatchFallback.Kind.AMBIGUOUS_UNIQUE_KEY) {
                 matchedAmbiguous++;
                 categoryAmbiguous++;
-                String detail = "Найдено " + candidates.size() + " записей ags.ra по ключу (отправитель, стройка, период, номер).";
+                int hitCount = matchKind == Type5RaMatchFallback.Kind.AMBIGUOUS_CANONICAL
+                        ? canonicalCount
+                        : uniqueKeyCount;
+                String keyDesc = matchKind == Type5RaMatchFallback.Kind.AMBIGUOUS_CANONICAL
+                        ? "(отправитель, стройка, период, номер)"
+                        : "(период, номер)";
+                String detail = "Найдено " + hitCount + " записей ags.ra по ключу " + keyDesc + ".";
                 appendRaValidationFail(context, row, "AMBIGUOUS_MATCH", detail);
                 errorHits.add(Type5ReconcileErrorGrouper.ErrorHit.of(
                         sign,
@@ -610,14 +656,16 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
                 continue;
             }
             matchedSingle++;
-            DomainRaRow domain = candidates.get(0);
-            if (isSameAsSource(domain, row, byRowKey.get(row.key()))) {
+            DomainRaRow domain = matchKind == Type5RaMatchFallback.Kind.MATCHED_CANONICAL
+                    ? canonicalCandidates.get(0)
+                    : periodNumCandidates.get(0);
+            if (isSameAsSource(domain, row, lookupKeys)) {
                 unchanged++;
                 categoryUnchanged++;
             } else {
                 changed++;
                 categoryChanged++;
-                changedRows.add(new ChangedRaRow(domain.raKey(), domain, row));
+                changedRows.add(new ChangedRaRow(domain.raKey(), domain, row, lookupKeys));
             }
         }
         int rowsEligible = categoryNew + categoryChanged;
@@ -894,7 +942,9 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
                     ra_returned_date = ?,
                     ra_returnedReason = ?,
                     ra_sent = ?,
-                    ra_sent_date = ?
+                    ra_sent_date = ?,
+                    ra_org_sender = ?,
+                    ra_cac = ?
                 WHERE ra_key = ?
                 """;
         int updated = 0;
@@ -904,6 +954,11 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
             for (ChangedRaRow row : changedRows) {
                 StagingRaRow source = row.stagingRow();
                 DomainRaRow domainBefore = row.domainBefore();
+                ResolvedLookupKeys keys = row.lookupKeys();
+                if (keys == null || keys.ogKey() == null || keys.cstapKey() == null) {
+                    throw new SQLException(
+                            "CHANGED RA without resolved og/cac for ra_key=" + row.raKey());
+                }
                 statement.setString(1, mapToDomainRaType(source.sign()));
                 statement.setObject(2, source.raDate());
                 statement.setString(3, trimToNull(source.arrivedNum()));
@@ -914,7 +969,9 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
                 statement.setString(8, trimToNull(source.returnedReason()));
                 statement.setString(9, trimToNull(source.sendNum()));
                 statement.setObject(10, source.sendDate());
-                statement.setLong(11, row.raKey());
+                statement.setInt(11, keys.ogKey());
+                statement.setInt(12, keys.cstapKey());
+                statement.setLong(13, row.raKey());
                 statement.addBatch();
                 batchCount++;
                 if (batchCount >= APPLY_BATCH_SIZE) {
@@ -922,7 +979,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
                     batchCount = 0;
                 }
                 if (rowAudit) {
-                    appendRaFieldMismatchAndUpdatedAudit(context, domainBefore, source, row.raKey());
+                    appendRaFieldMismatchAndUpdatedAudit(context, domainBefore, source, keys, row.raKey());
                 }
             }
             if (batchCount > 0) {
@@ -1119,7 +1176,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         statement.setBigDecimal(index, value);
     }
 
-    private Map<CanonicalMatchKey, List<DomainRaRow>> loadDomainRaRows(Connection connection) throws SQLException {
+    private DomainRaIndexes loadDomainRaRows(Connection connection) throws SQLException {
         String sql = """
                 SELECT
                     r.ra_key,
@@ -1144,18 +1201,22 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
                 FROM ags.ra AS r
                 LEFT JOIN ags.raSmLt AS s ON s.ras_ra = r.ra_key
                 """;
-        Map<CanonicalMatchKey, List<DomainRaRow>> byKey = new HashMap<>();
+        Map<CanonicalMatchKey, List<DomainRaRow>> byCanonical = new HashMap<>();
+        Map<RaPeriodNumKey, List<DomainRaRow>> byPeriodNum = new HashMap<>();
         try (PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet resultSet = statement.executeQuery()) {
             while (resultSet.next()) {
-                CanonicalMatchKey key = new CanonicalMatchKey(
-                        resultSet.getInt("ra_org_sender"),
-                        resultSet.getInt("ra_cac"),
-                        resultSet.getInt("ra_period"),
-                        trimToNull(resultSet.getString("ra_num"))
-                );
+                int orgSender = resultSet.getInt("ra_org_sender");
+                Integer orgSenderKey = resultSet.wasNull() ? null : orgSender;
+                int cac = resultSet.getInt("ra_cac");
+                Integer cacKey = resultSet.wasNull() ? null : cac;
+                int period = resultSet.getInt("ra_period");
+                String raNum = trimToNull(resultSet.getString("ra_num"));
+                CanonicalMatchKey key = new CanonicalMatchKey(orgSenderKey, cacKey, period, raNum);
                 DomainRaRow row = new DomainRaRow(
                         resultSet.getLong("ra_key"),
+                        orgSenderKey,
+                        cacKey,
                         trimToNull(resultSet.getString("ra_type")),
                         toLocalDate(resultSet, "ra_date"),
                         trimToNull(resultSet.getString("ra_arrived")),
@@ -1171,17 +1232,26 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
                         resultSet.getBigDecimal("ras_equip"),
                         resultSet.getBigDecimal("ras_others")
                 );
-                byKey.computeIfAbsent(key, ignored -> new ArrayList<>()).add(row);
+                byCanonical.computeIfAbsent(key, ignored -> new ArrayList<>()).add(row);
+                if (raNum != null) {
+                    byPeriodNum.computeIfAbsent(new RaPeriodNumKey(period, raNum), ignored -> new ArrayList<>()).add(row);
+                }
             }
         }
-        return byKey;
+        return new DomainRaIndexes(byCanonical, byPeriodNum);
     }
 
     private boolean isSameAsSource(DomainRaRow domain, StagingRaRow source, ResolvedLookupKeys keys) {
-        if (keys == null || keys.ogKey() == null) {
+        if (keys == null || keys.ogKey() == null || keys.cstapKey() == null) {
             return false;
         }
-        if (!equalsNullable(domain.raType(), trimToNull(source.sign()))) {
+        if (!Objects.equals(domain.raOrgSender(), keys.ogKey())) {
+            return false;
+        }
+        if (!Objects.equals(domain.raCac(), keys.cstapKey())) {
+            return false;
+        }
+        if (!equalsNullable(domain.raType(), mapToDomainRaType(trimToNull(source.sign())))) {
             return false;
         }
         if (!equalsNullable(domain.raDate(), source.raDate())) {
@@ -1273,7 +1343,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
             if (sign == null) {
                 continue;
             }
-            if (!"ОА".equals(sign) && !"ОА прочие".equals(sign) && !"ОА изм".equals(sign)) {
+            if (!signCatalog().isKnown(sign)) {
                 unsupported++;
             }
         }
@@ -1299,14 +1369,26 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
     }
 
     private boolean isAllowedRaSign(String sign) {
-        return "ОА".equals(sign) || "ОА прочие".equals(sign);
+        return signCatalog().isRa(sign);
     }
 
+    private static boolean isRcSign(String sign) {
+        return signCatalog().isRc(sign);
+    }
+
+    private static RaSignCatalog signCatalog() {
+        RaSignCatalog catalog = SIGN_CATALOG.get();
+        return catalog != null ? catalog : RaSignCatalog.defaults();
+    }
+
+    /**
+     * Excel «Признак» → доменный {@code ra_type} через {@link RaSignCatalog}.
+     *
+     * @param sign Excel-признак
+     * @return доменный тип
+     */
     private static String mapToDomainRaType(String sign) {
-        if ("ОА прочие".equals(sign)) {
-            return "ОА, прочие";
-        }
-        return sign;
+        return signCatalog().toDomain(sign);
     }
 
     /**
@@ -1432,7 +1514,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         Map<LocalDate, Integer> periodByDate = lookupCaches.periodByDate();
         Map<Long, String> types = raTypeByKey != null ? raTypeByKey : Map.of();
         for (StagingRaRow row : rows) {
-            if (!"ОА изм".equals(trimToNull(row.sign()))) {
+            if (!isRcSign(trimToNull(row.sign()))) {
                 continue;
             }
             considered++;
@@ -1646,8 +1728,9 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
             String reasonCode,
             String detail
     ) {
+        String sign = trimToNullStatic(row.sign());
         return new Type5ReconcileErrorGrouper.ErrorHit(
-                "ОА изм",
+                sign != null ? sign : "ОА изм",
                 row.excelRow(),
                 primary,
                 groupValue,
@@ -2401,7 +2484,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         }
 
         // Domain set, grouped by canonical key.
-        Map<CanonicalMatchKey, List<DomainRaRow>> domainByKey = loadDomainRaRows(connection);
+        Map<CanonicalMatchKey, List<DomainRaRow>> domainByKey = loadDomainRaRows(connection).byCanonical();
 
         List<RaExcessPlanned> excessItems = new ArrayList<>();
         int skippedAmbiguous = 0;
@@ -2442,7 +2525,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         Set<Integer> rcPeriodsInSource = new HashSet<>();
         Map<LocalDate, Integer> periodByDate = lookupCaches.periodByDate();
         for (StagingRaRow row : rows) {
-            if (!"ОА изм".equals(trimToNull(row.sign()))) {
+            if (!isRcSign(trimToNull(row.sign()))) {
                 continue;
             }
             Optional<RcStagingLineParser.ParsedRcLine> parsedOpt = RcStagingLineParser.parse(row.raNum());
@@ -2753,14 +2836,14 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         Map<Long, String> types = raTypeByKey != null ? raTypeByKey : Map.of();
 
         Type5ReconcileTreeLogger.BranchCounts oaRaCounts =
-                countRaBranch(stagingRows, raRead, Type5ReconcileTreeLogger.SIGN_OA);
+                countRaBranchByDomain(stagingRows, raRead, Type5ReconcileTreeLogger.DOMAIN_OA);
         Type5ReconcileTreeLogger.BranchCounts otherRaCounts =
-                countRaBranch(stagingRows, raRead, Type5ReconcileTreeLogger.SIGN_OA_OTHER);
+                countRaBranchByDomain(stagingRows, raRead, Type5ReconcileTreeLogger.DOMAIN_OA_OTHER);
         RcTreePartition part = rcRead.treePartition() != null ? rcRead.treePartition() : RcTreePartition.empty();
 
         Type5ReconcileTreeLogger.TreeCounts counts = new Type5ReconcileTreeLogger.TreeCounts(
                 stagingTotal,
-                buildRaBranchDetail(raRead, Type5ReconcileTreeLogger.SIGN_OA, oaRaCounts, detailLimit),
+                buildRaBranchDetailByDomain(raRead, Type5ReconcileTreeLogger.DOMAIN_OA, oaRaCounts, detailLimit),
                 buildRcBranchDetail(
                         rcRead,
                         stagingByKey,
@@ -2769,7 +2852,8 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
                         new Type5ReconcileTreeLogger.BranchCounts(part.oaTotal(), part.oaNew(), part.oaChanged()),
                         detailLimit
                 ),
-                buildRaBranchDetail(raRead, Type5ReconcileTreeLogger.SIGN_OA_OTHER, otherRaCounts, detailLimit),
+                buildRaBranchDetailByDomain(
+                        raRead, Type5ReconcileTreeLogger.DOMAIN_OA_OTHER, otherRaCounts, detailLimit),
                 buildRcBranchDetail(
                         rcRead,
                         stagingByKey,
@@ -2806,9 +2890,9 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         return byKey;
     }
 
-    private static Type5ReconcileTreeLogger.BranchDetail buildRaBranchDetail(
+    private static Type5ReconcileTreeLogger.BranchDetail buildRaBranchDetailByDomain(
             RaReadModelResult raRead,
-            String excelSign,
+            String domainRaType,
             Type5ReconcileTreeLogger.BranchCounts counts,
             int detailLimit
     ) {
@@ -2817,7 +2901,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         if (raRead != null && detailLimit > 0) {
             int idx = 0;
             for (NewRaRow row : raRead.newRows()) {
-                if (!excelSign.equals(trimToNullStatic(row.stagingRow().sign()))) {
+                if (!signCatalog().isRaForDomain(trimToNullStatic(row.stagingRow().sign()), domainRaType)) {
                     continue;
                 }
                 idx++;
@@ -2835,7 +2919,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
             }
             idx = 0;
             for (ChangedRaRow row : raRead.changedRows()) {
-                if (!excelSign.equals(trimToNullStatic(row.stagingRow().sign()))) {
+                if (!signCatalog().isRaForDomain(trimToNullStatic(row.stagingRow().sign()), domainRaType)) {
                     continue;
                 }
                 idx++;
@@ -2844,13 +2928,13 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
                         idx,
                         s.excelRow(),
                         s.raNum(),
-                        buildRaTreeFieldDiffs(row.domainBefore(), s)
+                        buildRaTreeFieldDiffs(row.domainBefore(), s, row.lookupKeys())
                 ));
             }
         }
         List<Type5ReconcileErrorGrouper.ErrorHit> hits = raRead == null || raRead.errorHits() == null
                 ? List.of()
-                : Type5ReconcileErrorGrouper.filterByExcelSign(raRead.errorHits(), excelSign);
+                : filterRaErrorHitsByDomain(raRead.errorHits(), domainRaType);
         Type5ReconcileErrorGrouper.ErrorTree errors = Type5ReconcileErrorGrouper.group(hits, detailLimit);
         return new Type5ReconcileTreeLogger.BranchDetail(
                 counts,
@@ -2950,11 +3034,24 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
 
     private static List<Type5ReconcileTreeLineFormatter.FieldDiff> buildRaTreeFieldDiffs(
             DomainRaRow d,
-            StagingRaRow s
+            StagingRaRow s,
+            ResolvedLookupKeys keys
     ) {
         List<Type5ReconcileTreeLineFormatter.FieldDiff> diffs = new ArrayList<>();
         if (d == null || s == null) {
             return diffs;
+        }
+        if (keys != null) {
+            Type5ReconcileTreeLineFormatter.addDiffIfChanged(
+                    diffs,
+                    "Отправитель",
+                    formatAuditIntKey(d.raOrgSender()),
+                    formatAuditIntKey(keys.ogKey()));
+            Type5ReconcileTreeLineFormatter.addDiffIfChanged(
+                    diffs,
+                    "Стройка",
+                    formatAuditIntKey(d.raCac()),
+                    formatAuditIntKey(keys.cstapKey()));
         }
         Type5ReconcileTreeLineFormatter.addDiffIfChanged(
                 diffs, "Тип", d.raType(), mapToDomainRaType(trimToNullStatic(s.sign())));
@@ -3012,18 +3109,36 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         return diffs;
     }
 
+    private static List<Type5ReconcileErrorGrouper.ErrorHit> filterRaErrorHitsByDomain(
+            List<Type5ReconcileErrorGrouper.ErrorHit> hits,
+            String domainRaType
+    ) {
+        if (hits == null || hits.isEmpty()) {
+            return List.of();
+        }
+        RaSignCatalog catalog = signCatalog();
+        List<Type5ReconcileErrorGrouper.ErrorHit> out = new ArrayList<>();
+        for (Type5ReconcileErrorGrouper.ErrorHit hit : hits) {
+            if (catalog.isRaForDomain(hit.excelSign(), domainRaType)) {
+                out.add(hit);
+            }
+        }
+        return out;
+    }
+
     /**
-     * Считает NEW/CHANGED собственно RA по Excel-признаку (ОА / ОА прочие); total — все staging с этим признаком.
+     * Считает NEW/CHANGED собственно RA по доменному {@code ra_type} (алиасы Excel из {@code ra_sign_map}).
      */
-    private static Type5ReconcileTreeLogger.BranchCounts countRaBranch(
+    private static Type5ReconcileTreeLogger.BranchCounts countRaBranchByDomain(
             List<StagingRaRow> stagingRows,
             RaReadModelResult raRead,
-            String excelSign
+            String domainRaType
     ) {
+        RaSignCatalog catalog = signCatalog();
         int total = 0;
         if (stagingRows != null) {
             for (StagingRaRow row : stagingRows) {
-                if (excelSign.equals(trimToNullStatic(row.sign()))) {
+                if (catalog.isRaForDomain(trimToNullStatic(row.sign()), domainRaType)) {
                     total++;
                 }
             }
@@ -3033,13 +3148,13 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         }
         int neu = 0;
         for (NewRaRow row : raRead.newRows()) {
-            if (excelSign.equals(trimToNullStatic(row.stagingRow().sign()))) {
+            if (catalog.isRaForDomain(trimToNullStatic(row.stagingRow().sign()), domainRaType)) {
                 neu++;
             }
         }
         int changed = 0;
         for (ChangedRaRow row : raRead.changedRows()) {
-            if (excelSign.equals(trimToNullStatic(row.stagingRow().sign()))) {
+            if (catalog.isRaForDomain(trimToNullStatic(row.stagingRow().sign()), domainRaType)) {
                 changed++;
             }
         }
@@ -3219,12 +3334,18 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         );
     }
 
-    private void appendRaFieldMismatchAndUpdatedAudit(ReconcileContext context, DomainRaRow d, StagingRaRow s, long raKey) {
+    private void appendRaFieldMismatchAndUpdatedAudit(
+            ReconcileContext context,
+            DomainRaRow d,
+            StagingRaRow s,
+            ResolvedLookupKeys keys,
+            long raKey
+    ) {
         AuditExecutionContext audit = context.auditExecutionContext();
         if (audit == null) {
             return;
         }
-        String html = buildRaFieldMismatchUpdatedParagraphHtml(raKey, d, s);
+        String html = buildRaFieldMismatchUpdatedParagraphHtml(raKey, d, s, keys);
         if (html.isEmpty()) {
             return;
         }
@@ -3234,7 +3355,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         base.put("fileType", String.valueOf(context.fileType()));
         base.put("rowIndex", String.valueOf(s.key()));
         base.put("raKey", String.valueOf(raKey));
-        base.put("fieldsTouched", listRaFieldNamesChanged(d, s));
+        base.put("fieldsTouched", listRaFieldNamesChanged(d, s, keys));
         base.put("pairedEventKey", "RA_FIELD_UPDATED");
         audit.append(
                 AuditLogLevel.WARNING,
@@ -3256,8 +3377,16 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         );
     }
 
-    private static String listRaFieldNamesChanged(DomainRaRow d, StagingRaRow s) {
+    private static String listRaFieldNamesChanged(DomainRaRow d, StagingRaRow s, ResolvedLookupKeys keys) {
         List<String> names = new ArrayList<>();
+        if (keys != null) {
+            if (!Objects.equals(d.raOrgSender(), keys.ogKey())) {
+                names.add("ra_org_sender");
+            }
+            if (!Objects.equals(d.raCac(), keys.cstapKey())) {
+                names.add("ra_cac");
+            }
+        }
         if (!Objects.equals(d.raType(), mapToDomainRaType(trimToNullStatic(s.sign())))) {
             names.add("ra_type");
         }
@@ -3291,8 +3420,25 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         return String.join(",", names);
     }
 
-    private static String buildRaFieldMismatchUpdatedParagraphHtml(long raKey, DomainRaRow d, StagingRaRow s) {
+    private static String buildRaFieldMismatchUpdatedParagraphHtml(
+            long raKey,
+            DomainRaRow d,
+            StagingRaRow s,
+            ResolvedLookupKeys keys
+    ) {
         List<String> segments = new ArrayList<>();
+        if (keys != null) {
+            addRaFieldTripleIfDiff(
+                    segments,
+                    "ra_org_sender",
+                    formatAuditIntKey(d.raOrgSender()),
+                    formatAuditIntKey(keys.ogKey()));
+            addRaFieldTripleIfDiff(
+                    segments,
+                    "ra_cac",
+                    formatAuditIntKey(d.raCac()),
+                    formatAuditIntKey(keys.cstapKey()));
+        }
         addRaFieldTripleIfDiff(
                 segments, "ra_type", d.raType(), mapToDomainRaType(trimToNullStatic(s.sign())));
         addRaFieldTripleIfDiff(segments, "ra_date", formatAuditDate(d.raDate()), formatAuditDate(s.raDate()));
@@ -3310,6 +3456,10 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
         }
         return "<P><b>ra_key=" + raKey + "</b> (staging key=" + s.key() + "): "
                 + String.join(" ", segments) + "</P>";
+    }
+
+    private static String formatAuditIntKey(Integer key) {
+        return key == null ? null : String.valueOf(key);
     }
 
     private static void addRaFieldTripleIfDiff(List<String> segments, String label, String oldRaw, String newRaw) {
@@ -3948,8 +4098,17 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
     ) {
     }
 
+    /** Индексы доменных RA: канонический 4-ключ и unique {@code (period, num)}. */
+    private record DomainRaIndexes(
+            Map<CanonicalMatchKey, List<DomainRaRow>> byCanonical,
+            Map<RaPeriodNumKey, List<DomainRaRow>> byPeriodNum
+    ) {
+    }
+
     private record DomainRaRow(
             long raKey,
+            Integer raOrgSender,
+            Integer raCac,
             String raType,
             LocalDate raDate,
             String arrived,
@@ -4304,7 +4463,8 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
     private record ChangedRaRow(
             long raKey,
             DomainRaRow domainBefore,
-            StagingRaRow stagingRow
+            StagingRaRow stagingRow,
+            ResolvedLookupKeys lookupKeys
     ) {
     }
 

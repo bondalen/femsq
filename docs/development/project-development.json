@@ -3,12 +3,12 @@
     "metadata": {
       "version": "2.0.0",
       "created": "2025-10-08",
-      "lastUpdated": "2026-12-04",
+      "lastUpdated": "2026-12-18",
       "description": "Реальные задачи разработки FEMSQ с DAG-структурой"
     },
     "tasks": {
       "description": "Словарь всех задач проекта (единственный источник истины)",
-      "nextTaskId": "0098",
+      "nextTaskId": "0099",
       "items": {
         "0077": {
           "task": {
@@ -3501,6 +3501,44 @@
               "description": "Раунд QIII на DEV: возврат специалистов (продОбмен 26-1201) → группа 1910 → D644@916 (175 строк). Прод вне scope. Perf import → backlog roadmap."
             }
           }
+        },
+        "0098": {
+          "task": {
+            "displayName": "🔶 Type5 ОА: «вечный новый» стр. 15300 / JAR 156 (in-progress, high). № 0098",
+            "task-attributes": {
+              "status": "in-progress",
+              "priority": "high",
+              "owner": "Александр",
+              "completionCriteria": [
+                "Воспроизведён сценарий staging→снова NEW на мини-файле (DEV) или доказан gap 156 vs текущий код",
+                "Зафиксирована корневая причина (SQL/rollback / ключи матчинга / UI staging)",
+                "Есть фикс для прода (Excel/ogNmF/SQL/hotfix 156) и идемпотентный повторный прогон",
+                "План/журнал/реестр согласованы; check-docs без ошибок по плану"
+              ],
+              "links": {
+                "projectDocsRefs": [
+                  "module:backend.web",
+                  "module:backend.database",
+                  "table:ra"
+                ],
+                "journalRefs": [
+                  "chat-2026-12-18-001"
+                ],
+                "aiRuleRefs": [],
+                "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1218-type5-oa-forever-new.md",
+                "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md",
+                "relatedTasks": [
+                  "0082",
+                  "0048",
+                  "0054"
+                ],
+                "parentPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-0323-reconcile-specific.md"
+              },
+              "created": "2026-12-18",
+              "lastUpdated": "2026-12-18",
+              "description": "Type5 forever-NEW 15300: прод sender 8→5. Код: Type5RaMatchFallback + map через ags.ra_sign_map/RaSignCatalog. Осталось закрытие плана/check-docs."
+            }
+          }
         }
       }
     },
@@ -4508,7 +4546,20 @@
                           "taskId": "0082",
                           "positionInParent": 4
                         },
-                        "task-items": []
+                        "task-items": [
+                          {
+                            "task-item": {
+                              "displayName": "🔶 Type5 ОА: вечный NEW стр. 15300 / JAR 156 (in-progress, high). № 02.04.04.01 → 0098",
+                              "item-attributes": {
+                                "structureId": "02.04.04.01",
+                                "taskId": "0098",
+                                "positionInParent": 1,
+                                "comment": "Спин-офф продОбмен 26-1218; план chat-plan-26-1218-type5-oa-forever-new"
+                              },
+                              "task-items": []
+                            }
+                          }
+                        ]
                       }
                     },
                     {

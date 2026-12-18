@@ -65,6 +65,7 @@ import com.femsq.database.dao.JdbcRaFtSnDao;
 import com.femsq.database.dao.JdbcRaFtStDao;
 import com.femsq.database.dao.JdbcRaColMapDao;
 import com.femsq.database.dao.JdbcRaSheetConfDao;
+import com.femsq.database.dao.JdbcRaSignMapDao;
 import com.femsq.database.dao.IpgLeavesDao;
 import com.femsq.database.dao.IpgUtPlDao;
 import com.femsq.database.dao.ImpIpgLoadDao;
@@ -106,6 +107,7 @@ import com.femsq.database.dao.RaFtSnDao;
 import com.femsq.database.dao.RaFtStDao;
 import com.femsq.database.dao.RaColMapDao;
 import com.femsq.database.dao.RaSheetConfDao;
+import com.femsq.database.dao.RaSignMapDao;
 import com.femsq.database.dao.StIpgStructureDao;
 import com.femsq.database.dao.StNetworkDao;
 import com.femsq.database.dao.RelationDao;
@@ -179,6 +181,7 @@ import com.femsq.database.service.DefaultRaFtSnService;
 import com.femsq.database.service.DefaultRaFtStService;
 import com.femsq.database.service.DefaultRaColMapService;
 import com.femsq.database.service.DefaultRaSheetConfService;
+import com.femsq.database.service.DefaultRaSignMapService;
 import com.femsq.database.service.DefaultImpIpgLoadMonfService;
 import com.femsq.database.service.DefaultImpIpgLoadMonfStagingService;
 import com.femsq.database.service.DefaultIpgLdMOgAliasService;
@@ -222,6 +225,7 @@ import com.femsq.database.service.RaFtSnService;
 import com.femsq.database.service.RaFtStService;
 import com.femsq.database.service.RaColMapService;
 import com.femsq.database.service.RaSheetConfService;
+import com.femsq.database.service.RaSignMapService;
 import com.femsq.database.service.StIpgStructureService;
 import com.femsq.database.service.StNetworkService;
 import org.springframework.beans.factory.annotation.Value;
@@ -945,6 +949,11 @@ public class DatabaseModuleConfiguration {
     }
 
     @Bean
+    public RaSignMapDao raSignMapDao(ConnectionFactory connectionFactory) {
+        return new JdbcRaSignMapDao(connectionFactory);
+    }
+
+    @Bean
     public RaColMapDao raColMapDao(ConnectionFactory connectionFactory) {
         return new JdbcRaColMapDao(connectionFactory);
     }
@@ -982,6 +991,11 @@ public class DatabaseModuleConfiguration {
     @Bean
     public RaSheetConfService raSheetConfService(RaSheetConfDao raSheetConfDao) {
         return new DefaultRaSheetConfService(raSheetConfDao);
+    }
+
+    @Bean
+    public RaSignMapService raSignMapService(RaSignMapDao raSignMapDao) {
+        return new DefaultRaSignMapService(raSignMapDao);
     }
 
     @Bean
