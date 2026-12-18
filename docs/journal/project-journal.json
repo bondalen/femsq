@@ -1461,7 +1461,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-17",
+            "lastUpdated": "2026-12-18",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1499,6 +1499,32 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 milestone N_excel 415/415 + слои 476/415/447 (success). № log-2026-12-18-008",
+                "log-attributes": {
+                  "id": "log-2026-12-18-008",
+                  "timestamp": "2026-12-18T13:30:00Z",
+                  "level": "success",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1217-c2-clean-reload-ipg-ldm.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Зафиксирован milestone: N_excel monf9 sitePass 415/415 (0 без зачёта). Эталон ipgPn=415 (476 Excel→413+2 split); факт 447=+32 фантома excel-twice.",
+                  "details": "План 0.16.156. Next: 6.10.9.0 (вердикт 32 фантома) → 6.10.7 «Ход» на clean."
+                }
+              }
+            },
             {
               "log": {
                 "displayName": "C2 §6.6.9.13.6 матч δ=0 / smoke 7235 (success). № log-2026-12-17-007",
