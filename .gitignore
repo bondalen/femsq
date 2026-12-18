@@ -133,3 +133,7 @@ code/.fe-build-md/
 
 # local m2 overlay
 code/.m2-local/
+.m2-local/
+
+# local scratch / agent temp (exchange dumps, decrypted xlsx, py pkgs)
+/tmp/
