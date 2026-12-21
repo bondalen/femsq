@@ -118,7 +118,7 @@
     </QTabs>
 
     <QTabPanels v-model="ldmOuterTab" animated class="bg-transparent col column">
-      <!-- Файл: Параметры | Разбор | Статьи cost | Паспорта | Ход (§6.6.9.14.1) -->
+      <!-- Файл: Параметры | Разбор | Статьи cost | Сверка с ИП | Ход (§6.6.9.14.1) -->
       <QTabPanel name="file" class="q-pa-none column fill-pane no-wrap">
         <QTabs
           v-model="fileInnerTab"
@@ -1115,7 +1115,7 @@
         </QTabPanels>
       </QTabPanel>
 
-      <!-- 4. Паспорта: каркас гридов 2+4 (§6.6.9.14.3 → данные в 13.1/13.2) -->
+      <!-- 4. Сверка с ИП: каркас гридов 2+4 (§6.6.9.14.3 → данные в 13.1/13.2) -->
       <QTabPanel
         name="passports"
         class="q-pa-none column fill-pane no-wrap"
@@ -1131,7 +1131,7 @@
             size="sm"
             outline
             :color="passportBasket2Count > 0 ? 'warning' : 'grey-7'"
-            :label="`корз.2: ${passportBasket2Count}`"
+            :label="`очередь: ${passportBasket2Count}`"
             data-test="investment-programs-monf-passports-badge-2"
           />
           <QChip
@@ -1139,7 +1139,7 @@
             size="sm"
             outline
             :color="passportBasket4Count > 0 ? 'secondary' : 'grey-7'"
-            :label="`корз.4: ${passportBasket4Count}`"
+            :label="`вне сверки: ${passportBasket4Count}`"
             data-test="investment-programs-monf-passports-badge-4"
           />
           <QBtnToggle
@@ -1166,7 +1166,7 @@
           data-test="investment-programs-monf-passports-basket2"
         >
           <div class="text-body2 text-weight-medium shrink-0">
-            Очередь паспортов · корзина 2
+            Несопоставленные пункты
           </div>
           <div
             class="row items-center no-wrap q-gutter-xs q-mb-xs shrink-0"
@@ -1280,7 +1280,7 @@
           data-test="investment-programs-monf-passports-basket4"
         >
           <div class="text-body2 text-weight-medium shrink-0">
-            Прочее / вне паспорта · корзина 4
+            Вне сверки
           </div>
           <div
             class="row items-center no-wrap q-gutter-xs q-mb-xs shrink-0"
@@ -1315,7 +1315,7 @@
               class="investment-programs-muted text-caption q-mt-xs shrink-0"
               data-test="investment-programs-monf-passports-basket4-empty"
             >
-              Пусто в корзине 4 (или фильтр роли / схемы ничего не оставил).
+              Пусто вне сверки (или фильтр роли / схемы ничего не оставил).
             </div>
           </div>
         </div>
@@ -1427,7 +1427,7 @@
             · зачёт {{ monfStore.coverageResult.sitePassCount }}
             · N_excel {{ monfStore.coverageResult.excelRowCount }}
             · зачёт Excel {{ monfStore.coverageResult.excelSitePassCount }}
-            · passport {{ monfStore.coverageResult.excelPassportCount }}
+            · очередь сверки {{ monfStore.coverageResult.excelPassportCount }}
             · stub sh=4 {{ monfStore.coverageResult.stubSchemePointCount }}
             · stub+план {{ monfStore.coverageResult.stubAfterPlanCount }}
             · UtPl #{{ monfStore.coverageResult.utPlKey }}
@@ -1512,18 +1512,22 @@
                 data-test="investment-programs-monf-coverage-agsh-problems-only"
               />
             </div>
-            <FemsqTable
+            <FemsqTreeList
               v-if="monfStore.coverageResult"
               fill
               class="col"
-              dense
-              flat
-              bordered
-              row-key="rowKey"
-              :rows="coverageAgShVisibleRows"
-              :columns="coverageAgShColumns"
+              :nodes="coverageAgShTree"
+              node-key="key"
+              children-key="children"
+              leaf-key="leaf"
+              :columns="coverageAgShTreeColumns"
+              filter-mode="roots-or-descendants"
+              expand-on-click
+              v-model:expanded-keys="coverageAgShExpandedKeys"
               data-test="investment-programs-monf-coverage-agsh-table"
-            />
+            >
+              <template #empty>Нет строк агент×схема</template>
+            </FemsqTreeList>
           </QTabPanel>
         </QTabPanels>
       </QTabPanel>
@@ -1829,6 +1833,7 @@ import {
   FemsqTreeList,
   actionsColumn,
   formatMln,
+  mlnTreeListColumn,
   type FemsqTableColumn,
   type FemsqTreeKey,
   type FemsqTreeListColumn
@@ -1838,6 +1843,11 @@ import { useIpgLeavesStore } from '@/stores/ipg-leaves';
 import { useImpIpgLoadMonfStore } from '@/stores/imp-ipg-load-monf';
 import { useIpgUtPlStore } from '@/stores/ipg-utpl';
 import { formatUtPlLookupLabel } from '@/utils/utpl-lookup-label';
+import {
+  buildCoverageAgShTree,
+  coverageAgShRootKeys,
+  type CoverageAgShTreeNode
+} from '@/utils/coverage-agsh-tree';
 import {
   createIpgLdMOgAlias,
   deleteIpgLdMOgAlias,
@@ -1879,7 +1889,6 @@ import {
   type ImpIpgLoadMonfRowRevDto,
   type ImpIpgLoadMonfShDto,
   type ImpIpgMonfAggCostReviewRowDto,
-  type ImpIpgMonfCoverageAgShRowDto,
   type ImpIpgMonfCoverageRowDto,
   type ImpIpgMonfPassportBasket2RowDto,
   type ImpIpgMonfPassportBasket4RowDto,
@@ -1916,7 +1925,7 @@ const pipelinePhaseHint = computed(() => {
     case 'cost':
       return 'Фаза «Статьи cost»: сначала «Распознать cost» на этой вкладке, затем «Подготовить».';
     case 'passports':
-      return 'Фаза «Паспорта»: после «Подготовить» — очередь ROOT↔ipgPn и accept lim (корзины 2/4).';
+      return 'Фаза «Сверка с ИП»: после «Подготовить» — сверить стройки с пунктами ИП и принять лимит.';
     case 'run':
       return 'Фаза «Ход»: полный журнал последнего шага; Проверить / Применить / Сравнить.';
     default:
@@ -1939,9 +1948,9 @@ const passportsTabLabel = computed(() => {
   const b2 = passportBasket2Count.value;
   const b4 = passportBasket4Count.value;
   if (b2 === 0 && b4 === 0) {
-    return 'Паспорта';
+    return 'Сверка с ИП';
   }
-  return `Паспорта · 2:${b2} · 4:${b4}`;
+  return `Сверка с ИП · ${b2} · ${b4}`;
 });
 const passportSchemeFilter = ref<'all' | 'ad' | 'id'>('all');
 const passportSchemeFilterOptions = [
@@ -1954,7 +1963,7 @@ const passportBasket2View = ref<'all' | 'unbound' | 'noIpg'>('all');
 const passportBasket2ViewOptions = [
   { label: 'Все', value: 'all' },
   { label: 'Без привязки', value: 'unbound' },
-  { label: 'Нет пункта (B)', value: 'noIpg' }
+  { label: 'Нет пункта в ИП', value: 'noIpg' }
 ];
 const passportBasket4RoleFilter = ref<'all' | 'PENDING' | 'COST_FILTERED' | 'SKIP'>('all');
 const passportBasket4RoleOptions = [
@@ -2108,6 +2117,8 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
     align: 'right',
     style: 'width: 6.5rem',
     cellOverflow: 'ellipsis',
+    valueKind: 'mln',
+    filterKind: 'mln',
     format: (v: number | null | undefined) => formatLimCell(v)
   },
   {
@@ -2117,6 +2128,8 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
     align: 'right',
     style: 'width: 6.5rem',
     cellOverflow: 'ellipsis',
+    valueKind: 'mln',
+    filterKind: 'mln',
     format: (v: number | null | undefined) => formatLimCell(v)
   },
   {
@@ -2126,6 +2139,8 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
     align: 'right',
     style: 'width: 6.5rem',
     cellOverflow: 'ellipsis',
+    valueKind: 'mln',
+    filterKind: 'mln',
     format: (v: number | null | undefined) => formatLimCell(v)
   },
   {
@@ -2135,6 +2150,8 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
     align: 'right',
     style: 'width: 6.5rem',
     cellOverflow: 'ellipsis',
+    valueKind: 'mln',
+    filterKind: 'mln',
     format: (v: number | null | undefined) => formatLimCell(v)
   },
   {
@@ -2144,6 +2161,8 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
     align: 'right',
     style: 'width: 6.5rem',
     cellOverflow: 'ellipsis',
+    valueKind: 'mln',
+    filterKind: 'mln',
     format: (v: number | null | undefined) => formatLimCell(v)
   },
   {
@@ -2205,7 +2224,8 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
     field: 'ipgpKey',
     align: 'right',
     style: 'width: 5rem',
-    cellOverflow: 'ellipsis'
+    cellOverflow: 'ellipsis',
+    filterKind: 'number'
   }
 ];
 
@@ -2216,13 +2236,13 @@ function formatAxisFlag(v: boolean | null | undefined): string {
   return v ? '+' : '−';
 }
 
-/** PASSPORT = очередь паспортов (Sm null); прочие классы — как в taxonomy. */
+/** PASSPORT = очередь сверки с ИП (Sm null); прочие классы — как в taxonomy. */
 function formatCoverageFailClass(v: string | null | undefined): string {
   if (!v) {
     return '—';
   }
   if (v === 'PASSPORT' || v === 'SM_NULL') {
-    return 'passport';
+    return 'очередь сверки';
   }
   return v;
 }
@@ -2240,112 +2260,102 @@ const coverageVisibleRows = computed(() => {
   );
 });
 
-type CoverageAgShTableRow = ImpIpgMonfCoverageAgShRowDto & { rowKey: string };
-
-const coverageAgShColumns: FemsqTableColumn<CoverageAgShTableRow>[] = [
-  {
-    name: 'agentName',
-    label: 'Агент',
-    field: 'agentName',
-    align: 'left',
-    style: 'width: 14rem',
-    cellOverflow: 'ellipsis'
-  },
+/** Колонки дерева «Агент×схема»: nav = агент/схема, числа и млн — типизированный фильтр. */
+const coverageAgShTreeColumns: FemsqTreeListColumn<CoverageAgShTreeNode>[] = [
+  { name: 'label', label: 'Агент / схема', field: 'label', align: 'left', width: '220px' },
   {
     name: 'schemeName',
     label: 'Схема',
     field: 'schemeName',
     align: 'left',
-    style: 'width: 9rem',
-    cellOverflow: 'ellipsis',
-    format: (v: string | null | undefined) => v || '—'
+    width: '120px',
+    format: (v: unknown) => (typeof v === 'string' && v.trim() ? v : '')
   },
   {
     name: 'pointCount',
     label: 'Пунктов',
     field: 'pointCount',
     align: 'right',
-    style: 'width: 5rem'
+    width: '96px',
+    filterKind: 'number'
   },
   {
     name: 'coveredCount',
     label: 'Покрыто',
     field: 'coveredCount',
     align: 'right',
-    style: 'width: 5rem'
+    width: '96px',
+    filterKind: 'number'
   },
   {
     name: 'missingCount',
     label: 'Дыр',
     field: 'missingCount',
     align: 'right',
-    style: 'width: 4rem'
+    width: '96px',
+    filterKind: 'number'
   },
   {
     name: 'sitePassCount',
     label: 'Зачёт',
     field: 'sitePassCount',
     align: 'right',
-    style: 'width: 5rem'
+    width: '96px',
+    filterKind: 'number'
   },
-  {
+  mlnTreeListColumn<CoverageAgShTreeNode>({
     name: 'sumSmTtl',
     label: 'Σ Sm',
     field: 'sumSmTtl',
-    align: 'right',
-    style: 'width: 7rem',
-    format: (v: number | null | undefined) => formatLimCell(v)
-  },
-  {
+    width: '140px',
+    format: (v: unknown) => formatLimCell(typeof v === 'number' ? v : null)
+  }),
+  mlnTreeListColumn<CoverageAgShTreeNode>({
     name: 'sumUtPlLim',
     label: 'Σ Lim',
     field: 'sumUtPlLim',
-    align: 'right',
-    style: 'width: 7rem',
-    format: (v: number | null | undefined) => formatLimCell(v)
-  },
-  {
+    width: '140px',
+    format: (v: unknown) => formatLimCell(typeof v === 'number' ? v : null)
+  }),
+  mlnTreeListColumn<CoverageAgShTreeNode>({
     name: 'diffSm',
     label: 'δ',
     field: 'diffSm',
-    align: 'right',
-    style: 'width: 7rem',
-    format: (v: number | null | undefined) => formatLimCell(v)
-  },
+    width: '140px',
+    format: (v: unknown) => formatLimCell(typeof v === 'number' ? v : null)
+  }),
   {
     name: 'stubScheme',
     label: 'sh=4',
     field: 'stubScheme',
     align: 'left',
-    style: 'width: 4rem',
-    format: (v: boolean) => (v ? 'да' : '')
+    width: '96px',
+    format: (v: unknown) => (v ? 'да' : '')
   },
   {
     name: 'stubAfterPlan',
     label: 'stub+план',
     field: 'stubAfterPlan',
     align: 'left',
-    style: 'width: 6rem',
-    format: (v: boolean) => (v ? 'да' : '')
+    width: '96px',
+    format: (v: unknown) => (v ? 'да' : '')
   }
 ];
 
-const coverageAgShVisibleRows = computed((): CoverageAgShTableRow[] => {
-  const all = (monfStore.coverageResult?.agShRows ?? []).map((r) => ({
-    ...r,
-    rowKey: `${r.agentName}|${r.schemeKey}`
-  }));
-  if (!coverageAgShProblemsOnly.value) {
-    return all;
-  }
-  return all.filter(
-    (r) =>
-      r.stubAfterPlan ||
-      r.stubScheme ||
-      r.missingCount > 0 ||
-      (r.diffSm != null && r.diffSm !== 0)
-  );
-});
+/** Раскрытые агенты дерева покрытия (по умолчанию все корни). */
+const coverageAgShExpandedKeys = ref<FemsqTreeKey[]>([]);
+
+const coverageAgShTree = computed((): CoverageAgShTreeNode[] =>
+  buildCoverageAgShTree(monfStore.coverageResult?.agShRows, coverageAgShProblemsOnly.value)
+);
+
+watch(
+  coverageAgShTree,
+  (roots) => {
+    coverageAgShExpandedKeys.value = coverageAgShRootKeys(roots);
+  },
+  { immediate: true }
+);
 
 /**
  * Lazy-загрузка покрытия §6.11 / §6.11.6.
@@ -4583,7 +4593,7 @@ onMounted(async () => {
   margin-bottom: 2px;
 }
 
-/* Паспорта §6.6.9.14.3: ~60% очередь / ~40% аудит. */
+/* Сверка с ИП §6.6.9.14.3: ~60% очередь / ~40% аудит. */
 .investment-programs-monf-passports-basket2 {
   flex: 3 1 0;
   min-height: 0;

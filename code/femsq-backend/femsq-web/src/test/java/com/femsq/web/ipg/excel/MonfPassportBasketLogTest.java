@@ -26,13 +26,13 @@ class MonfPassportBasketLogTest {
                 3, 30, List.of(aCarrier, bCarrier), List.of(unboundPn));
 
         List<String> lines = MonfPassportBasketLog.basket2SummaryLines(result, 5);
-        assertEquals(2, lines.size());
-        assertTrue(lines.get(0).contains("очередь паспортов ≈ 2"));
-        assertTrue(lines.get(0).contains("A=1"));
-        assertTrue(lines.get(0).contains("B=1"));
-        assertTrue(lines.get(1).startsWith("top коды:"));
-        assertTrue(lines.get(1).contains("051-1×1"));
-        assertTrue(lines.get(1).contains("051-999×1"));
+        assertEquals(4, lines.size());
+        assertEquals("Очередь сверки с ИП: 2", lines.get(0));
+        assertEquals("· пункт ИП есть, стройка не привязана: 1", lines.get(1));
+        assertEquals("· пункта в ИП нет: 1", lines.get(2));
+        assertTrue(lines.get(3).startsWith("Коды очереди:"));
+        assertTrue(lines.get(3).contains("051-1×1"));
+        assertTrue(lines.get(3).contains("051-999×1"));
     }
 
     @Test
@@ -56,7 +56,9 @@ class MonfPassportBasketLogTest {
     void basket2ProblemLineNullWhenEmpty() {
         assertNull(MonfPassportBasketLog.basket2ProblemLine(0));
         assertTrue(MonfPassportBasketLog.basket2ProblemLine(7)
-                .contains("очередь паспортов ≈ 7"));
+                .contains("Очередь сверки с ИП: 7"));
+        assertTrue(MonfPassportBasketLog.basket2ProblemLine(7)
+                .contains("Сверка с ИП"));
     }
 
     private static ImpIpgLoadMonfRow root(

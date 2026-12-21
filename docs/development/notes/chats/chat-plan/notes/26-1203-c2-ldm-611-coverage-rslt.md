@@ -4,7 +4,7 @@
 **Опора:** [LdM Monf](./26-1127-c2-o6-ldm-monf.md) · [decomp](./26-1130-c2-ldm-decomp-graph.md) · Access `ipgLdMnRslt*` / `ipg>LdM_t>Rslt*`  
 **Связь:** §6.7 `compareImpIpgLoadMonf` остаётся **per-Monf** (после Apply); §6.11 — **сессионный** обзор покрытия UtPlP ↔ Monf (аналог Access Rslt / RsltGr).
 
-**Статус:** ✅ MVP закрыт — контракт ✅ · **6.11.1–.3 MVP ✅** · **6.11.4 ✅** (.4.1–.4) · **6.11.5–.7 ✅** · multi-Monf lim (полная) отложена  
+**Статус:** ✅ MVP закрыт — контракт ✅ · **6.11.1–.3 MVP ✅** · **6.11.4 ✅** (.4.1–.4) · **6.11.5–.8 ✅** · multi-Monf lim (полная) отложена  
 **ADR:** [015](../../../../../project/decisions/015-ldm-scheme-split-coverage-agsh.md) · [scheme-split](./26-1216-c2-ldm-scheme-split.md)
 
 ---
@@ -70,6 +70,7 @@
 | **6.11.5** | Оси T/C + `sitePass` в зерне покрытия | ✅ 2026-12-15 · pass = **`== 0`** после `roundMln`; UI колонки + фильтр «без зачёта»; матрица статья×месяц — §6.7.x |
 | **6.11.6** | Сводка **агент × схема** (аналог Access `ipgLdMnRsltGrAgSh` / `ipgLdM_rsltGrSchAg`) + контроль остатка **`ipgpSh=4`** на вкладке «Покрытие» | ✅ 2026-12-16 · GQL `agShRows` / stub* · UI «Агент×схема» · ADR 015 |
 | **6.11.7** | LdM **split** stub/`sh=4` → реальные схемы при Apply (эталон 2384/2669) | ✅ 2026-12-16 · [scheme-split](./26-1216-c2-ldm-scheme-split.md) |
+| **6.11.8** | Типизированный фильтр (оператор+поле) + дерево агент→схема | ✅ 2026-12-21 · [6118](./26-1221-c2-ldm-6118-coverage-filter-tree.md) |
 
 ### 6.11.4 re-smoke 051 (2026-12-15, после cost-role fix)
 

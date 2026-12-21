@@ -11,14 +11,46 @@ import java.util.Map;
 /**
  * Сопоставление Monf-строки с {@code ipgPn} (код+схема+SmTtl).
  *
- * <p>Общий блок для ProgPrep D (§6.6.4 / §6.6.9.13.6 / §6.11.7).
+ * <p>Общий блок для ProgPrep привязки пунктов (§6.6.4 / §6.6.9.13.6 / §6.11.7).
  * При {@code schemeKey != null} кандидаты ограничиваются {@code ipgpSh}.
  * Допуск матча по деньгам = <strong>0</strong> после {@code roundMln}.
- * Fallback «unique при lim≠Sm» запрещён (δ≠0 → корзина 2, не silent stamp).
+ * Fallback «unique при lim≠Sm» запрещён (δ≠0 → очередь сверки, без тихой привязки).
  */
 public final class MonfIpgPnMatcher {
 
     private MonfIpgPnMatcher() {
+    }
+
+    /** Причина отказа в привязке стройки к пункту ИП. */
+    public enum MissKind {
+        /** Лимит Excel не равен сумме пункта. */
+        SM_MISMATCH,
+        /** Несколько пунктов с той же суммой. */
+        AMBIGUOUS,
+        /** Код есть, пункта этой схемы нет. */
+        NO_SCHEME,
+        /** Кода нет в инвестиционной программе. */
+        NO_CODE
+    }
+
+    /**
+     * Отказ привязки одной ROOT-строки.
+     *
+     * @param kind            причина
+     * @param candidateCount  пунктов-кандидатов после фильтра схемы
+     * @param sole            единственный кандидат, если он один
+     */
+    public record Miss(MissKind kind, int candidateCount, IpgPn sole) {
+    }
+
+    /**
+     * Исход матча: успех либо причина отказа.
+     */
+    public record Attempt(Match match, Miss miss) {
+        /** Успешная привязка. */
+        public boolean matched() {
+            return match != null;
+        }
     }
 
     /**
@@ -77,6 +109,37 @@ public final class MonfIpgPnMatcher {
         List<IpgPn> candidates = filterByScheme(all, schemeKey);
         String schemeTag = schemeKey == null ? "" : " sh=" + schemeKey;
 
+        Attempt attempt = classify(lim, all, candidates, schemeKey);
+        if (attempt.matched()) {
+            return attempt.match();
+        }
+        if (problems != null) {
+            problems.add(missProblemLine(rowLabel, schemeTag, lim, attempt.miss(), all.size()));
+        }
+        return null;
+    }
+
+    /**
+     * Матч с причиной отказа — для читаемого «Хода».
+     *
+     * @param schemeKey {@code ipgsKey} окна Monf или {@code null}
+     */
+    public static Attempt attempt(
+            String code,
+            Integer schemeKey,
+            BigDecimal limYear,
+            Map<String, List<IpgPn>> byCode) {
+        BigDecimal lim = FemsqMoney.roundMln(limYear);
+        List<IpgPn> all = byCode.getOrDefault(code == null ? "" : code.trim(), List.of());
+        List<IpgPn> candidates = filterByScheme(all, schemeKey);
+        return classify(lim, all, candidates, schemeKey);
+    }
+
+    private static Attempt classify(
+            BigDecimal lim,
+            List<IpgPn> all,
+            List<IpgPn> candidates,
+            Integer schemeKey) {
         List<IpgPn> byLim = new ArrayList<>();
         for (IpgPn pn : candidates) {
             if (moneyEquals(lim, pn.ipgpSmTtl())) {
@@ -84,25 +147,37 @@ public final class MonfIpgPnMatcher {
             }
         }
         if (byLim.size() == 1) {
-            return new Match(byLim.get(0), schemeKey == null ? "код+SmTtl" : "код+схема+SmTtl");
+            return new Attempt(
+                    new Match(byLim.get(0), schemeKey == null ? "код+SmTtl" : "код+схема+SmTtl"),
+                    null);
         }
         if (byLim.size() > 1) {
-            problems.add(rowLabel + schemeTag + " lim=" + plain(lim) + ": " + byLim.size()
-                    + " пунктов по SmTtl");
-            return null;
+            return new Attempt(null, new Miss(MissKind.AMBIGUOUS, byLim.size(), null));
         }
         if (candidates.isEmpty()) {
-            if (schemeKey != null && !all.isEmpty()) {
-                problems.add(rowLabel + schemeTag + " lim=" + plain(lim)
-                        + ": нет ipgPn схемы (есть " + all.size() + " на других sh)");
-            } else {
-                problems.add(rowLabel + schemeTag + " lim=" + plain(lim) + ": нет ipgPn с кодом");
-            }
-            return null;
+            MissKind kind = (schemeKey != null && !all.isEmpty())
+                    ? MissKind.NO_SCHEME
+                    : MissKind.NO_CODE;
+            return new Attempt(null, new Miss(kind, all.size(), null));
         }
-        problems.add(rowLabel + schemeTag + " lim=" + plain(lim) + ": " + candidates.size()
-                + " пунктов по коду, SmTtl не совпал (δ≠0 → корзина 2)");
-        return null;
+        IpgPn sole = candidates.size() == 1 ? candidates.get(0) : null;
+        return new Attempt(null, new Miss(MissKind.SM_MISMATCH, candidates.size(), sole));
+    }
+
+    private static String missProblemLine(
+            String rowLabel,
+            String schemeTag,
+            BigDecimal lim,
+            Miss miss,
+            int allCount) {
+        String head = rowLabel + schemeTag + " lim=" + plain(lim) + ": ";
+        return switch (miss.kind()) {
+            case AMBIGUOUS -> head + miss.candidateCount() + " пунктов с той же суммой";
+            case NO_SCHEME -> head + "нет пункта этой схемы (есть " + allCount + " на других схемах)";
+            case NO_CODE -> head + "нет пункта с этим кодом";
+            case SM_MISMATCH -> head + miss.candidateCount()
+                    + " пунктов по коду, сумма не совпала";
+        };
     }
 
     private static List<IpgPn> filterByScheme(List<IpgPn> all, Integer schemeKey) {

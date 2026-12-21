@@ -8,10 +8,11 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Компактные сводки корзин 2/4 для «Ход» ProgPrep (C2 §6.6.9.13.4 / four-baskets §4.5).
+ * Компактные сводки очереди сверки / вне сверки для «Ход» ProgPrep
+ * (C2 §6.6.9.13.4 / four-baskets §4.5).
  *
- * <p>L1 D — корзина 2 (N, A/B, top кодов); L1 F — корзина 4 по ролям; детали — вкладка
- * «Паспорта».
+ * <p>Привязка пунктов — очередь сверки с ИП; F — строки вне сверки; детали — вкладка
+ * «Сверка с ИП».
  */
 public final class MonfPassportBasketLog {
 
@@ -22,7 +23,7 @@ public final class MonfPassportBasketLog {
     }
 
     /**
-     * Строки сводки корзины 2 для span D.
+     * Строки сводки очереди сверки с ИП.
      *
      * @param result результат {@link MonfPassportBaskets#build}
      * @param topN   лимит top-кодов (≥1)
@@ -44,11 +45,16 @@ public final class MonfPassportBasketLog {
             String code = row.code() == null || row.code().isBlank() ? "∅" : row.code().trim();
             byCode.merge(code, 1, Integer::sum);
         }
-        List<String> lines = new ArrayList<>(3);
-        lines.add("корзина 2 · очередь паспортов ≈ " + rows.size()
-                + " (A=" + a + " · B=" + b + ")");
+        List<String> lines = new ArrayList<>(5);
+        if (rows.isEmpty()) {
+            lines.add("Очередь сверки с ИП: пуста");
+            return List.copyOf(lines);
+        }
+        lines.add("Очередь сверки с ИП: " + rows.size());
+        lines.add("· пункт ИП есть, стройка не привязана: " + a);
+        lines.add("· пункта в ИП нет: " + b);
         if (!byCode.isEmpty()) {
-            lines.add("top коды: " + formatTopCounts(byCode, limit));
+            lines.add("Коды очереди: " + formatTopCounts(byCode, limit));
         }
         return List.copyOf(lines);
     }
@@ -94,8 +100,8 @@ public final class MonfPassportBasketLog {
         if (basket2Count <= 0) {
             return null;
         }
-        return "корзина 2 · очередь паспортов ≈ " + basket2Count
-                + " (детали — вкладка Паспорта)";
+        return "Очередь сверки с ИП: " + basket2Count
+                + " · открыть вкладку «Сверка с ИП»";
     }
 
     private static String formatTopCounts(Map<String, Integer> counts, int topN) {

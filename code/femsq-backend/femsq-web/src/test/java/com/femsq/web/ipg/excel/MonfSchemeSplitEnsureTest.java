@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -83,6 +84,51 @@ class MonfSchemeSplitEnsureTest {
         assertEquals(0, FemsqMoney.roundMln(bd("0.000417"))
                 .compareTo(FemsqMoney.roundMln(adTtl.getValue())));
         assertTrue(result.logLines().stream().anyMatch(l -> l.contains("split create")));
+    }
+
+    /**
+     * Один ROOT АД и единственный пункт на ИД: retarget sh, без create (§6.10.9.1).
+     */
+    @Test
+    void retargetsSinglePnWhenRootSchemeDiffers() {
+        IpgPn donor = new IpgPn(
+                15814, 33, 513, 1813, "051-2000107", "cst", "ag",
+                bd("64.4"), bd("0"), bd("60.5"), bd("3.9"),
+                bd("0"), bd("0"), bd("0"), null, 1, "ИД");
+        IpgPn retargeted = new IpgPn(
+                15814, 33, 513, 1813, "051-2000107", "cst", "ag",
+                bd("64.4"), bd("0"), bd("60.5"), bd("3.9"),
+                bd("0"), bd("0"), bd("0"), null, 2, "АД");
+
+        IpgLeavesService leaves = mock(IpgLeavesService.class);
+        when(leaves.updatePn(
+                eq(15814), eq(513), eq(1813), eq(2),
+                any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(retargeted);
+
+        Map<String, List<IpgPn>> byCode = new HashMap<>();
+        byCode.put("051-2000107", new ArrayList<>(List.of(donor)));
+
+        MonfSchemeSplitEnsure.Result result = MonfSchemeSplitEnsure.ensure(
+                33,
+                List.of(new MonfSchemeSplitEnsure.RootWindow(
+                        "051-2000107", 1813, 2, bd("64.4"))),
+                Map.of(11, 2),
+                byCode,
+                leaves);
+
+        assertEquals(0, result.created());
+        assertEquals(1, result.updated());
+        assertEquals(1, result.codesTouched());
+        assertEquals(1, byCode.get("051-2000107").size());
+        assertEquals(2, byCode.get("051-2000107").get(0).ipgpSh());
+        assertTrue(result.logLines().stream().anyMatch(l -> l.contains("split retarget")));
+        verify(leaves).updatePn(
+                eq(15814), eq(513), eq(1813), eq(2),
+                any(), any(), any(), any(), any(), any(), any(), any());
+        verify(leaves, never()).createPn(
+                anyInt(), any(), anyInt(), anyInt(),
+                any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test

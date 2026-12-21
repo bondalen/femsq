@@ -25,7 +25,7 @@ class MonfIpgPnMatcherTest {
         MonfIpgPnMatcher.Match m = MonfIpgPnMatcher.match(
                 "051-2002384", bd("0.280583"), byCode, "row", problems);
         assertNull(m);
-        assertTrue(problems.get(0).contains("SmTtl не совпал"));
+        assertTrue(problems.get(0).contains("сумма не совпала"));
     }
 
     @Test
@@ -49,7 +49,7 @@ class MonfIpgPnMatcherTest {
         MonfIpgPnMatcher.Match m = MonfIpgPnMatcher.match(
                 "051-2002384", 1, bd("0.280583"), byCode, "row", problems);
         assertNull(m);
-        assertTrue(problems.get(0).contains("нет ipgPn схемы"));
+        assertTrue(problems.get(0).contains("нет пункта этой схемы"));
     }
 
     @Test
@@ -78,7 +78,12 @@ class MonfIpgPnMatcherTest {
         MonfIpgPnMatcher.Match m = MonfIpgPnMatcher.match(
                 "051-2007235", 2, bd("1301.58500002"), byCode, "row", problems);
         assertNull(m);
-        assertTrue(problems.get(0).contains("корзина 2"));
+        assertTrue(problems.get(0).contains("сумма не совпала"));
+        MonfIpgPnMatcher.Attempt attempt = MonfIpgPnMatcher.attempt(
+                "051-2007235", 2, bd("1301.58500002"), byCode);
+        assertNull(attempt.match());
+        assertEquals(MonfIpgPnMatcher.MissKind.SM_MISMATCH, attempt.miss().kind());
+        assertEquals(15736, attempt.miss().sole().ipgpKey());
     }
 
     private static IpgPn pn(int key, int sh, String sm) {

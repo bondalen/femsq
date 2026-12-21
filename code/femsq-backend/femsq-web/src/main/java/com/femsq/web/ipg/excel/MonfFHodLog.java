@@ -99,7 +99,7 @@ public final class MonfFHodLog {
 
         List<String> lines = new ArrayList<>();
         lines.add("корзина 4 · прочее / аудит ≈ " + baskets.basket4Count()
-                + " (не очередь паспортов / не промахи D)");
+                + " (не очередь сверки с ИП)");
         lines.add("PENDING (не распознано) ≈ " + pending
                 + " · вне профиля stCost ≈ " + filtered
                 + " · SKIP ≈ " + skip
@@ -113,8 +113,8 @@ public final class MonfFHodLog {
         if (!codeTop.isEmpty()) {
             lines.add("top коды корзины 4: " + formatTopCounts(codeTop, limit));
         }
-        lines.add("сироты ROOT без ipgPn ≈ " + orphans
-                + " (вид B очереди / не корзина 4)");
+        lines.add("стройки без пункта в ИП: " + orphans
+                + " (очередь сверки, не корзина 4)");
 
         return new Summary(
                 baskets.basket4Count(),

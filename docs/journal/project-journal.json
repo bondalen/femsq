@@ -3,7 +3,7 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-18"
+      "lastUpdated": "2026-12-21"
     },
     "sessions": [
       {
@@ -1461,7 +1461,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-18",
+            "lastUpdated": "2026-12-21",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1488,7 +1488,12 @@
                 "docs/development/notes/chats/chat-plan/notes/26-1216-c2-ldm-scheme-split.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1216-c2-o1-ipg-excel-to-db.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1124-c2-o1-excel-load-contract.md",
-                "docs/development/notes/chats/chat-plan/notes/26-1217-c2-clean-reload-ipg-ldm.md"
+                "docs/development/notes/chats/chat-plan/notes/26-1217-c2-clean-reload-ipg-ldm.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61090-tails-inventory.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61091-phantom-fix.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-6118-coverage-filter-tree.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-6107-regression-051.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61093-bind-sverka-hod.md"
               ],
               "developmentTasks": [
                 "0081"
@@ -1499,6 +1504,170 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.1 привязка пунктов ИП и вкладка «Сверка с ИП» (success). № log-2026-12-21-006",
+                "log-attributes": {
+                  "id": "log-2026-12-21-006",
+                  "timestamp": "2026-12-21T12:40:00Z",
+                  "level": "success",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61093-bind-sverka-hod.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.10.9.3.1 ✅: блок «Хода» без буквы D — «Привязка пунктов инвестиционной программы»; вкладка «Паспорта» → «Сверка с ИП». Prep monf9: привязано 415 из 415, очередь 0, вне сверки 3431.",
+                  "details": "План 0.16.163. Unit matcher/Hod/baskets PASS. JAR class-patch 422. Next: дочитать «Ход» (H, F, I-block, PART, L0 closing). Полный 014 — после чтения «Хода»."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.8 фильтр покрытия и дерево агент→схема (success). № log-2026-12-21-005",
+                "log-attributes": {
+                  "id": "log-2026-12-21-005",
+                  "timestamp": "2026-12-21T11:50:00Z",
+                  "level": "success",
+                  "effort": "1.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-6118-coverage-filter-tree.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.11.8 ✅: feQuLib 0.1.30 filterKind + оператор у поля; AgSh → FemsqTreeList; зерно на тот же filterKind. Smoke monf9: δ=0 → только Газпром инвест; зерно δ=0 → 415/415.",
+                  "details": "План 0.16.162. Дерево: Газпром инвест 415 · две схемы · δ 0. Next: 6.10.9.2 полный 014. Хвост: money-фильтр Leaves."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.7 регрессия 051 monf9 склад 415 (success). № log-2026-12-21-004",
+                "log-attributes": {
+                  "id": "log-2026-12-21-004",
+                  "timestamp": "2026-12-21T10:35:00Z",
+                  "level": "success",
+                  "effort": "1h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-6107-regression-051.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61091-phantom-fix.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.10.7 ✅: monf9 Parse 4590 → accept 7235 → Apply 415/415 → Compare T/Ex 415 · PART 743/744 (2ε_q) → N_excel 415 · склад 415 · L0×4.",
+                  "details": "План 0.16.161. Prep не вернул фантомы. UI Покрытие 415/415 · «Ход» Сверка заполнена. Next: 6.11.8."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.8 решение фильтра покрытия и порядок работ (success). № log-2026-12-21-003",
+                "log-attributes": {
+                  "id": "log-2026-12-21-003",
+                  "timestamp": "2026-12-21T10:20:00Z",
+                  "level": "success",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-6118-coverage-filter-tree.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.11.8: владелец выбрал список операторов у числового поля. Порядок: 6.10.7 → 6.11.8 A feQuLib → B дерево AgSh → C зерно → 014.",
+                  "details": "План 0.16.159. Код не менялся. Next: 6.10.7."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.1 FIX 32 фантома, склад 415 (success). № log-2026-12-21-002",
+                "log-attributes": {
+                  "id": "log-2026-12-21-002",
+                  "timestamp": "2026-12-21T09:50:00Z",
+                  "level": "success",
+                  "effort": "2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61091-phantom-fix.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61090-tails-inventory.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1217-c2-clean-reload-ipg-ldm.md",
+                      "docs/development/notes/sql/26-1221-c2-phantom-051-cleanup/README.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.10.9.1 ✅: MonfSchemeSplitEnsure retarget ipgpSh без клона Sm; noM6 −32 фантома; ipgPn 051- = 415; coverage monf9 N_excel 415/415.",
+                  "details": "План 0.16.158. Unit 3/3. UI Покрытие 415 из 415 · UtPl #211 · ipg33 пунктов 575. B1s 195 / корзина 4 leave. Next: 6.10.7."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.0 инвентарь хвостов clean (success). № log-2026-12-21-001",
+                "log-attributes": {
+                  "id": "log-2026-12-21-001",
+                  "timestamp": "2026-12-21T09:45:00Z",
+                  "level": "success",
+                  "effort": "1h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61090-tails-inventory.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1217-c2-clean-reload-ipg-ldm.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.10.9.0 ✅: FIX 32 фантома (apply prev ИП32 sh=1, LdM АД, clone Sm). B1s 195 ACCEPT; GIP/PASSPORT на clean сняты. UtPlP=415.",
+                  "details": "План 0.16.157. Next: 6.10.9.1 retarget ipgpSh без дубля Sm → склад 415 → 6.10.7."
+                }
+              }
+            },
             {
               "log": {
                 "displayName": "C2 milestone N_excel 415/415 + слои 476/415/447 (success). № log-2026-12-18-008",

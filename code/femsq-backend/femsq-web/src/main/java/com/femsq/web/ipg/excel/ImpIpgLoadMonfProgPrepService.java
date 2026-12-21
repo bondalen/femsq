@@ -275,7 +275,7 @@ public class ImpIpgLoadMonfProgPrepService {
                             + " · блоков " + blocks.rootCount());
             String afterIpgp = logCtx.beginSpan(
                     INFO, PROGPREP, PROGPREP_START,
-                    "Сопоставление с Пунктом инвестиционной программы ipgPn и последующее");
+                    "Сопоставление с пунктами инвестиционной программы и последующее");
 
             IpgStampResult ipgStamp = stampIpgPn(
                     monfKey, ipgKey, gResult.rows(), costPool, problems, logCtx);
@@ -334,9 +334,10 @@ public class ImpIpgLoadMonfProgPrepService {
             }
 
             logCtx.endSpan(afterIpgp, SUCCESS, PROGPREP, PROGPREP_END,
-                    "ipgPn=" + stamps.ipg()
-                            + " · PART=" + part.boundCount()
-                            + " · F orphans=" + orphanCount);
+                    "Пункты ИП: привязано " + stamps.ipg()
+                            + " из " + ipgStamp.candidates()
+                            + " · статей с пунктом " + part.boundCount()
+                            + " · очередь сверки " + ipgStamp.queue());
 
             ImpIpgMonfStageLog.endActive(
                     logCtx,
@@ -1362,13 +1363,14 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     /**
-     * D — ipgPn для ROOT-носителей после G′ (§6.6.9.13.0.1). Доноры {@code merged_into} пропускаются.
-     * В «Ход» — сводка корзины 2, не простыня {@code D row} (§6.6.9.13.4).
+     * Привязка пунктов ИП для ROOT-носителей после G′ (§6.6.9.13.0.1).
+     * Доноры {@code merged_into} пропускаются.
+     * В «Ход» — сводка очереди сверки, без простыни строк (§6.6.9.13.4 / §6.10.9.3).
      *
-     * <p>§6.11.7: матч {@code (код, схема окна)}; перед штампом —
+     * <p>§6.11.7: матч {@code (код, схема окна)}; перед привязкой —
      * {@link MonfSchemeSplitEnsure} (create недостающих sh + Sm ∝ lim).
      *
-     * @return число штампов + строки после D (в памяти)
+     * @return число привязок + строки после шага (в памяти)
      */
     private IpgStampResult stampIpgPn(
             int monfKey,
@@ -1377,13 +1379,15 @@ public class ImpIpgLoadMonfProgPrepService {
             CostPool costPool,
             List<String> problems,
             ImpIpgLoadLogContext logCtx) {
-        String dSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "D Пункты ИП (ROOT)");
+        String dSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfCdHodLog.BIND_TITLE);
         List<IpgPn> points = leavesService.listPns(ipgKey);
         Map<String, List<IpgPn>> byCode = MonfIpgPnMatcher.indexByCode(points);
         Map<Integer, Integer> monfShToScheme = new HashMap<>();
         for (ImpIpgLoadMonfSh sh : stagingService.listShByMonf(monfKey)) {
             monfShToScheme.put(sh.iilmsKey(), sh.iilmsScheme());
         }
+        Map<Integer, String> schemeNames = schemeNameByKey();
+        Map<Integer, String> monfShNames = monfShDisplayNames(monfKey);
 
         List<MonfSchemeSplitEnsure.RootWindow> rootWindows = new ArrayList<>();
         for (ImpIpgLoadMonfRow row : rows) {
@@ -1399,48 +1403,42 @@ public class ImpIpgLoadMonfProgPrepService {
         }
         MonfSchemeSplitEnsure.Result split = MonfSchemeSplitEnsure.ensure(
                 ipgKey, rootWindows, monfShToScheme, byCode, leavesService);
-        if (split.created() > 0 || split.updated() > 0) {
-            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    ImpIpgLoadLogContext.esc("D scheme-split · кодов " + split.codesTouched()
-                            + " · create " + split.created()
-                            + " · update Sm " + split.updated()));
-            for (String line : split.logLines()) {
-                logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
-            }
+        boolean splitTouched = split.created() > 0 || split.updated() > 0;
+        if (splitTouched) {
             // Перечитать имена схем / код после create
             points = leavesService.listPns(ipgKey);
             byCode = MonfIpgPnMatcher.indexByCode(points);
         }
 
         int ipg = 0;
+        int candidates = 0;
         Map<Integer, ImpIpgLoadMonfRow> baseline = indexByKey(rows);
         List<ImpIpgLoadMonfRow> afterD = new ArrayList<>(rows.size());
-        // Промахи D — агрегат по коду в L2; в «Проблемы» только сводка корзины 2 (§6.6.9.12.2)
-        List<String> dMissScratch = new ArrayList<>();
-        Map<String, Integer> dMissByCode = new LinkedHashMap<>();
+        List<MonfCdHodLog.BindMiss> misses = new ArrayList<>();
         for (ImpIpgLoadMonfRow row : rows) {
             ImpIpgLoadMonfRow stamped = row;
             if (isRootStampCandidate(row, costPool)) {
+                candidates++;
                 String code = row.iilmrCode().trim();
                 Integer scheme = monfShToScheme.get(row.iilmrSh());
-                int before = dMissScratch.size();
-                String label = "D row " + row.iilmrExcelRow() + " " + code;
-                MonfIpgPnMatcher.Match match = MonfIpgPnMatcher.match(
-                        code,
-                        scheme,
-                        row.iilmrLimYear(),
-                        byCode,
-                        label,
-                        dMissScratch);
-                if (match != null) {
-                    stamped = withIpg(row, match.pn().ipgpKey(), "ROOT");
+                MonfIpgPnMatcher.Attempt attempt = MonfIpgPnMatcher.attempt(
+                        code, scheme, row.iilmrLimYear(), byCode);
+                if (attempt.matched()) {
+                    stamped = withIpg(row, attempt.match().pn().ipgpKey(), "ROOT");
                     ipg++;
                 } else {
-                    // δ≠0 / miss: снять stamp, иначе корзина 2 не увидит unbound (§6.6.9.13.6)
+                    // δ≠0 / miss: снять привязку, иначе очередь сверки не увидит unbound
                     stamped = clearIpg(row, "ROOT");
-                    if (dMissScratch.size() > before) {
-                        dMissByCode.merge(code, 1, Integer::sum);
+                    String schemeName = monfShNames.get(row.iilmrSh());
+                    if (schemeName == null && scheme != null) {
+                        schemeName = schemeNames.get(scheme);
                     }
+                    misses.add(new MonfCdHodLog.BindMiss(
+                            code,
+                            schemeName,
+                            row.iilmrExcelRow(),
+                            row.iilmrLimYear(),
+                            attempt.miss()));
                 }
             }
             afterD.add(stamped);
@@ -1448,23 +1446,34 @@ public class ImpIpgLoadMonfProgPrepService {
         persistChangedStampFields(afterD, baseline);
 
         MonfPassportBaskets.Result baskets = MonfPassportBaskets.build(
-                monfKey, ipgKey, afterD, points);
-        logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "штамп ipgPn = " + ipg);
-        for (String line : MonfPassportBasketLog.basket2SummaryLines(
-                baskets, MonfPassportBasketLog.DEFAULT_TOP_CODES)) {
-            logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+                monfKey, ipgKey, afterD, points, monfShToScheme, schemeNames);
+        int queue = baskets.basket2Count();
+        if (splitTouched) {
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                    ImpIpgLoadLogContext.esc(MonfCdHodLog.schemeSplitHeader(
+                            split.codesTouched(), split.created(), split.updated())));
+            for (String line : split.logLines()) {
+                logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                        ImpIpgLoadLogContext.esc(
+                                MonfCdHodLog.schemeSplitOperatorLine(line, schemeNames)));
+            }
         }
-        int missTotal = dMissByCode.values().stream().mapToInt(Integer::intValue).sum();
-        for (String line : MonfCdHodLog.dMissSummaryLines(dMissByCode, MonfCdHodLog.DEFAULT_TOP)) {
-            logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+        var lineLevel = (queue > 0 || !misses.isEmpty()) ? WARNING : INFO;
+        for (String line : MonfCdHodLog.bindBodyLines(
+                candidates, ipg, baskets, misses, MonfCdHodLog.DEFAULT_TOP)) {
+            logCtx.append(lineLevel, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
         }
-        String basket2Problem = MonfPassportBasketLog.basket2ProblemLine(baskets.basket2Count());
+        String basket2Problem = MonfPassportBasketLog.basket2ProblemLine(queue);
         if (basket2Problem != null) {
             addProblem(problems, basket2Problem);
         }
-        logCtx.endSpan(dSpan, SUCCESS, PROGPREP, PROGPREP_END,
-                MonfCdHodLog.dClosing(ipg, baskets.basket2Count(), missTotal));
-        return new IpgStampResult(ipg, afterD);
+        logCtx.endSpan(
+                dSpan,
+                queue > 0 ? WARNING : SUCCESS,
+                PROGPREP,
+                PROGPREP_END,
+                MonfCdHodLog.bindClosing(ipg, candidates, queue));
+        return new IpgStampResult(ipg, candidates, queue, afterD);
     }
 
     /**
@@ -1495,8 +1504,8 @@ public class ImpIpgLoadMonfProgPrepService {
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
         }
         if (fHod.basket4Count() > 0) {
-            addProblem(problems, "корзина 4 · прочее / аудит ≈ " + fHod.basket4Count()
-                    + " (детали — вкладка Паспорта)");
+            addProblem(problems, "Вне сверки: " + fHod.basket4Count()
+                    + " · открыть вкладку «Сверка с ИП»");
         }
         logCtx.endSpan(fSpan, SUCCESS, PROGPREP, PROGPREP_END, MonfFHodLog.closing(fHod));
         return fHod.orphanRootCount();
@@ -1953,9 +1962,10 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     /**
-     * Результат D: число ipgPn + строки после штампа.
+     * Результат привязки пунктов: число привязок, кандидатов, очереди + строки.
      */
-    private record IpgStampResult(int stamped, List<ImpIpgLoadMonfRow> rows) {
+    private record IpgStampResult(
+            int stamped, int candidates, int queue, List<ImpIpgLoadMonfRow> rows) {
     }
 
     /**

@@ -22,6 +22,9 @@ import java.util.logging.Logger;
  * <p>Донор: stub {@code sh=4}, иначе единственный пункт кода, иначе пункт с max |SmTtl|.
  * Stub, не входящий в needed, после переноса Sm обнуляется (sh остаётся 4 до отдельного
  * audit/cleanup — не удаляем, чтобы не рвать уже записанный UtPl).
+ *
+ * <p>Одно ROOT-окно и один денежный пункт на другой схеме (не stub): <b>переназначаем</b>
+ * {@code ipgpSh} на схему окна, без create-клона и без удвоения Sm (§6.10.9.1).
  */
 public final class MonfSchemeSplitEnsure {
 
@@ -107,6 +110,30 @@ public final class MonfSchemeSplitEnsure {
             if (missing.isEmpty() && multiScheme && existing.size() >= g.schemes.size()) {
                 // Уже по пункту на схему — Sm не трогаем в этом spike.
                 continue;
+            }
+            // Одно окно LdM, один пункт ИП на другой схеме: retarget, не клон Sm.
+            if (!multiScheme && missing.size() == 1 && existing.size() == 1) {
+                IpgPn only = existing.get(0);
+                int neededSh = missing.iterator().next();
+                if (only.ipgpSh() != STUB_SCHEME && only.ipgpSh() != neededSh) {
+                    IpgPn retargeted = leaves.updatePn(
+                            only.ipgpKey(),
+                            only.ipgpNum(),
+                            only.ipgpCstAgPn(),
+                            neededSh,
+                            only.ipgpSmTtl(), only.ipgpSmWrk(), only.ipgpSmEqu(), only.ipgpSmOth(),
+                            only.ipgpSmAgFee(), only.ipgpCostAdjust(), only.ipgpSmReserv(),
+                            only.ipgpTskCms());
+                    replaceInIndex(byCode, g.code, only, retargeted);
+                    updated++;
+                    codesTouched++;
+                    lines.add("split retarget " + g.code
+                            + " pn=" + only.ipgpKey()
+                            + " sh=" + only.ipgpSh() + "→" + neededSh);
+                    log.info(() -> "scheme-retarget " + g.code + " pn=" + only.ipgpKey()
+                            + " sh " + only.ipgpSh() + "→" + neededSh);
+                    continue;
+                }
             }
 
             IpgPn donor = pickDonor(existing, g.schemes);

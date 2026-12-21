@@ -40,11 +40,11 @@ class MonfFHodLogTest {
         assertEquals(1, s.donorCount());
         assertEquals(1, s.orphanRootCount());
         assertTrue(s.basket4Count() >= 3);
-        assertTrue(s.lines().get(0).contains("не очередь паспортов"));
+        assertTrue(s.lines().get(0).contains("не очередь сверки с ИП"));
         assertTrue(s.lines().stream().anyMatch(l -> l.contains("PENDING (не распознано) ≈ 1")));
         assertTrue(s.lines().stream().anyMatch(l -> l.contains("вне профиля stCost ≈ 1")));
         assertTrue(s.lines().stream().anyMatch(l -> l.contains("«АД»") || l.contains("PENDING по схемам")));
-        assertTrue(s.lines().stream().anyMatch(l -> l.contains("сироты ROOT без ipgPn ≈ 1")));
+        assertTrue(s.lines().stream().anyMatch(l -> l.contains("стройки без пункта в ИП: 1")));
         assertTrue(MonfFHodLog.closing(s).contains("корзина4="));
     }
 

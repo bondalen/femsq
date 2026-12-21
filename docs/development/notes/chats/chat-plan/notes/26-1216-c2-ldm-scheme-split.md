@@ -37,7 +37,7 @@ FEMSQ: вкладка «Покрытие» = зерно (§6.11.1–.5). **Ну�
 ## 3. Алгоритм (§6.11.7 spike ✅ 2026-12-16)
 
 1. Parse LdM: окно → `iilmsScheme` → `ipgpSh` (1=ИД, 2=АД, …).  
-2. **ProgPrep D до штампа:** `MonfSchemeSplitEnsure` — для кода с ROOT на ≥2 схемах (или missing sh): донор Sm = stub `sh=4` → единственный `ipgPn` → max |SmTtl|; **create** недостающих `(ipg,cstAgPn,sh)` + copy `ipgStPn` + **`ipgpNum` донора** (№ пункта годовой ИП, не строка LdM); **update** Sm донора.  
+2. **ProgPrep D до штампа:** `MonfSchemeSplitEnsure` — для кода с ROOT на ≥2 схемах (или missing sh): донор Sm = stub `sh=4` → единственный `ipgPn` → max |SmTtl|; **create** недостающих `(ipg,cstAgPn,sh)` + copy `ipgStPn` + **`ipgpNum` донора** (№ пункта годовой ИП, не строка LdM); **update** Sm донора. **Одно** ROOT-окно и один денежный пункт на другой схеме (не stub): **retarget** `ipgpSh` без клона Sm ([6.10.9.1](./26-1221-c2-ldm-61091-phantom-fix.md)).  
 3. **Правило Sm (зафиксировано):** пропорционально Σ `limYear` ROOT по схеме; последняя схема — остаток по каждой оси; затем `AggAxis.reconcileMln` (Ttl авторитет, δ→Oth). Эталон: 2384 → ID≈0.280583 / AD≈0.000417; 2669 → ID=3 / AD=1735.36.  
 4. **Матч:** `MonfIpgPnMatcher.match(code, scheme, lim)` — только `ipgpSh==scheme` (cross-scheme unique запрещён).  
 5. Apply: Σ dual в `MonfStagingWriteSelector` только при одном `ipgPn`; после split ИД/АД пишут раздельно.  
