@@ -1,7 +1,7 @@
 {
   "buildsManifest": {
     "version": "1.0.0",
-    "lastUpdated": "2026-12-16",
+    "lastUpdated": "2026-12-22",
     "description": "История сборок JAR модулей FEMSQ (вынесена из modules.json, docs-sync блок 11 / Д3)",
     "source": "docs/project/extensions/modules/modules.json#buildHistory (до 2026-11-17)",
     "updatedBy": "code/scripts/build-thin-jar.sh",
@@ -10,8 +10,24 @@
         "moduleId": "database",
         "artifactId": "femsq-database",
         "location": "code/femsq-backend/femsq-database/",
-        "lastUpdated": "2026-12-16T17:25:25+03:00",
+        "lastUpdated": "2026-12-22T14:53:40+03:00",
         "builds": [
+          {
+            "version": "0.1.0.425-SNAPSHOT",
+            "sha256": "25880b380725aa732ef5b6070b1b69b9ed97fab52a47506cf066ef12f98d7c3f",
+            "buildTimestamp": "2026-12-22T14:53:40+03:00",
+            "buildNumber": "202612221453400",
+            "changed": true,
+            "jarPath": "code/femsq-backend/femsq-database/target/femsq-database-0.1.0.425-SNAPSHOT.jar"
+          },
+          {
+            "version": "0.1.0.424-SNAPSHOT",
+            "sha256": "3564a838e71108addf7575b61234217375385267fe7a59195998c36c2d8b2c2d",
+            "buildTimestamp": "2026-12-22T14:45:50+03:00",
+            "buildNumber": "202612221445500",
+            "changed": true,
+            "jarPath": "code/femsq-backend/femsq-database/target/femsq-database-0.1.0.424-SNAPSHOT.jar"
+          },
           {
             "version": "0.1.0.421-SNAPSHOT",
             "sha256": "b18de91a0001ce2820416f15246fa60682ef5b59b8246b0f030305d27f522a80",
@@ -395,22 +411,6 @@
             "buildNumber": "202610201746110",
             "changed": true,
             "jarPath": "code/femsq-backend/femsq-database/target/femsq-database-0.1.0.362-SNAPSHOT.jar"
-          },
-          {
-            "version": "0.1.0.361-SNAPSHOT",
-            "sha256": "308ba7aa03abe9568d52bbfc5035322c72b655d9ba886962d5520cbba2291c5d",
-            "buildTimestamp": "2026-10-20T11:39:09+03:00",
-            "buildNumber": "202610201139090",
-            "changed": true,
-            "jarPath": "code/femsq-backend/femsq-database/target/femsq-database-0.1.0.361-SNAPSHOT.jar"
-          },
-          {
-            "version": "0.1.0.360-SNAPSHOT",
-            "sha256": "82f706c5944f018aeb9e26efdb7157b6437347f5f8459031aa4dd5b06c6e8732",
-            "buildTimestamp": "2026-10-20T11:31:06+03:00",
-            "buildNumber": "202610201131060",
-            "changed": true,
-            "jarPath": "code/femsq-backend/femsq-database/target/femsq-database-0.1.0.360-SNAPSHOT.jar"
           }
         ]
       },
@@ -418,8 +418,24 @@
         "moduleId": "reports",
         "artifactId": "femsq-reports",
         "location": "code/femsq-backend/femsq-reports/",
-        "lastUpdated": "2026-12-16T17:25:25+03:00",
+        "lastUpdated": "2026-12-22T14:53:40+03:00",
         "builds": [
+          {
+            "version": "0.1.0.425-SNAPSHOT",
+            "sha256": "233041b73283cf504f2616c72125addbaad7fa07c02b50a1b6462d5a0265d382",
+            "buildTimestamp": "2026-12-22T14:53:40+03:00",
+            "buildNumber": "202612221453400",
+            "changed": true,
+            "jarPath": "code/femsq-backend/femsq-reports/target/femsq-reports-0.1.0.425-SNAPSHOT.jar"
+          },
+          {
+            "version": "0.1.0.424-SNAPSHOT",
+            "sha256": "d9797ee3c9d7da1557bce2fa0618565691083f66882f5b7419efe5216f35c55a",
+            "buildTimestamp": "2026-12-22T14:45:50+03:00",
+            "buildNumber": "202612221445500",
+            "changed": true,
+            "jarPath": "code/femsq-backend/femsq-reports/target/femsq-reports-0.1.0.424-SNAPSHOT.jar"
+          },
           {
             "version": "0.1.0.421-SNAPSHOT",
             "sha256": "4f4a2d5cee02d81fbea3a31c7c0742d340a1adb4079a0f704f068ab7b7e1ae62",
@@ -803,22 +819,6 @@
             "buildNumber": "202610201746110",
             "changed": true,
             "jarPath": "code/femsq-backend/femsq-reports/target/femsq-reports-0.1.0.362-SNAPSHOT.jar"
-          },
-          {
-            "version": "0.1.0.361-SNAPSHOT",
-            "sha256": "751ae4e6d2342311a366c4df14f8f95f0684415ab5632f4e591bcfd8dd16277c",
-            "buildTimestamp": "2026-10-20T11:39:09+03:00",
-            "buildNumber": "202610201139090",
-            "changed": true,
-            "jarPath": "code/femsq-backend/femsq-reports/target/femsq-reports-0.1.0.361-SNAPSHOT.jar"
-          },
-          {
-            "version": "0.1.0.360-SNAPSHOT",
-            "sha256": "bbca0d39652dae57bd1aa3e67b8e77f8bba34d2ddaf46d4b5dfc49e60088dacd",
-            "buildTimestamp": "2026-10-20T11:31:06+03:00",
-            "buildNumber": "202610201131060",
-            "changed": true,
-            "jarPath": "code/femsq-backend/femsq-reports/target/femsq-reports-0.1.0.360-SNAPSHOT.jar"
           }
         ]
       },
@@ -827,6 +827,22 @@
         "artifactId": "femsq-web",
         "location": "code/femsq-backend/femsq-web/",
         "builds": [
+          {
+            "version": "0.1.0.425-SNAPSHOT",
+            "sha256": "3c749bbbca618010e682852a01cb9a603105e5a81dfe99283ed3ca692b0d9622",
+            "buildTimestamp": "2026-12-22T14:53:40+03:00",
+            "buildNumber": "202612221453400",
+            "changed": true,
+            "jarPath": "code/femsq-backend/femsq-web/target/femsq-web-0.1.0.425-SNAPSHOT.jar"
+          },
+          {
+            "version": "0.1.0.424-SNAPSHOT",
+            "sha256": "5d6be5e784d9150f9094448f8fd46a9fc6fb4a8b094b7dddb9f8d903df8a004c",
+            "buildTimestamp": "2026-12-22T14:45:50+03:00",
+            "buildNumber": "202612221445500",
+            "changed": true,
+            "jarPath": "code/femsq-backend/femsq-web/target/femsq-web-0.1.0.424-SNAPSHOT.jar"
+          },
           {
             "version": "0.1.0.421-SNAPSHOT",
             "sha256": "5bd6632d18467657c23611949ff9aa3876e2b24823a69ff24884c9b58d22c162",
@@ -1100,13 +1116,29 @@
             "jarPath": "code/femsq-backend/femsq-web/target/femsq-web-0.1.0.377-SNAPSHOT.jar"
           }
         ],
-        "lastUpdated": "2026-12-16T17:25:25+03:00"
+        "lastUpdated": "2026-12-22T14:53:40+03:00"
       },
       "femsq-web-thin": {
         "moduleId": "web",
         "artifactId": "femsq-web-thin",
         "location": "code/femsq-backend/femsq-web/",
         "builds": [
+          {
+            "version": "0.1.0.425-SNAPSHOT",
+            "sha256": "340b0901502ddc94300a6a169e4db5ffc9726a0c74ac3013d3457b7b7e8d9d60",
+            "buildTimestamp": "2026-12-22T14:53:40+03:00",
+            "buildNumber": "202612221453400",
+            "changed": true,
+            "jarPath": "code/femsq-backend/femsq-web/target/femsq-web-0.1.0.425-SNAPSHOT-thin.jar"
+          },
+          {
+            "version": "0.1.0.424-SNAPSHOT",
+            "sha256": "6afb7985e530317c774ddd1a3b1ae478d5fc9c35a7ac1adab9964a2bebd4ec29",
+            "buildTimestamp": "2026-12-22T14:45:50+03:00",
+            "buildNumber": "202612221445500",
+            "changed": true,
+            "jarPath": "code/femsq-backend/femsq-web/target/femsq-web-0.1.0.424-SNAPSHOT-thin.jar"
+          },
           {
             "version": "0.1.0.421-SNAPSHOT",
             "sha256": "7db583fb0eeecc2df1c0513f9d44820d0ab6479278c7e8de7a5970d0460729af",
@@ -1380,7 +1412,7 @@
             "jarPath": "code/femsq-backend/femsq-web/target/femsq-web-0.1.0.377-SNAPSHOT-thin.jar"
           }
         ],
-        "lastUpdated": "2026-12-16T17:25:25+03:00"
+        "lastUpdated": "2026-12-22T14:53:40+03:00"
       }
     }
   }

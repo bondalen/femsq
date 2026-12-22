@@ -121,7 +121,7 @@ public final class MonfGateHodLog {
         return switch (filter.mode()) {
             case ALL -> "без ограничения (все статьи)";
             case TRIPLET -> "Тройка (195+172+187)";
-            case CUSTOM -> MonfAggBlocksLog.formatFilterLabel(filter);
+            case CUSTOM, PART -> MonfAggBlocksLog.formatFilterLabel(filter);
         };
     }
 

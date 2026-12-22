@@ -6,7 +6,6 @@ import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgLoadMonfRowRev;
 import com.femsq.database.model.ImpIpgLoadMonfSh;
 import com.femsq.database.model.StIpgTreeNode;
-import com.femsq.database.model.StNetworkFull;
 import com.femsq.database.model.ImpIpgLoadMonfAggRowInsert;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.StIpgStructureService;
@@ -21,6 +20,7 @@ import com.femsq.web.api.dto.ImpIpgMonfPassportBasket4RowDto;
 import com.femsq.web.api.dto.ImpIpgMonfPassportBasketsDto;
 import com.femsq.web.api.dto.ImpIpgMonfPassportStagingRefDto;
 import com.femsq.web.ipg.excel.ImpIpgLoadMonfProgPrepService;
+import com.femsq.web.ipg.excel.MonfCostNetLookup;
 import com.femsq.web.ipg.excel.MonfAggCostStructureCheck;
 import com.femsq.web.ipg.excel.MonfPassportAcceptLimService;
 import com.femsq.web.ipg.excel.MonfPassportBaskets;
@@ -53,18 +53,21 @@ public class ImpIpgLoadMonfStagingGraphqlController {
     private final ImpIpgLoadMonfProgPrepService progPrepService;
     private final MonfPassportBasketsService passportBasketsService;
     private final MonfPassportAcceptLimService passportAcceptLimService;
+    private final MonfCostNetLookup costNetLookup;
 
     public ImpIpgLoadMonfStagingGraphqlController(
             ImpIpgLoadMonfStagingService stagingService,
             StIpgStructureService structureService,
             ImpIpgLoadMonfProgPrepService progPrepService,
             MonfPassportBasketsService passportBasketsService,
-            MonfPassportAcceptLimService passportAcceptLimService) {
+            MonfPassportAcceptLimService passportAcceptLimService,
+            MonfCostNetLookup costNetLookup) {
         this.stagingService = stagingService;
         this.structureService = structureService;
         this.progPrepService = progPrepService;
         this.passportBasketsService = passportBasketsService;
         this.passportAcceptLimService = passportAcceptLimService;
+        this.costNetLookup = costNetLookup;
     }
 
     @QueryMapping
@@ -390,7 +393,7 @@ public class ImpIpgLoadMonfStagingGraphqlController {
         Map<Integer, Integer> parentByChild = new HashMap<>();
         Map<Integer, String> nameByKey = new HashMap<>();
         try {
-            int netKey = resolveDefaultCostNet();
+            int netKey = costNetLookup.resolveKey();
             for (StIpgTreeNode node : structureService.getTree(netKey, null)) {
                 if (node.childKey() == null) {
                     continue;
@@ -404,19 +407,6 @@ public class ImpIpgLoadMonfStagingGraphqlController {
             log.warning(() -> "cost insight DAG unavailable: " + ex.getMessage());
         }
         return new CostInsightCtx(found, parentByChild, nameByKey);
-    }
-
-    private int resolveDefaultCostNet() {
-        for (StNetworkFull net : structureService.listCostNetworks()) {
-            if (net.stnType() != null && net.stnType() == 2) {
-                return net.stnKey();
-            }
-        }
-        List<StNetworkFull> all = structureService.listCostNetworks();
-        if (all.isEmpty()) {
-            throw new IllegalStateException("Нет stNet type=cost для AggRow insight");
-        }
-        return all.get(0).stnKey();
     }
 
     private record CostInsightCtx(

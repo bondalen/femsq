@@ -37,10 +37,8 @@ import org.springframework.stereotype.Service;
  * Pass на чтении — равенство после {@code roundMln} с допуском {@code |δ|≤ε_q}.
  * Taxonomy failClass + контур N_excel ({@code inExcel} из ROOT staging).
  *
- * <p>Ось C в {@code sitePass}: при профиле {@code ALL} — 212 ≟ Σ(все PART stc);
- * при любом scoped-фильтре (TRIPLET, CUSTOM, … — всё кроме ALL) C только
- * диагностика (ROOT пишет полный 212, PART — whitelist; 212⊃ΣPART ожидаемо
- * и не блокирует зачёт).
+ * <p>Ось C в {@code sitePass}: только при закрытом фильтре сложения (TRIPLET или профиль
+ * с ролями SUM). Голый ALL и плоский список без ролей не валят зачёт осью C.
  */
 @Service
 public class ImpIpgLoadMonfCoverageService {
@@ -67,18 +65,21 @@ public class ImpIpgLoadMonfCoverageService {
     private final IpgUtPlService utPlService;
     private final IpgLeavesService leavesService;
     private final ImpIpgLoadMonfStagingService stagingService;
+    private final MonfStcFilterResolver filterResolver;
 
     public ImpIpgLoadMonfCoverageService(
             ImpIpgLoadMonfService monfService,
             ImpIpgLoadService loadService,
             IpgUtPlService utPlService,
             IpgLeavesService leavesService,
-            ImpIpgLoadMonfStagingService stagingService) {
+            ImpIpgLoadMonfStagingService stagingService,
+            MonfStcFilterResolver filterResolver) {
         this.monfService = Objects.requireNonNull(monfService, "monfService");
         this.loadService = Objects.requireNonNull(loadService, "loadService");
         this.utPlService = Objects.requireNonNull(utPlService, "utPlService");
         this.leavesService = Objects.requireNonNull(leavesService, "leavesService");
         this.stagingService = Objects.requireNonNull(stagingService, "stagingService");
+        this.filterResolver = Objects.requireNonNull(filterResolver, "filterResolver");
     }
 
     /**
@@ -101,9 +102,9 @@ public class ImpIpgLoadMonfCoverageService {
         List<IpgPn> points = leavesService.listPns(ipgKey);
         Map<Integer, IpgUtPlP> utByPn = indexMainUtPlP(utPlService.listUtPlPByPlan(utPlKey));
         Map<Integer, Map<Integer, BigDecimal>> lmByPlPn = utPlService.sumLmMnByPlan(utPlKey);
-        MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+        MonfStcFilterProfile filter = filterResolver.resolve(monf.iilmStcFilter());
         Set<Integer> partKeys = new HashSet<>(filter.effectivePartWhitelist());
-        boolean axisCBlocksPass = filter.mode() == MonfStcFilterProfile.Mode.ALL;
+        boolean axisCBlocksPass = filter.checkEnabled();
         Set<String> excelKeys = buildExcelRootKeys(monfKey);
 
         List<ImpIpgMonfCoverageRow> draft = new ArrayList<>(points.size());
@@ -154,8 +155,13 @@ public class ImpIpgLoadMonfCoverageService {
 
             Map<Integer, BigDecimal> stcSums = lmByPlPn.getOrDefault(ut.iuplpKey(), Map.of());
             BigDecimal sum212 = FemsqMoney.roundMln(stcSums.get(ST_TOTAL));
-            BigDecimal sumParts = sumFilteredParts(stcSums, partKeys);
-            boolean hasPart = hasFilteredPart(stcSums, partKeys);
+            BigDecimal sumParts = filter.checkEnabled()
+                    ? MonfStcAddCheck.sumSummands(filter, ST_TOTAL, stcSums)
+                    : sumFilteredParts(stcSums, partKeys);
+            boolean hasPart = filter.checkEnabled()
+                    ? (sumParts.compareTo(BigDecimal.ZERO) != 0
+                    || (sum212 != null && sum212.compareTo(BigDecimal.ZERO) != 0))
+                    : hasFilteredPart(stcSums, partKeys);
             boolean axisT = exactEqual(sum212, lim);
             Boolean axisC = hasPart ? exactEqual(sum212, sumParts) : null;
             boolean pass = smOk && axisT

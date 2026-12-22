@@ -3,6 +3,7 @@ package com.femsq.database.service;
 import com.femsq.database.dao.IpgLdMStcPartDao;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.model.IpgLdMStcPart;
+import com.femsq.database.model.IpgLdMStcPartMember;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -71,6 +72,17 @@ public class DefaultIpgLdMStcPartService implements IpgLdMStcPartService {
     }
 
     @Override
+    public IpgLdMStcPart saveMembers(int ildspKey, boolean loadAll, List<IpgLdMStcPartMember> members) {
+        if (partDao.findByKey(ildspKey).isEmpty()) {
+            throw new DaoException("ipgLdMStcPart не найден: " + ildspKey);
+        }
+        log.info(() -> "saveLdMStcPartMembers ildspKey=" + ildspKey
+                + " loadAll=" + loadAll
+                + " count=" + (members == null ? 0 : members.size()));
+        return partDao.replaceMembers(ildspKey, loadAll, members == null ? List.of() : members);
+    }
+
+    @Override
     public boolean delete(int ildspKey) {
         log.info(() -> "deleteLdMStcPart ildspKey=" + ildspKey);
         return partDao.delete(ildspKey);
@@ -78,7 +90,7 @@ public class DefaultIpgLdMStcPartService implements IpgLdMStcPartService {
 
     private static String requireName(String name) {
         if (name == null || name.isBlank()) {
-            throw new DaoException("Наименование профиля PART обязательно");
+            throw new DaoException("Наименование фильтра PART обязательно");
         }
         return name.trim();
     }

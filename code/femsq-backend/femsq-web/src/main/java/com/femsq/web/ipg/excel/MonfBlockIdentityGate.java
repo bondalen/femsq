@@ -1,9 +1,7 @@
 package com.femsq.web.ipg.excel;
 
 import com.femsq.database.model.ImpIpgLoadMonfRow;
-import com.femsq.database.util.AggAxis;
 import com.femsq.database.util.AggAxisKind;
-import com.femsq.database.util.AggAxisResult;
 import com.femsq.database.util.AggYearMonthsResult;
 import com.femsq.database.util.FemsqMoney;
 import java.math.BigDecimal;
@@ -47,6 +45,7 @@ public final class MonfBlockIdentityGate {
             int cStruct,
             int cOk,
             int cSkipped,
+            boolean sumCheckPerformed,
             List<String> logLines) {
     }
 
@@ -76,6 +75,16 @@ public final class MonfBlockIdentityGate {
         int cSkipped = 0;
         List<String> log = new ArrayList<>();
         Set<Integer> identified = new HashSet<>();
+        boolean sumCheck = profile.checkEnabled();
+        if (!sumCheck) {
+            log.add("Сверка суммы статей не выполнялась");
+            if (profile.mode() == MonfStcFilterProfile.Mode.ALL) {
+                log.add("Режим ALL без фильтра сложения");
+            } else {
+                log.add("Фильтр без ролей сложения — сверка суммы выключена");
+            }
+            log.add("Чтобы сверить, задайте фильтр: какие статьи складываются в «Всего», какие идут как «кроме того»");
+        }
 
         for (ImpIpgLoadMonfRow root : input) {
             if (!MonfBlockClassify.isBlockRoot(root)
@@ -91,7 +100,7 @@ public final class MonfBlockIdentityGate {
             boolean blockHard = false;
             ImpIpgLoadMonfRow updated = root;
 
-            AggYearMonthsResult axisT = AggAxis.reconcileYearMonthsMln(
+            AggYearMonthsResult axisT = MonfLdMAxisT.reconcileKeepYear(
                     root.iilmrLimYear(), monthsOf(root));
             switch (axisT.kind()) {
                 case QUANTUM_FIX -> {
@@ -101,8 +110,10 @@ public final class MonfBlockIdentityGate {
                 }
                 case AUTHOR_FIX -> {
                     tAuthor++;
-                    tPass = true;
-                    log.add(line(root, "T", axisT.logCode(), axisT.deltaBefore()));
+                    tPass = false;
+                    blockHard = true;
+                    log.add(line(root, "T", axisT.logCode(), axisT.deltaBefore())
+                            + " · год не менялся, чтобы сохранить сверку с пунктом ИП");
                 }
                 case BLOCK -> {
                     tBlocked++;
@@ -124,65 +135,44 @@ public final class MonfBlockIdentityGate {
             BigDecimal[] quarters = deriveQuarters(axisT.months(), hadQuarters(root));
             updated = withMoney(updated, axisT.limYear(), quarters, axisT.months(), blockHard);
 
-            List<Integer> childStc = new ArrayList<>();
-            BigDecimal partSum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
-            for (ImpIpgLoadMonfRow row : input) {
-                if (!MonfCostPartBinder.ROLE_COST.equals(row.iilmrRole())) {
-                    continue;
-                }
-                if (row.iilmrStcKey() == null) {
-                    continue;
-                }
-                int er = row.iilmrExcelRow();
-                if (er < root.iilmrBlockStart() || er > root.iilmrBlockEnd()) {
-                    continue;
-                }
-                childStc.add(row.iilmrStcKey());
-                partSum = partSum.add(FemsqMoney.nz(FemsqMoney.roundMln(row.iilmrLimYear())));
-            }
-
-            if (childStc.isEmpty()) {
-                // Нет COST в блоке — ось C нечего проверять (ROOT-only / dual до PART)
-                cSkipped++;
-                cPass = true;
-            } else {
-            MonfBlockAggEdge edge = MonfBlockClassify.classifyEdge(
-                    profile, null, childStc);
-            if (edge == MonfBlockAggEdge.SKIP_FILTER || edge == MonfBlockAggEdge.INCLUSIVE) {
-                cSkipped++;
-                cPass = true;
-                log.add("I-block row " + root.iilmrExcelRow()
-                        + " C " + edge.name() + " · filter не закрывает разбиение");
-            } else {
-                AggAxisResult axisC = AggAxis.reconcileMln(
+            List<Integer> dups = duplicateStcKeys(input, root);
+            if (!dups.isEmpty()) {
+                cBlocked++;
+                cPass = false;
+                blockHard = true;
+                updated = withMoney(
+                        updated,
                         updated.iilmrLimYear(),
-                        partSum,
-                        BigDecimal.ZERO,
-                        BigDecimal.ZERO);
-                switch (axisC.kind()) {
+                        quartersOf(updated),
+                        monthsOf(updated),
+                        true);
+                log.add("Стройка " + (root.iilmrCode() == null ? "" : root.iilmrCode())
+                        + " · строка Excel " + root.iilmrExcelRow()
+                        + " · ключ статьи повторён в блоке: " + dups);
+            } else if (!sumCheck) {
+                cSkipped++;
+                cPass = true;
+            } else {
+                Map<Integer, BigDecimal> amounts = firstRowAmounts(input, root);
+                Map<Integer, String> names = firstRowNames(input, root);
+                MonfStcAddCheck.Outcome outcome = MonfStcAddCheck.checkRoot(
+                        profile, updated.iilmrLimYear(), amounts, names);
+                AggAxisKind kind = outcome.kind();
+                switch (kind) {
                     case QUANTUM_FIX -> {
                         cQuantum++;
                         cPass = true;
-                        updated = withMoney(
-                                updated,
-                                axisC.ttl(),
-                                quartersOf(updated),
-                                monthsOf(updated),
-                                blockHard);
-                        // Q: авторитет Ttl, δ→Oth — на MonfRow нет 187; оставляем год, логируем
-                        log.add(line(root, "C", axisC.logCode(), axisC.deltaBefore()));
+                        log.add(blockLine(root, outcome));
                     }
                     case AUTHOR_FIX -> {
+                        // Год не пересчитываем: иначе сверка с пунктом ИП. Блок не identified.
                         cAuthor++;
-                        cPass = true;
-                        // A: части→Ttl
-                        updated = withMoney(
-                                updated,
-                                axisC.ttl(),
-                                quartersOf(updated),
-                                monthsOf(updated),
-                                blockHard);
-                        log.add(line(root, "C", axisC.logCode(), axisC.deltaBefore()));
+                        cPass = false;
+                        blockHard = true;
+                        log.add(blockLine(root, outcome) + " · год не менялся");
+                        for (String extra : outcome.lines()) {
+                            log.add(extra);
+                        }
                     }
                     case BLOCK -> {
                         cBlocked++;
@@ -194,12 +184,15 @@ public final class MonfBlockIdentityGate {
                                 quartersOf(updated),
                                 monthsOf(updated),
                                 true);
-                        log.add(line(root, "C", "AGG_BLOCK", axisC.deltaBefore()));
+                        log.add(blockLine(root, outcome));
+                        for (String extra : outcome.lines()) {
+                            log.add(extra);
+                        }
                     }
                     case STRUCT -> {
                         cStruct++;
                         cPass = false;
-                        log.add(line(root, "C", "AGG_STRUCT", axisC.deltaBefore()));
+                        log.add(blockLine(root, outcome));
                     }
                     case OK -> {
                         cOk++;
@@ -208,7 +201,6 @@ public final class MonfBlockIdentityGate {
                     default -> cPass = false;
                 }
             }
-            } // childStc non-empty
 
             if (blockHard != updated.iilmrBlockHard()) {
                 updated = withMoney(
@@ -240,7 +232,96 @@ public final class MonfBlockIdentityGate {
                 cStruct,
                 cOk,
                 cSkipped,
+                sumCheck,
                 List.copyOf(log));
+    }
+
+    /**
+     * Первая строка каждой статьи блока по excelRow (вложенное «в том числе» не складывается).
+     */
+    static Map<Integer, BigDecimal> firstRowAmounts(
+            List<ImpIpgLoadMonfRow> input, ImpIpgLoadMonfRow root) {
+        Map<Integer, ImpIpgLoadMonfRow> first = firstRows(input, root);
+        Map<Integer, BigDecimal> amounts = new LinkedHashMap<>();
+        for (Map.Entry<Integer, ImpIpgLoadMonfRow> e : first.entrySet()) {
+            amounts.put(e.getKey(), FemsqMoney.nz(FemsqMoney.roundMln(e.getValue().iilmrLimYear())));
+        }
+        return amounts;
+    }
+
+    private static Map<Integer, String> firstRowNames(
+            List<ImpIpgLoadMonfRow> input, ImpIpgLoadMonfRow root) {
+        Map<Integer, ImpIpgLoadMonfRow> first = firstRows(input, root);
+        Map<Integer, String> names = new LinkedHashMap<>();
+        for (Map.Entry<Integer, ImpIpgLoadMonfRow> e : first.entrySet()) {
+            names.put(e.getKey(), e.getValue().iilmrName());
+        }
+        return names;
+    }
+
+    /**
+     * Ключи статей, которые в блоке встречаются больше одного раза.
+     */
+    static List<Integer> duplicateStcKeys(List<ImpIpgLoadMonfRow> input, ImpIpgLoadMonfRow root) {
+        Map<Integer, Integer> counts = new LinkedHashMap<>();
+        List<ImpIpgLoadMonfRow> ordered = new ArrayList<>(input);
+        ordered.sort((a, b) -> Integer.compare(a.iilmrExcelRow(), b.iilmrExcelRow()));
+        for (ImpIpgLoadMonfRow row : ordered) {
+            if (!MonfBlockClassify.isPartCandidate(row) || row.iilmrStcKey() == null) {
+                continue;
+            }
+            int er = row.iilmrExcelRow();
+            if (root.iilmrBlockStart() == null || root.iilmrBlockEnd() == null) {
+                continue;
+            }
+            if (er < root.iilmrBlockStart() || er > root.iilmrBlockEnd()) {
+                continue;
+            }
+            counts.merge(row.iilmrStcKey(), 1, Integer::sum);
+        }
+        List<Integer> dups = new ArrayList<>();
+        for (Map.Entry<Integer, Integer> e : counts.entrySet()) {
+            if (e.getValue() != null && e.getValue() > 1) {
+                dups.add(e.getKey());
+            }
+        }
+        return dups;
+    }
+
+    private static Map<Integer, ImpIpgLoadMonfRow> firstRows(
+            List<ImpIpgLoadMonfRow> input, ImpIpgLoadMonfRow root) {
+        Map<Integer, ImpIpgLoadMonfRow> first = new LinkedHashMap<>();
+        List<ImpIpgLoadMonfRow> ordered = new ArrayList<>(input);
+        ordered.sort((a, b) -> Integer.compare(a.iilmrExcelRow(), b.iilmrExcelRow()));
+        for (ImpIpgLoadMonfRow row : ordered) {
+            if (!MonfBlockClassify.isPartCandidate(row) || row.iilmrStcKey() == null) {
+                continue;
+            }
+            int er = row.iilmrExcelRow();
+            if (er < root.iilmrBlockStart() || er > root.iilmrBlockEnd()) {
+                continue;
+            }
+            first.putIfAbsent(row.iilmrStcKey(), row);
+        }
+        return first;
+    }
+
+    private static String blockLine(ImpIpgLoadMonfRow root, MonfStcAddCheck.Outcome outcome) {
+        String code = root.iilmrCode() == null ? "" : root.iilmrCode();
+        return "Стройка " + code + " · строка Excel " + root.iilmrExcelRow()
+                + " · сумма статей " + kindRu(outcome.kind())
+                + " · Всего " + MonfStcAddCheck.fmt(outcome.parentAmt())
+                + " · слагаемые " + MonfStcAddCheck.fmt(outcome.partsAmt());
+    }
+
+    private static String kindRu(AggAxisKind kind) {
+        return switch (kind) {
+            case OK -> "совпала";
+            case QUANTUM_FIX -> "округление копейки";
+            case AUTHOR_FIX -> "расхождение, год не менялся";
+            case BLOCK -> "не сошлась";
+            case STRUCT -> "нет разбивки";
+        };
     }
 
     private static String line(

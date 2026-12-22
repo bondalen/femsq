@@ -26,7 +26,23 @@ class MonfStagingMoneyNormalizerTest {
         assertEquals(0, result.blocked());
         ImpIpgLoadMonfRow out = result.rows().get(0);
         assertEquals(bd("1.00000001"), out.iilmrM12());
+        assertEquals(0, bd("12.00000001").compareTo(out.iilmrLimYear()));
         assertFalse(out.iilmrBlockHard());
+    }
+
+    @Test
+    void authorFixKeepsYearAndBlocksWrite() {
+        ImpIpgLoadMonfRow row = root(bd("10"), monthsFilled(bd("0.83416667")));
+        // 12 * 0.83416667 = 10.01000004 → |δ|≈0.01, класс A, не block floor 1
+        MonfStagingMoneyNormalizer.Result result = MonfStagingMoneyNormalizer.normalize(List.of(row));
+        assertEquals(1, result.processed());
+        assertEquals(1, result.author());
+        assertEquals(0, result.fixed());
+        ImpIpgLoadMonfRow out = result.rows().get(0);
+        assertEquals(0, bd("10").compareTo(out.iilmrLimYear()));
+        assertEquals(0, bd("0.83416667").compareTo(out.iilmrM01()));
+        assertTrue(out.iilmrBlockHard());
+        assertTrue(result.logLines().get(0).contains("год не менялся"));
     }
 
     @Test

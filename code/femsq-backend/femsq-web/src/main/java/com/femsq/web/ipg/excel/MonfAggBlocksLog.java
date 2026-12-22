@@ -85,6 +85,11 @@ public final class MonfAggBlocksLog {
         return switch (filter.mode()) {
             case ALL -> "Все статьи (без ограничения ключей)";
             case TRIPLET -> "Тройка (195+172+187)";
+            case PART -> filter.checkEnabled()
+                    ? ("Фильтр #" + filter.partId()
+                    + (filter.loadAll() ? " · грузить все" : "")
+                    + " · сверка суммы")
+                    : ("Фильтр #" + filter.partId() + " · без сверки суммы");
             case CUSTOM -> {
                 Set<Integer> keys = filter.effectivePartWhitelist();
                 if (keys.isEmpty()) {
@@ -126,7 +131,7 @@ public final class MonfAggBlocksLog {
                 ? "—"
                 : in.filterLabel();
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "Профиль статей: " + ImpIpgLoadLogContext.esc(filterShown)
+                "Фильтр статей: " + ImpIpgLoadLogContext.esc(filterShown)
                         + " · блоков: " + windows.size()
                         + " · "
                         + (in.reused()
@@ -243,12 +248,12 @@ public final class MonfAggBlocksLog {
             Set<Integer> missingProfile = new LinkedHashSet<>(profile);
             missingProfile.removeAll(union);
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                    "Статей профиля для разбора строк: " + union.size()
+                    "Статей фильтра для разбора строк: " + union.size()
                             + " из " + profile.size()
-                            + " (пересечение блоков и профиля)");
+                            + " (пересечение блоков и фильтра)");
             if (!missingProfile.isEmpty()) {
                 logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
-                        "дыры профиля (первые " + TOP_N + "): "
+                        "дыры фильтра (первые " + TOP_N + "): "
                                 + formatTopNames(missingProfile, names, TOP_N));
             }
         } else {

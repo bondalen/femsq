@@ -1,7 +1,6 @@
 package com.femsq.web.ipg.excel;
 
 import com.femsq.database.model.ImpIpgLoadMonfRow;
-import com.femsq.database.util.AggAxis;
 import com.femsq.database.util.AggAxisKind;
 import com.femsq.database.util.AggYearMonthsResult;
 import com.femsq.database.util.FemsqMoney;
@@ -11,9 +10,11 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * ProgPrep H: roundMln + ось T на staging ROOT@212 (C2 §6.6.6 / ADR 012).
+ * ProgPrep: roundMln + ось T на staging ROOT с пунктом ИП (C2 §6.6.6 / ADR 012).
  *
- * <p>MVP: без PART C (195/172/187) на MonfRow. Q пересчитываются из месяцев после T.
+ * <p>Год не подменяется суммой месяцев: иначе пропадёт соответствие с пунктом ИП.
+ * Q правит декабрь. A / A-hard / нет месяцев — строка блокируется к записи.
+ * MVP: без PART C (195/172/187) на MonfRow. Q пересчитываются из месяцев после T.
  */
 public final class MonfStagingMoneyNormalizer {
 
@@ -23,9 +24,9 @@ public final class MonfStagingMoneyNormalizer {
     /**
      * Итог шага H.
      *
-     * @param fixed    Q+A (совместимость со старыми вызовами)
+     * @param fixed    только Q (год не менялся, декабрь поправлен)
      * @param quantum  класс Q
-     * @param author   класс A
+     * @param author   класс A: год сохранён, запись закрыта
      * @param ok       без δ
      */
     public record Result(
@@ -62,8 +63,11 @@ public final class MonfStagingMoneyNormalizer {
             }
             processed++;
             BigDecimal[] months = monthsOf(row);
-            AggYearMonthsResult axisT = AggAxis.reconcileYearMonthsMln(row.iilmrLimYear(), months);
-            boolean blockHard = row.iilmrBlockHard() || axisT.kind() == AggAxisKind.BLOCK;
+            AggYearMonthsResult axisT = MonfLdMAxisT.reconcileKeepYear(row.iilmrLimYear(), months);
+            boolean blockHard = row.iilmrBlockHard()
+                    || axisT.kind() == AggAxisKind.BLOCK
+                    || axisT.kind() == AggAxisKind.AUTHOR_FIX
+                    || axisT.kind() == AggAxisKind.STRUCT;
             BigDecimal[] quarters = deriveQuarters(axisT.months(), hadQuarters(row));
             ImpIpgLoadMonfRow normalized = withMoney(
                     row,
@@ -76,27 +80,25 @@ public final class MonfStagingMoneyNormalizer {
                 case QUANTUM_FIX -> {
                     fixed++;
                     quantum++;
-                    logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
-                            + " " + axisT.logCode()
-                            + " δ=" + plain(axisT.deltaBefore()));
+                    logLines.add(detailLine(row, axisT, "округление копейки, год не менялся"));
                 }
                 case AUTHOR_FIX -> {
-                    fixed++;
                     author++;
-                    logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
-                            + " " + axisT.logCode()
-                            + " δ=" + plain(axisT.deltaBefore()));
+                    logLines.add(detailLine(
+                            row,
+                            axisT,
+                            "год совпал с пунктом ИП, сумма месяцев другая; год не менялся, в запись не пойдёт"));
                 }
                 case BLOCK -> {
                     blocked++;
-                    logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
-                            + " AGG_BLOCK δ=" + plain(axisT.deltaBefore())
-                            + " → blockHard");
+                    logLines.add(detailLine(
+                            row, axisT, "большое расхождение года и месяцев; в запись не пойдёт"));
                 }
                 case STRUCT -> {
                     struct++;
-                    logLines.add("H row " + row.iilmrExcelRow() + " " + row.iilmrCode()
-                            + " AGG_STRUCT");
+                    logLines.add((row.iilmrCode() == null ? "" : row.iilmrCode())
+                            + " · строка Excel " + row.iilmrExcelRow()
+                            + " · нет помесячной разбивки; в запись не пойдёт");
                 }
                 case OK -> ok++;
             }
@@ -211,7 +213,22 @@ public final class MonfStagingMoneyNormalizer {
         return value != null && value.compareTo(BigDecimal.ZERO) != 0;
     }
 
-    private static String plain(BigDecimal value) {
-        return value == null ? "—" : value.toPlainString();
+    private static String detailLine(
+            ImpIpgLoadMonfRow row, AggYearMonthsResult axisT, String reason) {
+        BigDecimal monthSum = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
+        if (axisT.months() != null) {
+            for (BigDecimal month : axisT.months()) {
+                monthSum = monthSum.add(FemsqMoney.nz(month));
+            }
+        }
+        String code = row.iilmrCode() == null || row.iilmrCode().isBlank()
+                ? "без кода"
+                : row.iilmrCode().trim();
+        return code
+                + " · строка Excel " + row.iilmrExcelRow()
+                + " · год  " + MonfCdHodLog.formatMlnLog(row.iilmrLimYear())
+                + " · сумма месяцев  " + MonfCdHodLog.formatMlnLog(monthSum)
+                + " · разница  " + MonfCdHodLog.formatMlnLog(axisT.deltaBefore())
+                + " · " + reason;
     }
 }

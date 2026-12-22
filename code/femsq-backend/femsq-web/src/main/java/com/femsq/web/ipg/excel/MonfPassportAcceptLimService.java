@@ -34,6 +34,7 @@ public class MonfPassportAcceptLimService {
     private final ImpIpgLoadMonfStagingService stagingService;
     private final IpgLeavesService leavesService;
     private final MonfPassportBasketsService basketsService;
+    private final MonfStcFilterResolver filterResolver;
 
     /**
      * @param monfService     заголовок Monf
@@ -47,12 +48,14 @@ public class MonfPassportAcceptLimService {
             ImpIpgLoadService loadService,
             ImpIpgLoadMonfStagingService stagingService,
             IpgLeavesService leavesService,
-            MonfPassportBasketsService basketsService) {
+            MonfPassportBasketsService basketsService,
+            MonfStcFilterResolver filterResolver) {
         this.monfService = monfService;
         this.loadService = loadService;
         this.stagingService = stagingService;
         this.leavesService = leavesService;
         this.basketsService = basketsService;
+        this.filterResolver = Objects.requireNonNull(filterResolver, "filterResolver");
     }
 
     /**
@@ -130,7 +133,7 @@ public class MonfPassportAcceptLimService {
         replaceRow(all, se.row());
 
         MonfBlockBoundsAssigner.Result blocks = MonfBlockBoundsAssigner.assign(all);
-        MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+        MonfStcFilterProfile filter = filterResolver.resolve(monf.iilmStcFilter());
         MonfCostPartBinder.Result part = MonfCostPartBinder.bind(blocks.rows(), filter);
 
         List<ImpIpgLoadMonfRow> dirty = new ArrayList<>();

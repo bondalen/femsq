@@ -3,7 +3,7 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-21"
+      "lastUpdated": "2026-12-22"
     },
     "sessions": [
       {
@@ -1461,7 +1461,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-21",
+            "lastUpdated": "2026-12-22",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1479,6 +1479,8 @@
             ],
             "links": {
               "projectDocsRefs": [
+                "docs/development/notes/chats/chat-plan/notes/26-1222-c2-stcost-orphan-cleanup.md",
+                "docs/deployment/sql-server-deployment-rules.md",
                 "docs/project/business-processes.md",
                 "docs/project/proposals/vba-analysis/c1-inventory/registry.md",
                 "docs/project/decisions/013-utpl-branch-multi-defer.md",
@@ -1493,7 +1495,18 @@
                 "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61091-phantom-fix.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-6118-coverage-filter-tree.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-6107-regression-051.md",
-                "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61093-bind-sverka-hod.md"
+                "docs/development/notes/chats/chat-plan/notes/26-1221-c2-ldm-61093-bind-sverka-hod.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932-year-months-hod.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932b-outside-sverka-hod.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932c-stc-filter-tree.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932d-stc-filter-ui.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932e-all-volume-051-filter.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-6109326-agg-filter-recognize.md",
+                "docs/development/notes/sql/26-1222-stcost-nm-podryad-195/README.md",
+                "docs/deployment/db-upgrade-stcost-nm-podryad-195.md",
+                "docs/project/global-problems.md",
+                "docs/development/notes/sql/26-1222-ipg-ldm-stc-part-role/README.md",
+                "docs/deployment/db-upgrade-ipg-ldm-stc-part-role.md"
               ],
               "developmentTasks": [
                 "0081"
@@ -1504,6 +1517,279 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.6 имя Подрядные работы → 195, фильтр #6, Распознать + Prep (success). № log-2026-12-22-010",
+                "log-attributes": {
+                  "id": "log-2026-12-22-010",
+                  "timestamp": "2026-12-22T14:08:00Z",
+                  "level": "success",
+                  "effort": "1.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-6109326-agg-filter-recognize.md",
+                      "docs/development/notes/sql/26-1222-stcost-nm-podryad-195/README.md",
+                      "docs/deployment/db-upgrade-stcost-nm-podryad-195.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Имя «Подрядные работы» перенесено на 195. На monf9 фильтр #6, Распознать cost и Prep без Apply/Compare.",
+                  "details": "noM6: stcnKey 36 → 195. Фильтр #6: 28 ключей, 195=182+169, 182=226+244. Распознать: штамп 28/29; 195/182/169 разделены; 155 вне фильтра. Prep PART:6: COST 4175, ipgPn 415, I-block 414/415 (051-2002669 excel 99). Регрессия имён 000/060/015/022/014 без запуска 014."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2e фильтр объёма ALL для 051 + Prep (success). № log-2026-12-22-009",
+                "log-attributes": {
+                  "id": "log-2026-12-22-009",
+                  "timestamp": "2026-12-22T12:13:00Z",
+                  "level": "success",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932e-all-volume-051-filter.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932d-stc-filter-ui.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "На monf9 собран фильтр #5: 27 ключей 051, SUM 182/172/187, остальные кроме того. Prep без Apply/Compare.",
+                  "details": "UI: фильтр сохранён, monf9 PART:5. COST 4175, COST_FILTERED 0, ipgPn 415, очередь 0. I-block 414/415: 051-2002669 excel 99, кроме того 167=3 при родителе 233=0. Каталог AGG reuse штамп 2/29."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2d UI фильтра статей без ручного родителя (success). № log-2026-12-22-008",
+                "log-attributes": {
+                  "id": "log-2026-12-22-008",
+                  "timestamp": "2026-12-22T11:46:00Z",
+                  "level": "success",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932d-stc-filter-ui.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932c-stc-filter-tree.md",
+                      "docs/project/global-problems.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Настройки фильтра LdM: сущность «фильтр», без заготовок, loadAll, ручного родителя и кнопки «кроме того». Родитель считается схлопыванием cost-net; lookup как у _2606.",
+                  "details": "Unit MonfStcFilterCollapseTest. Старые TRIPLET читаются. monf9 остаётся PART:4. UI smoke: сетка Стандартная (3), 182→212, комбобокс ALL + сохранённые фильтры. Prep PART:4 I-block 415/415. Операторские строки «Хода» переведены на «фильтр»."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "Глобальные проблемы: multi-филиал ipgPn и слияние двоящур (success). № log-2026-12-22-007",
+                "log-attributes": {
+                  "id": "log-2026-12-22-007",
+                  "timestamp": "2026-12-22T11:21:57Z",
+                  "level": "success",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/project/global-problems.md",
+                      "docs/project/project-docs.json",
+                      "docs/project/glossary.md",
+                      "docs/project/decisions/013-utpl-branch-multi-defer.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "В global-problems.md перенесена P-2026-11-27-001: ipgPn нельзя разнести на несколько филиалов; двоящуры сливаются на носитель (Решение 013 / G′).",
+                  "details": "Существующий id сохранён. Обновлены project-docs.json и статья глоссария multi."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "Реестр глобальных проблем: cost-net не назначена ИП/цепи (success). № log-2026-12-22-006",
+                "log-attributes": {
+                  "id": "log-2026-12-22-006",
+                  "timestamp": "2026-12-22T11:19:43Z",
+                  "level": "success",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/project/global-problems.md",
+                      "docs/project/project-docs.json",
+                      "docs/project/glossary.md",
+                      "docs/project-documentation-rules.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Заведён docs/project/global-problems.md. Записана P-2026-12-22-001: cost-net не хранится у ИП/цепи; _2606 lookup stnType=2 «Стандартная». IPG-net цепи — computed по поздней программе, к помесячным планам не относится.",
+                  "details": "project-docs.json problems + glossary. Вторую боевую cost-net не вводить, пока нет назначения у цепи и единого lookup SQL/Java/_2606."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2c фильтр сложения stCost + UI, smoke monf9 (success). № log-2026-12-22-005",
+                "log-attributes": {
+                  "id": "log-2026-12-22-005",
+                  "timestamp": "2026-12-22T09:40:00Z",
+                  "level": "success",
+                  "effort": "2.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932c-stc-filter-tree.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md",
+                      "docs/development/notes/sql/26-1222-ipg-ldm-stc-part-role/README.md",
+                      "docs/deployment/db-upgrade-ipg-ldm-stc-part-role.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.10.9.3.2c ✅ код/UI: роли SUM/INCLUSIVE, сессия PART:id, сверка C только по закрытому фильтру; голый ALL без сверки. Smoke monf9: ALL 415 без C; TRIPLET ошибки на 237; профиль #4 182+172+187 сходится 415/415.",
+                  "details": "План 0.16.168. JAR 0.1.0.423. DDL ролей на noM6. UI «Настройки»: дерево FemsqTreeList, проверка stNet=3 до сохранения. «Ход»: «Проверка блоков строек». Класс A оси C не identified. Apply/Compare на запись и полный 014 не запускали. Next: L0 closing, аудит «Хода»."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2c контракт фильтра сложения stCost и UI (success). № log-2026-12-22-004",
+                "log-attributes": {
+                  "id": "log-2026-12-22-004",
+                  "timestamp": "2026-12-22T09:14:09Z",
+                  "level": "success",
+                  "effort": "0.6h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932c-stc-filter-tree.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.10.9.3.2c ✅ контракт: сверку суммы включает оператор фильтром; голый ALL без сверки; без автоподмены 195/182; UI дерева ролей на вкладке «Настройки». Код не менялся.",
+                  "details": "План 0.16.167. monf9: 195 нет, 415/415 сходятся как 182+172+187. iilmStcFilter nvarchar(512) для дерева мал — профиль PART + роль узла. Next: DDL, GraphQL, UI, I-block. Полный 014 не запускали."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2b строки вне сверки с ИП в «Ходе» (success). № log-2026-12-22-003",
+                "log-attributes": {
+                  "id": "log-2026-12-22-003",
+                  "timestamp": "2026-12-22T08:17:49Z",
+                  "level": "success",
+                  "effort": "0.8h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932b-outside-sverka-hod.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.10.9.3.2b ✅: «Ход» без буквы F — «Строки вне сверки с ИП»; 3431 вне фильтра; повтор в «Проблемы» снят. Prep monf9 11:17:49. Проблемы остались 195.",
+                  "details": "План 0.16.166. Unit MonfFHodLog 3/3. JAR class-patch 422. Next: I-block dump, L0 closing. Полный 014 не запускали."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 4.0.4 чистка сирот stCost вне дерева на noM6 (success). № log-2026-12-22-002",
+                "log-attributes": {
+                  "id": "log-2026-12-22-002",
+                  "timestamp": "2026-12-22T08:08:19Z",
+                  "level": "success",
+                  "effort": "1h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-stcost-orphan-cleanup.md",
+                      "docs/deployment/sql-server-deployment-rules.md",
+                      "docs/deployment/db-upgrade-stcost-orphan-cleanup.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "4.0.4 ✅: на FishEye_prod_noM6 удалены 11 сирот stCost без сумм (в т.ч. 174). Словарь 78=fnSt. Имя поставки подрядчика → только 227. monf9: ambiguous 0, 139 строк с ключом 227. Прод FishEye не менялся; правило инвентаря — sql-server-deployment-rules §6.",
+                  "details": "Пакет 26-1222-stcost-orphan-cleanup + MSSQL2012. Снимок ags._bak_stcost_orphan_*. Prep 11:08: COST_FILTERED без ключа 0. План 0.16.165. Коммит не делался."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2 согласование года с месяцами в «Ходе» (success). № log-2026-12-22-001",
+                "log-attributes": {
+                  "id": "log-2026-12-22-001",
+                  "timestamp": "2026-12-22T07:05:00Z",
+                  "level": "success",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932-year-months-hod.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "6.10.9.3.2a ✅: «Ход» без буквы H — «Согласование лимита года с месяцами»; строка «Пункт ИП на статьи блока». Класс A на LdM год не меняет, строка не к записи. Prep monf9: 415/415 год совпал.",
+                  "details": "План 0.16.164. Unit year-lock/Hod PASS. JAR class-patch 422. UI «Ход» 09:59:19. Next: F, I-block dump, L0 closing. Полный 014 — после чтения «Хода»."
+                }
+              }
+            },
             {
               "log": {
                 "displayName": "C2 6.10.9.3.1 привязка пунктов ИП и вкладка «Сверка с ИП» (success). № log-2026-12-21-006",

@@ -56,16 +56,19 @@ public class ImpIpgLoadMonfApplyService {
     private final ImpIpgLoadService loadService;
     private final ImpIpgLoadMonfStagingService stagingService;
     private final IpgUtPlService utPlService;
+    private final MonfStcFilterResolver filterResolver;
 
     public ImpIpgLoadMonfApplyService(
             ImpIpgLoadMonfService monfService,
             ImpIpgLoadService loadService,
             ImpIpgLoadMonfStagingService stagingService,
-            IpgUtPlService utPlService) {
+            IpgUtPlService utPlService,
+            MonfStcFilterResolver filterResolver) {
         this.monfService = Objects.requireNonNull(monfService, "monfService");
         this.loadService = Objects.requireNonNull(loadService, "loadService");
         this.stagingService = Objects.requireNonNull(stagingService, "stagingService");
         this.utPlService = Objects.requireNonNull(utPlService, "utPlService");
+        this.filterResolver = Objects.requireNonNull(filterResolver, "filterResolver");
     }
 
     /**
@@ -261,9 +264,9 @@ public class ImpIpgLoadMonfApplyService {
 
         // L1 §6.7.x gate: ∀m ΣPART(m) == @212(m) после записи (диагностика, без rollback)
         if (bulkOk) {
-            MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+            MonfStcFilterProfile filter = filterResolver.resolve(monf.iilmStcFilter());
             Set<Integer> partKeys = new HashSet<>(filter.effectivePartWhitelist());
-            boolean scoped = filter.mode() != MonfStcFilterProfile.Mode.ALL;
+            boolean scoped = !filter.loadAll();
             // CM: после ALL→TRIPLET/CUSTOM —
             // 1) снести LmMn вне whitelist ∪ {212};
             // 2) у пунктов с PART в bulk — снести whitelist-статьи, не писавшиеся в этом Apply

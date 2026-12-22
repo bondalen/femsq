@@ -95,15 +95,15 @@ public record MonfAggCostLogStats(
     /**
      * Операторская формулировка опознавания (§6.6.9.11 / фильтр PART).
      *
-     * <p>«В профиле» = штамп к загрузке; «вне профиля» ≠ ошибка имени.
+     * <p>«В фильтре» = штамп к загрузке; «вне фильтра» ≠ ошибка имени.
      */
     public String stampedLineRu(int skippedFilter, int ambiguous) {
         int outOfProfile = Math.max(filtered, skippedFilter);
         int unrecognized = Math.max(0, inAgg - stamped - outOfProfile);
         return "строк в блоке: " + inAgg
-                + " · сопоставлено с профилем: " + stamped
+                + " · сопоставлено с фильтром: " + stamped
                 + " · ручной выбор оператора: " + manual
-                + " · вне профиля статей: " + outOfProfile
+                + " · вне фильтра статей: " + outOfProfile
                 + " · не опознано (имя): " + unrecognized
                 + " · неоднозначно: " + ambiguous;
     }

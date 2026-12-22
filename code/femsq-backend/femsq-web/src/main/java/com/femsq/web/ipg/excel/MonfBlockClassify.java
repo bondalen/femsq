@@ -57,10 +57,10 @@ public final class MonfBlockClassify {
             Iterable<Integer> childStcKeys) {
         Objects.requireNonNull(profile, "profile");
         Objects.requireNonNull(childStcKeys, "childStcKeys");
-        if (profile.mode() == MonfStcFilterProfile.Mode.ALL) {
+        if (profile.checkEnabled()) {
             return MonfBlockAggEdge.CHECKABLE;
         }
-        // CUSTOM: без канона «полный комплект детей» не считаем ребро checkable
+        // Голый ALL и плоский список без ролей: сверка суммы не запускается
         return MonfBlockAggEdge.SKIP_FILTER;
     }
 }

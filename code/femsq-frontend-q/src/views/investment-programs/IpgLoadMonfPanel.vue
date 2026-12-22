@@ -346,11 +346,14 @@
                 outlined
                 emit-value
                 map-options
-                label="PART stCost (фильтр)"
+                label="Фильтр статей"
                 :options="monfStcFilterOptions"
                 data-test="investment-programs-monf-stc-filter"
                 @update:model-value="onMonfStcFilter"
               />
+              <div class="text-caption text-grey-8 q-mt-xs" data-test="investment-programs-monf-stc-filter-status">
+                {{ monfStcFilterStatus }}
+              </div>
             </div>
           </div>
 
@@ -633,8 +636,9 @@
                     max-width="360px"
                   >
                     Окна = география декомпозиции лимита по stCost (≥1; без схемы =
-                    общий блок). Не путать с «Окна схем». Цикл: окна → «Распознать
-                    cost» → ручной выбор в домене → «Подготовить» (= принятие сопоставления).
+                    общий блок). Не путать с «Окна схем». Цикл: окна → фильтр
+                    из состава агрегации → «Распознать cost» → ручной выбор
+                    в домене → «Подготовить». Если фильтр шире агрегации — ошибка.
                   </QTooltip>
                 </QBtn>
                 <QBtn
@@ -1534,7 +1538,16 @@
 
       <QTabPanel name="settings" class="q-pa-none column fill-pane no-wrap">
         <div class="text-caption q-mb-xs shrink-0 q-px-sm q-pt-sm">
-          Справочник PART: сначала профиль (шапка), затем состав stCost у выбранного профиля.
+          Путь: окна агрегации на «Параметры» → фильтр из состава агрегации текущего файла → «Распознать cost».
+          Роли «слагаемое» / «кроме того» ставятся вручную.
+          <span v-if="costNetLabel" class="q-ml-sm">Сетка затрат: {{ costNetLabel }}</span>
+          <span v-if="monfStore.selectedId != null" class="q-ml-sm">
+            Файл #{{ monfStore.selectedId }} · статей агрегации {{ aggCompositionKeys.size }}
+          </span>
+          <span v-else class="q-ml-sm text-warning">Выберите файл на вкладке «Файл».</span>
+        </div>
+        <div v-if="aggCompositionError" class="text-negative text-caption q-px-sm q-mb-xs shrink-0">
+          {{ aggCompositionError }}
         </div>
         <div class="row q-col-gutter-xs items-end q-mb-xs shrink-0 q-px-sm">
           <div class="col-4">
@@ -1542,7 +1555,7 @@
               v-model="partForm.name"
               dense
               outlined
-              label="Наименование профиля"
+              label="Наименование фильтра"
               data-test="investment-programs-monf-part-name"
             />
           </div>
@@ -1561,7 +1574,7 @@
               unelevated
               color="primary"
               no-caps
-              :label="partForm.editId != null ? 'Сохранить шапку' : 'Новый профиль'"
+              :label="partForm.editId != null ? 'Сохранить шапку' : 'Новый фильтр'"
               :loading="partBusy"
               :disable="!partForm.name.trim()"
               data-test="investment-programs-monf-part-save"
@@ -1622,75 +1635,74 @@
         </FemsqTable>
 
         <div class="text-subtitle2 q-mt-sm q-px-sm shrink-0">
-          Состав
+          Дерево фильтра
           <span v-if="selectedPart" class="text-weight-regular text-caption">
             · {{ selectedPart.name }} (#{{ selectedPart.id }})
           </span>
         </div>
-        <div v-if="selectedPart" class="row q-col-gutter-xs items-end q-mb-xs shrink-0 q-px-sm">
-          <div class="col-7">
+        <div v-if="selectedPart" class="row q-col-gutter-xs items-center q-mb-xs shrink-0 q-px-sm">
+          <QBtn
+            dense
+            color="primary"
+            no-caps
+            label="Сохранить фильтр"
+            :loading="partBusy"
+            data-test="investment-programs-monf-part-save-filter"
+            @click="onSavePartFilter"
+          />
+        </div>
+        <div v-if="selectedPart && partTreeSelectedKey != null" class="row q-col-gutter-xs items-end q-mb-xs shrink-0 q-px-sm">
+          <div class="col-auto text-caption">stc {{ partTreeSelectedKey }}</div>
+          <div class="col-2">
+            <QToggle
+              :model-value="partDraft[partTreeSelectedKey]?.load === true"
+              dense
+              label="В фильтре"
+              :disable="partBusy || partTreeSelectedKey === 212 || !aggCompositionKeys.has(partTreeSelectedKey)"
+              @update:model-value="setPartDraftLoad(partTreeSelectedKey, $event)"
+            />
+          </div>
+          <div class="col-3">
             <QSelect
-              v-model="memberStcKey"
+              :model-value="partDraft[partTreeSelectedKey]?.role ?? null"
               dense
               outlined
               emit-value
               map-options
               clearable
-              use-input
-              fill-input
-              hide-selected
-              input-debounce="200"
-              label="stCost в состав"
-              :options="memberStcOptions"
-              data-test="investment-programs-monf-part-stc"
-              @filter="onFilterMemberStc"
+              label="Роль"
+              :options="partRoleOptions"
+              :disable="partBusy || partTreeSelectedKey === 212 || !aggCompositionKeys.has(partTreeSelectedKey)"
+              data-test="investment-programs-monf-part-role"
+              @update:model-value="setPartDraftRole(partTreeSelectedKey, $event)"
             />
           </div>
-          <div class="col-auto">
-            <QBtn
-              dense
-              outline
-              color="primary"
-              no-caps
-              label="В состав"
-              :loading="partBusy"
-              :disable="memberStcKey == null"
-              data-test="investment-programs-monf-part-add-member"
-              @click="onAddPartMember"
-            />
+          <div class="col-3 text-caption">
+            Предок фильтра: {{ partDraftAncestorLabel(partTreeSelectedKey) }}
           </div>
         </div>
-        <div v-else class="text-caption text-grey-7 q-px-sm q-mb-xs shrink-0">
-          Выберите профиль в таблице — появится состав stCost.
+        <div v-if="partFilterErrors.length" class="text-negative text-caption q-px-sm q-mb-xs shrink-0">
+          {{ partFilterErrors.join(' · ') }}
         </div>
-        <FemsqTable
+        <div v-else-if="!selectedPart" class="text-caption text-grey-7 q-px-sm q-mb-xs shrink-0">
+          Выберите фильтр в таблице — появится дерево сетки затрат.
+        </div>
+        <FemsqTreeList
           v-if="selectedPart"
           class="col"
-          dense
-          flat
-          bordered
-          row-key="stcKey"
-          :rows="selectedPartMembers"
-          :columns="partMemberColumns"
-          :loading="partBusy"
-          data-test="investment-programs-monf-part-members-table"
+          :nodes="partFilterTree"
+          node-key="key"
+          children-key="children"
+          leaf-key="leaf"
+          :columns="partFilterTreeColumns"
+          expand-on-click
+          fill
+          v-model:selected-key="partTreeSelectedKey"
+          v-model:expanded-keys="partTreeExpandedKeys"
+          data-test="investment-programs-monf-part-filter-tree"
         >
-          <template #body-cell-actions="props">
-            <QTd :props="props" auto-width>
-              <QBtn
-                dense
-                flat
-                round
-                icon="delete"
-                size="sm"
-                color="negative"
-                :disable="partBusy"
-                :data-test="`investment-programs-monf-part-remove-member-${props.row.stcKey}`"
-                @click="onRemovePartMember(props.row.stcKey)"
-              />
-            </QTd>
-          </template>
-        </FemsqTable>
+          <template #empty>Нет узлов сетки затрат</template>
+        </FemsqTreeList>
       </QTabPanel>
     </QTabPanels>
 
@@ -1860,12 +1872,17 @@ import {
   createIpgLdMStcPart,
   deleteIpgLdMStcPart,
   fetchIpgLdMStcParts,
+  fetchMonfCostNet,
   fetchMonfLoadableStCosts,
   parseCustomStcFilter,
   removeIpgLdMStcPartMember,
-  serializePartStcFilter,
+  saveIpgLdMStcPartMembers,
+  serializePartRef,
   updateIpgLdMStcPart,
+  validateIpgLdMStcPartMembers,
   type IpgLdMStcPartDto,
+  type IpgLdMStcPartMemberInput,
+  type MonfCostNetDto,
   type MonfLoadableStcNodeDto
 } from '@/api/ipg-ldm-stc-part-api';
 import {
@@ -1880,6 +1897,7 @@ import {
   fetchImpIpgLoadMonfRowRevs,
   fetchImpIpgLoadMonfRows,
   fetchImpIpgLoadMonfShs,
+  fetchMonfAggComposition,
   setImpIpgLoadMonfAggRowStc,
   updateImpIpgLoadMonfAgg,
   updateImpIpgLoadMonfSh,
@@ -1892,7 +1910,8 @@ import {
   type ImpIpgMonfCoverageRowDto,
   type ImpIpgMonfPassportBasket2RowDto,
   type ImpIpgMonfPassportBasket4RowDto,
-  type ImpIpgMonfPassportStagingRefDto
+  type ImpIpgMonfPassportStagingRefDto,
+  type MonfAggCompositionDto
 } from '@/api/imp-ipg-load-monf-api';
 import { getOrganizationsLookup } from '@/api/organizations-api';
 import type { OrganizationLookupDto } from '@/types/files';
@@ -1923,7 +1942,7 @@ const pipelinePhaseHint = computed(() => {
     case 'parse':
       return 'Фаза «Разбор»: «Разобрать» → таблицы Промежуточная / На проверку.';
     case 'cost':
-      return 'Фаза «Статьи cost»: сначала «Распознать cost» на этой вкладке, затем «Подготовить».';
+      return 'Фаза «Статьи cost»: окна агрегации → фильтр → «Распознать cost», затем «Подготовить».';
     case 'passports':
       return 'Фаза «Сверка с ИП»: после «Подготовить» — сверить стройки с пунктами ИП и принять лимит.';
     case 'run':
@@ -2989,6 +3008,7 @@ const schemeOptions = computed(() =>
 
 const stcParts = ref<IpgLdMStcPartDto[]>([]);
 const stcNodes = ref<MonfLoadableStcNodeDto[]>([]);
+const costNet = ref<MonfCostNetDto | null>(null);
 const partBusy = ref(false);
 const partForm = reactive({
   editId: null as number | null,
@@ -3025,27 +3045,42 @@ const selectedPartRows = computed({
   }
 });
 
-const selectedPartMembers = computed<PartMemberRow[]>(() => {
-  const part = selectedPart.value;
-  if (part == null) {
-    return [];
-  }
-  return part.stcKeys.map((stcKey) => {
-    const node = stcNodes.value.find((n) => n.stcKey === stcKey);
-    return {
-      stcKey,
-      label: node
-        ? `${stcKey}${node.name ? ` · ${node.name}` : ''}${node.triplet ? ' ★' : ''}`
-        : String(stcKey)
-    };
-  });
-});
+interface PartDraftNode {
+  load: boolean;
+  role: string | null;
+}
 
-const partMemberColumns: FemsqTableColumn<PartMemberRow>[] = [
-  { name: 'stcKey', label: 'stcKey', field: 'stcKey', align: 'right' },
-  { name: 'label', label: 'Узел', field: 'label', align: 'left' },
-  actionsColumn<PartMemberRow>()
+interface PartFilterTreeNode {
+  key: number;
+  stcKey: number;
+  label: string;
+  loadLabel: string;
+  roleLabel: string;
+  parentLabel: string;
+  parentKey: number | null;
+  children?: PartFilterTreeNode[];
+  leaf?: boolean;
+}
+
+const partDraft = reactive<Record<number, PartDraftNode>>({});
+const costNetLabel = computed(() => {
+  const net = costNet.value;
+  if (net == null) {
+    return '';
+  }
+  return `${net.stnName} (${net.stnKey})`;
+});
+const partTreeSelectedKey = ref<number | null>(null);
+const partTreeExpandedKeys = ref<number[]>([212]);
+const partFilterErrors = ref<string[]>([]);
+const aggComposition = ref<MonfAggCompositionDto | null>(null);
+const aggCompositionError = ref('');
+const aggCompositionKeys = computed(() => new Set(aggComposition.value?.stcKeys ?? []));
+const partRoleOptions = [
+  { label: 'слагаемое', value: 'SUM' },
+  { label: 'кроме того', value: 'INCLUSIVE' }
 ];
+
 
 /**
  * Опции stCost для фильтра QSelect состава.
@@ -3074,14 +3109,15 @@ function onFilterMemberStc(val: string, update: (fn: () => void) => void): void 
 }
 
 const monfStcFilterOptions = computed(() => {
-  const base = [
-    { label: 'ALL — все stCost', value: 'ALL' },
-    { label: 'Тройка 195+172+187', value: 'TRIPLET' }
-  ];
+  const base = [{ label: 'Все статьи, без сверки суммы', value: 'ALL' }];
   const named = stcParts.value.map((p) => ({
-    label: `${p.name} (${p.stcKeys.length ? p.stcKeys.join(',') : 'пусто'})`,
+    label: `${p.name}${p.checkEnabled ? ' · сверка' : ' · без ролей'}`,
     value: `PART:${p.id}`
   }));
+  const raw = monfStore.selected?.stcFilter;
+  if (raw === 'TRIPLET') {
+    return [...base, { label: 'Тройка 195+172+187 (устар.)', value: 'TRIPLET' }, ...named];
+  }
   return [...base, ...named];
 });
 
@@ -3093,6 +3129,9 @@ const monfStcFilterPreset = computed(() => {
   if (raw === 'TRIPLET') {
     return 'TRIPLET';
   }
+  if (raw.startsWith('PART:')) {
+    return raw;
+  }
   if (raw.startsWith('CUSTOM:')) {
     const keys = parseCustomStcFilter(raw);
     const hit = stcParts.value.find((p) => sameStcKeys(p.stcKeys, keys));
@@ -3103,8 +3142,39 @@ const monfStcFilterPreset = computed(() => {
   return 'ALL';
 });
 
+const monfStcFilterStatus = computed(() => {
+  const raw = monfStore.selected?.stcFilter;
+  if (raw == null || raw === '' || raw === 'ALL') {
+    return 'сверка суммы выключена';
+  }
+  if (raw === 'TRIPLET') {
+    return 'сверка: 212 = 195+172+187';
+  }
+  if (raw.startsWith('PART:')) {
+    const id = Number(raw.slice('PART:'.length));
+    const part = stcParts.value.find((p) => p.id === id);
+    if (part?.checkEnabled) {
+      return formatFilterCheckStatus(part);
+    }
+    return 'сверка суммы выключена (фильтр без ролей)';
+  }
+  if (raw.startsWith('CUSTOM:')) {
+    return 'сверка суммы выключена (плоский список без ролей)';
+  }
+  return 'сверка суммы выключена';
+});
+
+const partFilterTreeColumns: FemsqTreeListColumn<PartFilterTreeNode>[] = [
+  { name: 'label', label: 'Статья', field: 'label', align: 'left' },
+  { name: 'loadLabel', label: 'В фильтре', field: 'loadLabel', align: 'left' },
+  { name: 'roleLabel', label: 'Роль', field: 'roleLabel', align: 'left' },
+  { name: 'parentLabel', label: 'Предок фильтра', field: 'parentLabel', align: 'right' }
+];
+
+const partFilterTree = computed(() => buildPartFilterTree());
+
 const partColumns: FemsqTableColumn<IpgLdMStcPartDto>[] = [
-  { name: 'name', label: 'Профиль', field: 'name', align: 'left' },
+  { name: 'name', label: 'Фильтр', field: 'name', align: 'left' },
   {
     name: 'count',
     label: '#stCost',
@@ -3155,7 +3225,7 @@ async function refreshStcParts(): Promise<void> {
   } catch (err) {
     $q.notify({
       type: 'negative',
-      message: err instanceof Error ? err.message : 'Ошибка загрузки профилей PART'
+      message: err instanceof Error ? err.message : 'Ошибка загрузки фильтров'
     });
   }
 }
@@ -3170,6 +3240,39 @@ async function refreshStcNodes(): Promise<void> {
     $q.notify({
       type: 'negative',
       message: err instanceof Error ? err.message : 'Ошибка загрузки stCost'
+    });
+  }
+}
+
+/**
+ * Боевая cost-net для подписи редактора фильтра.
+ */
+/**
+ * Состав агрегации текущего файла — дерево фильтра только из этих статей.
+ */
+async function refreshAggComposition(): Promise<void> {
+  const id = monfStore.selectedId;
+  if (id == null) {
+    aggComposition.value = null;
+    aggCompositionError.value = 'Выберите файл и задайте окна агрегации.';
+    return;
+  }
+  try {
+    aggComposition.value = await fetchMonfAggComposition(id);
+    aggCompositionError.value = '';
+  } catch (err) {
+    aggComposition.value = null;
+    aggCompositionError.value = err instanceof Error ? err.message : 'Ошибка состава агрегации';
+  }
+}
+
+async function refreshCostNet(): Promise<void> {
+  try {
+    costNet.value = await fetchMonfCostNet();
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка загрузки сетки затрат'
     });
   }
 }
@@ -3680,6 +3783,9 @@ async function onRefresh(): Promise<void> {
     monfStore.setLoadFilter(store.selectedLoadKey);
   }
   syncMonfForm();
+  void refreshStcParts();
+  void refreshStcNodes();
+  void refreshCostNet();
 }
 
 function onSelectLoad(id: number | string | null): void {
@@ -3776,19 +3882,18 @@ async function onMonfStcFilter(value: string | null): Promise<void> {
     stcFilter = 'TRIPLET';
   } else if (value != null && value.startsWith('PART:')) {
     const id = Number(value.slice('PART:'.length));
-    const part = stcParts.value.find((p) => p.id === id);
-    stcFilter = part ? serializePartStcFilter(part.stcKeys) : 'ALL';
+    stcFilter = Number.isFinite(id) && id > 0 ? serializePartRef(id) : 'ALL';
   }
   try {
     await monfStore.setStcFilter(stcFilter);
-    $q.notify({ type: 'positive', message: `Фильтр PART: ${stcFilter}` });
+    $q.notify({ type: 'positive', message: `Фильтр статей: ${stcFilter}` });
   } catch {
     $q.notify({ type: 'negative', message: monfStore.error || 'Ошибка фильтра PART' });
   }
 }
 
 /**
- * Создать / сохранить шапку профиля PART (без состава).
+ * Создать / сохранить шапку фильтра PART (без состава).
  */
 async function onSavePartHeader(): Promise<void> {
   if (!partForm.name.trim()) {
@@ -3802,11 +3907,11 @@ async function onSavePartHeader(): Promise<void> {
     };
     if (partForm.editId != null) {
       await updateIpgLdMStcPart(partForm.editId, input);
-      $q.notify({ type: 'positive', message: 'Шапка профиля сохранена' });
+      $q.notify({ type: 'positive', message: 'Шапка фильтра сохранена' });
       selectedPartId.value = partForm.editId;
     } else {
       const created = await createIpgLdMStcPart(input);
-      $q.notify({ type: 'positive', message: `Профиль «${created.name}» создан` });
+      $q.notify({ type: 'positive', message: `Фильтр «${created.name}» создан` });
       selectedPartId.value = created.id;
     }
     resetPartForm();
@@ -3815,7 +3920,7 @@ async function onSavePartHeader(): Promise<void> {
   } catch (err) {
     $q.notify({
       type: 'negative',
-      message: err instanceof Error ? err.message : 'Ошибка сохранения профиля PART'
+      message: err instanceof Error ? err.message : 'Ошибка сохранения фильтра'
     });
   } finally {
     partBusy.value = false;
@@ -3823,7 +3928,7 @@ async function onSavePartHeader(): Promise<void> {
 }
 
 /**
- * Редактировать шапку профиля в форме.
+ * Редактировать шапку фильтра в форме.
  */
 function onEditPart(row: IpgLdMStcPartDto): void {
   partForm.editId = row.id;
@@ -3833,7 +3938,7 @@ function onEditPart(row: IpgLdMStcPartDto): void {
 }
 
 /**
- * Добавить stcKey в выбранный профиль.
+ * Добавить stcKey в выбранный фильтр.
  */
 async function onAddPartMember(): Promise<void> {
   if (selectedPartId.value == null || memberStcKey.value == null) {
@@ -3857,7 +3962,7 @@ async function onAddPartMember(): Promise<void> {
 }
 
 /**
- * Убрать stcKey из выбранного профиля.
+ * Убрать stcKey из выбранного фильтра.
  */
 async function onRemovePartMember(stcKey: number): Promise<void> {
   if (selectedPartId.value == null) {
@@ -3880,7 +3985,7 @@ async function onRemovePartMember(stcKey: number): Promise<void> {
 }
 
 /**
- * Удалить профиль PART.
+ * Удалить фильтр PART.
  */
 async function onDeletePart(id: number): Promise<void> {
   partBusy.value = true;
@@ -3893,11 +3998,11 @@ async function onDeletePart(id: number): Promise<void> {
       selectedPartId.value = null;
     }
     await refreshStcParts();
-    $q.notify({ type: 'positive', message: 'Профиль PART удалён' });
+    $q.notify({ type: 'positive', message: 'Фильтр удалён' });
   } catch (err) {
     $q.notify({
       type: 'negative',
-      message: err instanceof Error ? err.message : 'Ошибка удаления профиля PART'
+      message: err instanceof Error ? err.message : 'Ошибка удаления фильтра'
     });
   } finally {
     partBusy.value = false;
@@ -4415,6 +4520,417 @@ function buildAggDomainExpandPath(
   return path.reverse();
 }
 
+function roleLabelRu(role: string | null | undefined): string {
+  if (role === 'SUM') {
+    return 'слагаемое';
+  }
+  if (role === 'INCLUSIVE') {
+    return 'кроме того';
+  }
+  return 'нет';
+}
+
+function ensurePartDraft(stcKey: number): PartDraftNode {
+  if (partDraft[stcKey] == null) {
+    partDraft[stcKey] = { load: false, role: null };
+  }
+  return partDraft[stcKey];
+}
+
+function syncPartDraftFromSelected(): void {
+  for (const key of Object.keys(partDraft)) {
+    delete partDraft[Number(key)];
+  }
+  partFilterErrors.value = [];
+  const part = selectedPart.value;
+  if (part == null) {
+    return;
+  }
+  const members = part.members ?? [];
+  if (members.length > 0) {
+    for (const m of members) {
+      partDraft[m.stcKey] = {
+        load: true,
+        role: m.role ?? null
+      };
+    }
+    return;
+  }
+  for (const stc of part.stcKeys ?? []) {
+    partDraft[stc] = { load: true, role: null };
+  }
+}
+
+watch(selectedPartId, () => {
+  syncPartDraftFromSelected();
+});
+
+watch(stcParts, () => {
+  syncPartDraftFromSelected();
+});
+
+watch(
+  () => [ldmOuterTab.value, monfStore.selectedId] as const,
+  ([tab]) => {
+    if (tab === 'settings') {
+      void refreshAggComposition();
+    }
+  }
+);
+
+function setPartDraftLoad(stcKey: number, load: boolean): void {
+  if (stcKey !== 212 && load && !aggCompositionKeys.value.has(stcKey)) {
+    return;
+  }
+  const node = ensurePartDraft(stcKey);
+  node.load = load;
+  if (!load) {
+    node.role = null;
+  }
+}
+
+function setPartDraftRole(stcKey: number, role: string | null): void {
+  const node = ensurePartDraft(stcKey);
+  node.role = role;
+  if (role) {
+    node.load = true;
+  }
+}
+
+/**
+ * Родители cost-net по плоскому списку узлов (DAG: несколько родителей).
+ */
+function costNetParents(): Map<number, Set<number>> {
+  const parents = new Map<number, Set<number>>();
+  for (const n of stcNodes.value) {
+    if (n.parentKey == null) {
+      continue;
+    }
+    const set = parents.get(n.stcKey) ?? new Set<number>();
+    set.add(n.parentKey);
+    parents.set(n.stcKey, set);
+  }
+  return parents;
+}
+
+/**
+ * Ближайшие предки фильтра; пустое множество — узел вне «Всего».
+ */
+function nearestFilterAncestors(
+  node: number,
+  filter: Set<number>,
+  parents: Map<number, Set<number>>,
+  memo: Map<number, Set<number>>,
+  walking: Set<number>
+): Set<number> {
+  const cached = memo.get(node);
+  if (cached != null) {
+    return cached;
+  }
+  if (walking.has(node)) {
+    return new Set<number>();
+  }
+  walking.add(node);
+  const found = new Set<number>();
+  for (const parent of parents.get(node) ?? []) {
+    if (filter.has(parent)) {
+      found.add(parent);
+    } else {
+      for (const a of nearestFilterAncestors(parent, filter, parents, memo, walking)) {
+        found.add(a);
+      }
+    }
+  }
+  walking.delete(node);
+  memo.set(node, found);
+  return found;
+}
+
+/**
+ * Снимает предка, если в наборе уже есть более близкий потомок этого предка.
+ */
+function closestFilterAncestors(
+  nearest: Set<number>,
+  parents: Map<number, Set<number>>
+): Set<number> {
+  if (nearest.size <= 1) {
+    return nearest;
+  }
+  const keep = new Set<number>();
+  for (const candidate of nearest) {
+    let dominated = false;
+    for (const other of nearest) {
+      if (candidate !== other && isCostAncestor(candidate, other, parents)) {
+        dominated = true;
+        break;
+      }
+    }
+    if (!dominated) {
+      keep.add(candidate);
+    }
+  }
+  return keep;
+}
+
+function isCostAncestor(
+  ancestor: number,
+  node: number,
+  parents: Map<number, Set<number>>,
+  seen: Set<number> = new Set()
+): boolean {
+  if (ancestor === node || seen.has(node)) {
+    return false;
+  }
+  seen.add(node);
+  const ps = parents.get(node);
+  if (ps == null) {
+    return false;
+  }
+  if (ps.has(ancestor)) {
+    return true;
+  }
+  for (const parent of ps) {
+    if (isCostAncestor(ancestor, parent, parents, seen)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function filterDraftKeys(): Set<number> {
+  const keys = new Set<number>([212]);
+  for (const [raw, node] of Object.entries(partDraft)) {
+    if (node.load) {
+      keys.add(Number(raw));
+    }
+  }
+  return keys;
+}
+
+/**
+ * Вычисленный предок статьи в текущем черновике фильтра.
+ */
+function collapsedAncestor(stcKey: number): number | null {
+  if (stcKey === 212 || partDraft[stcKey]?.load !== true) {
+    return null;
+  }
+  const parents = costNetParents();
+  const nearest = closestFilterAncestors(
+    nearestFilterAncestors(stcKey, filterDraftKeys(), parents, new Map(), new Set()),
+    parents
+  );
+  if (nearest.size !== 1) {
+    return null;
+  }
+  return [...nearest][0] ?? null;
+}
+
+function partDraftAncestorLabel(stcKey: number | null): string {
+  if (stcKey == null || stcKey === 212) {
+    return '—';
+  }
+  const parent = collapsedAncestor(stcKey);
+  return parent == null ? '—' : String(parent);
+}
+
+/**
+ * Статус сверки на Параметрах: закрытые узлы фильтра.
+ */
+function formatFilterCheckStatus(part: IpgLdMStcPartDto): string {
+  const byParent = new Map<number, number[]>();
+  for (const m of part.members ?? []) {
+    if (m.role !== 'SUM') {
+      continue;
+    }
+    const parent = m.parentStc ?? 212;
+    const list = byParent.get(parent) ?? [];
+    list.push(m.stcKey);
+    byParent.set(parent, list);
+  }
+  const chunks = [...byParent.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([parent, keys]) => `${parent} = ${keys.sort((x, y) => x - y).join('+')}`);
+  return chunks.length > 0 ? `сверка: ${chunks.join(' · ')}` : 'сверка суммы включена';
+}
+
+function draftMembers(): IpgLdMStcPartMemberInput[] {
+  const out: IpgLdMStcPartMemberInput[] = [];
+  for (const [raw, node] of Object.entries(partDraft)) {
+    const stcKey = Number(raw);
+    if (!node.load || stcKey === 212) {
+      continue;
+    }
+    out.push({
+      stcKey,
+      role: node.role,
+      parentStc: null
+    });
+  }
+  return out;
+}
+
+async function onSavePartFilter(): Promise<void> {
+  if (selectedPartId.value == null) {
+    return;
+  }
+  partBusy.value = true;
+  partFilterErrors.value = [];
+  try {
+    const members = draftMembers();
+    const extra = members
+      .map((m) => m.stcKey)
+      .filter((k) => !aggCompositionKeys.value.has(k));
+    if (extra.length > 0) {
+      partFilterErrors.value = [
+        `Фильтр шире агрегации файла: ключи ${extra.join(', ')}. Распознание не проводится`
+      ];
+      $q.notify({ type: 'negative', message: 'Фильтр шире агрегации файла' });
+      return;
+    }
+    const check = await validateIpgLdMStcPartMembers(members);
+    if (!check.ok) {
+      partFilterErrors.value = check.errors ?? [];
+      $q.notify({ type: 'negative', message: 'Фильтр не сохранён: ошибка сетки' });
+      return;
+    }
+    await saveIpgLdMStcPartMembers(selectedPartId.value, false, members);
+    await refreshStcParts();
+    $q.notify({ type: 'positive', message: 'Фильтр сложения сохранён' });
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err instanceof Error ? err.message : 'Ошибка сохранения фильтра'
+    });
+  } finally {
+    partBusy.value = false;
+  }
+}
+
+function underTotalKeys(): Set<number> {
+  const children = new Map<number, number[]>();
+  for (const n of stcNodes.value) {
+    if (n.parentKey == null) {
+      continue;
+    }
+    const list = children.get(n.parentKey) ?? [];
+    list.push(n.stcKey);
+    children.set(n.parentKey, list);
+  }
+  const out = new Set<number>();
+  const walk = (key: number): void => {
+    if (out.has(key)) {
+      return;
+    }
+    out.add(key);
+    for (const c of children.get(key) ?? []) {
+      walk(c);
+    }
+  };
+  walk(212);
+  return out;
+}
+
+/**
+ * Состав агрегации + путь до 212. Без состава дерево пустое, кроме корня.
+ */
+function aggFilterVisibleKeys(): Set<number> {
+  const visible = new Set<number>([212]);
+  const parentOf = new Map<number, number | null>();
+  for (const n of stcNodes.value) {
+    parentOf.set(n.stcKey, n.parentKey ?? null);
+  }
+  for (const key of aggCompositionKeys.value) {
+    let cur: number | null = key;
+    const seen = new Set<number>();
+    while (cur != null && !seen.has(cur)) {
+      seen.add(cur);
+      visible.add(cur);
+      if (cur === 212) {
+        break;
+      }
+      cur = parentOf.get(cur) ?? null;
+    }
+  }
+  return visible;
+}
+
+function buildPartFilterTree(): PartFilterTreeNode[] {
+  const under = underTotalKeys();
+  const allow = aggFilterVisibleKeys();
+  const byKey = new Map<number, PartFilterTreeNode>();
+  const src = stcNodes.value.filter(
+    (n) => (under.has(n.stcKey) || n.stcKey === 212) && allow.has(n.stcKey)
+  );
+  const nodes = src.length > 0 ? src : stcNodes.value.filter((n) => allow.has(n.stcKey));
+  for (const n of nodes) {
+    const draft = partDraft[n.stcKey];
+    const name = n.name?.trim() || `stc ${n.stcKey}`;
+    byKey.set(n.stcKey, {
+      key: n.stcKey,
+      stcKey: n.stcKey,
+      label: `${n.stcKey} · ${name}`,
+      loadLabel: n.stcKey === 212 ? 'корень' : draft?.load ? 'да' : 'нет',
+      roleLabel: n.stcKey === 212 ? 'корень' : roleLabelRu(draft?.role),
+      parentLabel: n.stcKey === 212 ? '—' : partDraftAncestorLabel(n.stcKey),
+      parentKey: n.parentKey ?? null,
+      children: []
+    });
+  }
+  if (!byKey.has(212)) {
+    byKey.set(212, {
+      key: 212,
+      stcKey: 212,
+      label: '212 · Всего',
+      loadLabel: 'корень',
+      roleLabel: 'корень',
+      parentLabel: '—',
+      parentKey: null,
+      children: []
+    });
+  }
+  const parentOf = new Map<number, number | null>();
+  for (const n of stcNodes.value) {
+    parentOf.set(n.stcKey, n.parentKey ?? null);
+  }
+  const roots: PartFilterTreeNode[] = [];
+  for (const node of byKey.values()) {
+    let p = node.parentKey;
+    const seen = new Set<number>();
+    while (p != null && !byKey.has(p) && !seen.has(p)) {
+      seen.add(p);
+      p = parentOf.get(p) ?? null;
+    }
+    const parent = p != null ? byKey.get(p) : null;
+    if (parent != null && node.stcKey !== 212) {
+      parent.children = parent.children ?? [];
+      parent.children.push(node);
+    } else if (node.stcKey === 212) {
+      roots.push(node);
+    } else {
+      const root = byKey.get(212);
+      if (root != null) {
+        root.children = root.children ?? [];
+        root.children.push(node);
+      }
+    }
+  }
+  const markLeaf = (node: PartFilterTreeNode): void => {
+    if (!node.children || node.children.length === 0) {
+      node.leaf = true;
+      delete node.children;
+      return;
+    }
+    node.leaf = false;
+    for (const c of node.children) {
+      markLeaf(c);
+    }
+  };
+  for (const r of roots) {
+    markLeaf(r);
+  }
+  return roots;
+}
+
 /**
  * Плоский monfLoadable → дерево для FemsqTreeList.
  */
@@ -4567,6 +5083,7 @@ onMounted(async () => {
   await ensureOrgLookups();
   void refreshStcParts();
   void refreshStcNodes();
+  void refreshCostNet();
   if (store.schemes.length === 0) {
     await store.loadSchemes();
   }

@@ -4,6 +4,7 @@ import com.femsq.database.config.DatabaseConfigurationService;
 import com.femsq.database.connection.ConnectionFactory;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.model.IpgLdMStcPart;
+import com.femsq.database.model.IpgLdMStcPartMember;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -24,7 +25,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * JDBC {@link IpgLdMStcPartDao} (C2 §6.13.3).
+ * JDBC {@link IpgLdMStcPartDao} (C2 §6.13.3 / §6.10.9.3.2c).
  */
 public class JdbcIpgLdMStcPartDao implements IpgLdMStcPartDao {
 
@@ -61,12 +62,16 @@ public class JdbcIpgLdMStcPartDao implements IpgLdMStcPartDao {
         return schema() + "." + table;
     }
 
+    private String selectJoined() {
+        return "SELECT p.ildspKey, p.ildspNm, p.ildspNote, p.ildspCreated, p.ildspLoadAll,"
+                + " pp.ildsppStc, pp.ildsppRole, pp.ildsppParent"
+                + " FROM " + q("ipgLdMStcPart") + " p"
+                + " LEFT JOIN " + q("ipgLdMStcPartP") + " pp ON pp.ildsppPart = p.ildspKey";
+    }
+
     @Override
     public List<IpgLdMStcPart> findAll() {
-        String sql = "SELECT p.ildspKey, p.ildspNm, p.ildspNote, p.ildspCreated, pp.ildsppStc"
-                + " FROM " + q("ipgLdMStcPart") + " p"
-                + " LEFT JOIN " + q("ipgLdMStcPartP") + " pp ON pp.ildsppPart = p.ildspKey"
-                + " ORDER BY p.ildspNm, p.ildspKey, pp.ildsppStc";
+        String sql = selectJoined() + " ORDER BY p.ildspNm, p.ildspKey, pp.ildsppStc";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             return mapJoined(statement);
@@ -79,11 +84,7 @@ public class JdbcIpgLdMStcPartDao implements IpgLdMStcPartDao {
 
     @Override
     public Optional<IpgLdMStcPart> findByKey(int ildspKey) {
-        String sql = "SELECT p.ildspKey, p.ildspNm, p.ildspNote, p.ildspCreated, pp.ildsppStc"
-                + " FROM " + q("ipgLdMStcPart") + " p"
-                + " LEFT JOIN " + q("ipgLdMStcPartP") + " pp ON pp.ildsppPart = p.ildspKey"
-                + " WHERE p.ildspKey = ?"
-                + " ORDER BY pp.ildsppStc";
+        String sql = selectJoined() + " WHERE p.ildspKey = ? ORDER BY pp.ildsppStc";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, ildspKey);
@@ -113,7 +114,7 @@ public class JdbcIpgLdMStcPartDao implements IpgLdMStcPartDao {
                     statement.executeUpdate();
                     key = readGeneratedKey(statement);
                 }
-                replacePartP(connection, key, stcKeys);
+                replacePartPKeys(connection, key, stcKeys);
                 connection.commit();
                 log.info(() -> "insertLdMStcPart ildspKey=" + key + " name=" + name);
                 return findByKey(key)
@@ -147,7 +148,7 @@ public class JdbcIpgLdMStcPartDao implements IpgLdMStcPartDao {
                         throw new DaoException("ipgLdMStcPart не найден: " + ildspKey);
                     }
                 }
-                replacePartP(connection, ildspKey, stcKeys);
+                replacePartPKeys(connection, ildspKey, stcKeys);
                 connection.commit();
                 return findByKey(ildspKey)
                         .orElseThrow(
@@ -242,6 +243,39 @@ public class JdbcIpgLdMStcPartDao implements IpgLdMStcPartDao {
     }
 
     @Override
+    public IpgLdMStcPart replaceMembers(int ildspKey, boolean loadAll, List<IpgLdMStcPartMember> members) {
+        if (findByKey(ildspKey).isEmpty()) {
+            throw new DaoException("ipgLdMStcPart не найден: " + ildspKey);
+        }
+        try (Connection connection = connectionFactory.createConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE " + q("ipgLdMStcPart") + " SET ildspLoadAll = ? WHERE ildspKey = ?")) {
+                    statement.setBoolean(1, loadAll);
+                    statement.setInt(2, ildspKey);
+                    statement.executeUpdate();
+                }
+                replacePartPMembers(connection, ildspKey, members);
+                connection.commit();
+                log.info(() -> "replaceLdMStcPartMembers part=" + ildspKey + " loadAll=" + loadAll);
+                return findByKey(ildspKey)
+                        .orElseThrow(() -> new DaoException(
+                                "ipgLdMStcPart пропал после replaceMembers: " + ildspKey));
+            } catch (SQLException | DaoException exception) {
+                connection.rollback();
+                throw exception;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (DatabaseConfigurationService.MissingConfigurationException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DaoException("Не удалось сохранить состав ipgLdMStcPart=" + ildspKey, exception);
+        }
+    }
+
+    @Override
     public boolean delete(int ildspKey) {
         try (Connection connection = connectionFactory.createConnection()) {
             connection.setAutoCommit(false);
@@ -273,30 +307,53 @@ public class JdbcIpgLdMStcPartDao implements IpgLdMStcPartDao {
         }
     }
 
-    private void replacePartP(Connection connection, int partKey, List<Integer> stcKeys)
+    private void replacePartPKeys(Connection connection, int partKey, List<Integer> stcKeys)
             throws SQLException {
+        List<IpgLdMStcPartMember> members = new ArrayList<>();
+        if (stcKeys != null) {
+            Set<Integer> unique = new LinkedHashSet<>();
+            for (Integer stc : stcKeys) {
+                if (stc != null && stc > 0) {
+                    unique.add(stc);
+                }
+            }
+            for (Integer stc : unique) {
+                members.add(new IpgLdMStcPartMember(stc, null, null));
+            }
+        }
+        replacePartPMembers(connection, partKey, members);
+    }
+
+    private void replacePartPMembers(
+            Connection connection, int partKey, List<IpgLdMStcPartMember> members) throws SQLException {
         try (PreparedStatement delete = connection.prepareStatement(
                 "DELETE FROM " + q("ipgLdMStcPartP") + " WHERE ildsppPart = ?")) {
             delete.setInt(1, partKey);
             delete.executeUpdate();
         }
-        if (stcKeys == null || stcKeys.isEmpty()) {
+        if (members == null || members.isEmpty()) {
             return;
         }
-        Set<Integer> unique = new LinkedHashSet<>();
-        for (Integer stc : stcKeys) {
-            if (stc != null && stc > 0) {
-                unique.add(stc);
-            }
-        }
-        if (unique.isEmpty()) {
-            return;
-        }
+        Set<Integer> seen = new LinkedHashSet<>();
         try (PreparedStatement insert = connection.prepareStatement(
-                "INSERT INTO " + q("ipgLdMStcPartP") + " (ildsppPart, ildsppStc) VALUES (?, ?)")) {
-            for (Integer stc : unique) {
+                "INSERT INTO " + q("ipgLdMStcPartP")
+                        + " (ildsppPart, ildsppStc, ildsppRole, ildsppParent) VALUES (?, ?, ?, ?)")) {
+            for (IpgLdMStcPartMember m : members) {
+                if (m == null || m.stcKey() <= 0 || !seen.add(m.stcKey())) {
+                    continue;
+                }
                 insert.setInt(1, partKey);
-                insert.setInt(2, stc);
+                insert.setInt(2, m.stcKey());
+                if (m.role() == null || m.role().isBlank()) {
+                    insert.setNull(3, Types.NVARCHAR);
+                } else {
+                    insert.setString(3, m.role().trim());
+                }
+                if (m.parentStc() == null) {
+                    insert.setNull(4, Types.INTEGER);
+                } else {
+                    insert.setInt(4, m.parentStc());
+                }
                 insert.addBatch();
             }
             insert.executeBatch();
@@ -316,18 +373,29 @@ public class JdbcIpgLdMStcPartDao implements IpgLdMStcPartDao {
                             key,
                             resultSet.getString("ildspNm"),
                             resultSet.getString("ildspNote"),
-                            createdAt);
+                            createdAt,
+                            resultSet.getBoolean("ildspLoadAll"));
                     byKey.put(key, acc);
                 }
                 int stc = resultSet.getInt("ildsppStc");
                 if (!resultSet.wasNull()) {
                     acc.stcKeys.add(stc);
+                    String role = resultSet.getString("ildsppRole");
+                    int parent = resultSet.getInt("ildsppParent");
+                    Integer parentStc = resultSet.wasNull() ? null : parent;
+                    acc.members.add(new IpgLdMStcPartMember(stc, role, parentStc));
                 }
             }
             List<IpgLdMStcPart> rows = new ArrayList<>(byKey.size());
             for (Acc acc : byKey.values()) {
                 rows.add(new IpgLdMStcPart(
-                        acc.key, acc.name, acc.note, acc.created, List.copyOf(acc.stcKeys)));
+                        acc.key,
+                        acc.name,
+                        acc.note,
+                        acc.created,
+                        acc.loadAll,
+                        List.copyOf(acc.stcKeys),
+                        List.copyOf(acc.members)));
             }
             return List.copyOf(rows);
         }
@@ -356,13 +424,16 @@ public class JdbcIpgLdMStcPartDao implements IpgLdMStcPartDao {
         private final String name;
         private final String note;
         private final LocalDateTime created;
+        private final boolean loadAll;
         private final List<Integer> stcKeys = new ArrayList<>();
+        private final List<IpgLdMStcPartMember> members = new ArrayList<>();
 
-        private Acc(int key, String name, String note, LocalDateTime created) {
+        private Acc(int key, String name, String note, LocalDateTime created, boolean loadAll) {
             this.key = key;
             this.name = name;
             this.note = note;
             this.created = created;
+            this.loadAll = loadAll;
         }
     }
 }

@@ -37,5 +37,20 @@ class MonfStcFilterProfileTest {
         MonfStcFilterProfile again = MonfStcFilterProfile.parse(p.serialize());
         assertTrue(again.allowsPart(182));
         assertFalse(again.allowsPart(172));
+        assertFalse(again.checkEnabled());
+    }
+
+    @Test
+    void partRefRoundTripWithoutRoles() {
+        MonfStcFilterProfile p = MonfStcFilterProfile.parse("PART:7");
+        assertEquals(MonfStcFilterProfile.Mode.PART, p.mode());
+        assertEquals("PART:7", p.serialize());
+        assertFalse(p.checkEnabled());
+    }
+
+    @Test
+    void tripletEnablesSumCheck() {
+        assertTrue(MonfStcFilterProfile.triplet().checkEnabled());
+        assertFalse(MonfStcFilterProfile.all().checkEnabled());
     }
 }

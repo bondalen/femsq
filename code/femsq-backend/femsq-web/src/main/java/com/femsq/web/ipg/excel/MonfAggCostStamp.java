@@ -246,7 +246,7 @@ public final class MonfAggCostStamp {
     }
 
     /**
-     * WARN: ключ профиля PART не найден среди stamped AggRow (после AUTO/MANUAL).
+     * WARN: ключ фильтра PART не найден среди stamped AggRow (после AUTO/MANUAL).
      */
     public static List<String> missingFilterKeyWarns(
             MonfStcFilterProfile filter, Set<Integer> foundInAgg) {
@@ -258,7 +258,7 @@ public final class MonfAggCostStamp {
                 missing.removeAll(foundInAgg);
             }
             for (Integer key : missing) {
-                warns.add("В профиле filter нет в AGG: stcKey=" + key);
+                warns.add("В фильтре нет в AGG: stcKey=" + key);
             }
         }
         return warns;

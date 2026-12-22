@@ -1,11 +1,12 @@
 package com.femsq.database.dao;
 
 import com.femsq.database.model.IpgLdMStcPart;
+import com.femsq.database.model.IpgLdMStcPartMember;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * DAO {@code ags.ipgLdMStcPart} / {@code ipgLdMStcPartP} (C2 §6.13.3).
+ * DAO {@code ags.ipgLdMStcPart} / {@code ipgLdMStcPartP} (C2 §6.13.3 / §6.10.9.3.2c).
  */
 public interface IpgLdMStcPartDao {
 
@@ -43,6 +44,11 @@ public interface IpgLdMStcPartDao {
      * Убрать stcKey из состава профиля.
      */
     IpgLdMStcPart removeMember(int ildspKey, int stcKey);
+
+    /**
+     * Заменить состав с ролями и флаг загрузки всех статей.
+     */
+    IpgLdMStcPart replaceMembers(int ildspKey, boolean loadAll, List<IpgLdMStcPartMember> members);
 
     /**
      * Удалить PartP + шапку.

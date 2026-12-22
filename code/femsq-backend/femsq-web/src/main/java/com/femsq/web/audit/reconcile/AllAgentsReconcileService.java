@@ -35,6 +35,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -95,6 +96,7 @@ public class AllAgentsReconcileService extends AbstractTransactionalReconcileSer
      * @param connectionFactory фабрика JDBC
      * @param raSignMapService  справочник признаков
      */
+    @Autowired
     public AllAgentsReconcileService(ConnectionFactory connectionFactory, RaSignMapService raSignMapService) {
         super(connectionFactory);
         this.raSignMapService = Objects.requireNonNull(raSignMapService, "raSignMapService");

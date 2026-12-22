@@ -30,13 +30,13 @@ class MonfBlockClassifyTest {
     }
 
     @Test
-    void edgeAllCheckableCustomSkip() {
+    void edgeClosedFilterCheckableNakedAllSkip() {
         assertEquals(
-                MonfBlockAggEdge.CHECKABLE,
+                MonfBlockAggEdge.SKIP_FILTER,
                 MonfBlockClassify.classifyEdge(
                         MonfStcFilterProfile.all(), null, List.of(195, 172)));
         assertEquals(
-                MonfBlockAggEdge.SKIP_FILTER,
+                MonfBlockAggEdge.CHECKABLE,
                 MonfBlockClassify.classifyEdge(
                         MonfStcFilterProfile.triplet(), null, List.of(195)));
     }

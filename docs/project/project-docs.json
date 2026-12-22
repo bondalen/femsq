@@ -6,7 +6,7 @@
       "description": "Cистема работы с контрагентами и объектами при капитальном строительстве на основе БД MS SQL Server FEMSQ (Fish Eye MS SQL Server)",
       "author": "Александр",
       "created": "2025-10-08",
-      "lastUpdated": "2026-12-16",
+      "lastUpdated": "2026-12-22",
       "status": "in_progress",
       "repository": "https://github.com/bondalen/femsq.git",
       "license": "MIT",
@@ -17,7 +17,7 @@
       ],
       "documentationRules": "docs/project-documentation-rules.md",
       "updatedBy": "Александр",
-      "updateReason": "P-2026-12-16-001 + ADR 015: LdM scheme-split / Coverage GrAgSh (sh=4)"
+      "updateReason": "P-2026-12-22-001: cost-net не назначена ИП/цепи; реестр global-problems.md"
     },
     "architecture": {
       "type": "full-stack",
@@ -936,6 +936,24 @@
     ],
     "problems": [
       {
+        "id": "P-2026-12-22-001",
+        "title": "Cost-net не назначена программе и цепи; lookup stnType=2",
+        "status": "known_issue",
+        "discovered": "2026-12-22",
+        "lastUpdated": "2026-12-22",
+        "description": "IPG-net задаётся у ИП (ipgStRlSh) и у цепи вычисляемым ipgcStNetIpg по поздней программе. Cost-net на ipg/ipgCh не хранится: _2606 ищет stnType=2 с приоритетом имени «Стандартная» (сейчас 3). UtPl пишет только stcKey. Вторая боевая сетка затрат потребует назначения у цепи, единого lookup SQL/Java и перепрошивки стека _2606.",
+        "impact": "high",
+        "workaround": "Пока одна сеть «Стандартная» (3). Вторую боевую cost-net не вводить. Фильтр LdM сетку не выбирает.",
+        "links": {
+          "register": "docs/project/global-problems.md",
+          "decision": "docs/development/notes/sql/26-0604/docs/03-design-decisions.md",
+          "glossary": "docs/project/glossary.md",
+          "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1127-c4-2606-costnet-correctness.md",
+          "task": "0096",
+          "roadmap": "docs/development/notes/chats/chat-plan/chat-plan-26-1116-roadmap-r1.md"
+        }
+      },
+      {
         "id": "P-2026-12-16-001",
         "title": "LdM: stub ipgpSh=4 и Σ окон ИД+АД в один ipgPn; нет покрытия агент×схема (Access GrAgSh)",
         "status": "open",
@@ -991,11 +1009,12 @@
         "title": "UtPl / _2606: нет параллельного сплита лимита пункта ИП на >1 филиал",
         "status": "known_issue",
         "discovered": "2026-11-27",
-        "lastUpdated": "2026-11-27",
-        "description": "Лимит и помесячный план одного ipgPn нельзя разнести на несколько филиалов сразу: нет оси branch в lim/UtPl, Access LdM филиал не читает, _2606 атрибутирует филиал только через календарь cstAgPnBranch. Встречается в Excel 051 (двоящуры). Решение 013: вне O2; обход — суммировать к филиалу с большей суммой. Полная поддержка — отдельная задача загрузка+_2606/_2***.",
+        "lastUpdated": "2026-12-22",
+        "description": "Лимит и помесячный план одного ipgPn нельзя разнести на несколько филиалов сразу: нет оси branch в lim/UtPl, Access LdM филиал не читает, _2606 атрибутирует филиал только через календарь cstAgPnBranch. В Excel 051 двоящуры приходят несколькими блоками одного кода. Пока оси нет, LdM сливает их на один носитель (G′). Решение 013: вне O2. Полная поддержка — отдельная задача загрузка+_2606/_2***.",
         "impact": "medium",
-        "workaround": "При подготовке помесячного Excel суммировать доли multi-филиала к филиалу с большей суммой (один носитель на пункт).",
+        "workaround": "LdM G′ сливает двоящуры на носитель. Либо при подготовке Excel суммировать доли к филиалу с большей суммой.",
         "links": {
+          "register": "docs/project/global-problems.md",
           "decision": "docs/project/decisions/013-utpl-branch-multi-defer.md",
           "glossary": "docs/project/glossary.md",
           "chatPlan": "docs/development/notes/chats/chat-plan/chat-plan-26-1120-c2-d11-ipg-plans.md",

@@ -721,6 +721,41 @@ export async function fetchImpIpgLoadMonfCoverage(
   }
 }
 
+/** Состав агрегации файла без фильтра. */
+export interface MonfAggCompositionDto {
+  monfKey: number;
+  stcKeys: number[];
+  unmatchedNames: string[];
+  ambiguousNames: string[];
+}
+
+const MONF_AGG_COMPOSITION = gql`
+  query MonfAggComposition($monfKey: Int!) {
+    monfAggComposition(monfKey: $monfKey) {
+      monfKey
+      stcKeys
+      unmatchedNames
+      ambiguousNames
+    }
+  }
+`;
+
+/**
+ * Состав окон агрегации текущего файла без отсечения фильтром.
+ */
+export async function fetchMonfAggComposition(monfKey: number): Promise<MonfAggCompositionDto> {
+  try {
+    const { data } = await apolloClient.query({
+      query: MONF_AGG_COMPOSITION,
+      variables: { monfKey },
+      fetchPolicy: 'network-only'
+    });
+    return data.monfAggComposition as MonfAggCompositionDto;
+  } catch (error) {
+    throw wrapApolloError(error, 'monfAggComposition');
+  }
+}
+
 /**
  * §6.9.1.4: профиль фильтра PART stCost.
  */

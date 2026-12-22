@@ -1,11 +1,12 @@
 package com.femsq.database.service;
 
 import com.femsq.database.model.IpgLdMStcPart;
+import com.femsq.database.model.IpgLdMStcPartMember;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Сервис профилей PART stCost ({@code ags.ipgLdMStcPart}), C2 §6.13.3.
+ * Сервис профилей PART stCost ({@code ags.ipgLdMStcPart}), C2 §6.13.3 / §6.10.9.3.2c.
  */
 public interface IpgLdMStcPartService {
 
@@ -43,6 +44,11 @@ public interface IpgLdMStcPartService {
      * Убрать stcKey из состава.
      */
     IpgLdMStcPart removeMember(int ildspKey, int stcKey);
+
+    /**
+     * Сохранить дерево ролей после проверки сетки (проверка — в web).
+     */
+    IpgLdMStcPart saveMembers(int ildspKey, boolean loadAll, List<IpgLdMStcPartMember> members);
 
     /**
      * Удалить.

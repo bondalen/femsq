@@ -20,6 +20,7 @@
 | СМР(195) vs Подрядные(182) | exact name → свой `stcKey`; загрузчик **не** сливает в 195 |
 | Cost вне `[blockStart, blockEnd]` ROOT | не write; лог orphan |
 | 0/>1 ROOT на строку / ambiguous stc | WARNING в лог; не write |
+| Сироты `stCost` вне дерева | до ALL — инвентарь и чистка без сумм ([orphan](./26-1222-c2-stcost-orphan-cleanup.md); прод — `sql-server-deployment-rules.md` §6) |
 | Фильтр | **сервер обязателен**; UI — редактор профиля сессии Monf |
 | `applyTotalMonths212` | **не** обнуляет 195/172/187 (иначе PART сразу стирается) |
 | Non-goals 6.9.1 | facet 〔F〕/〔W〕, подрядчики, multi-branch на LmMn, 060/ПИР-боковик, `cstAgPnBranch` |

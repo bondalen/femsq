@@ -326,7 +326,7 @@ public final class MonfPassportBaskets {
             return null; // корзина 3
         }
         if ("COST_FILTERED".equals(role)) {
-            return "вне фильтра stCost";
+            return row.iilmrStcKey() == null ? "имя неоднозначно" : "вне фильтра stCost";
         }
         if ("PENDING".equals(role)) {
             return "не распознано";

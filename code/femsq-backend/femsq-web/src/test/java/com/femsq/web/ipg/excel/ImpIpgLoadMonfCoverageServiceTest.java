@@ -17,6 +17,7 @@ import com.femsq.database.service.ImpIpgLoadMonfService;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.ImpIpgLoadService;
 import com.femsq.database.service.IpgLeavesService;
+import com.femsq.database.service.IpgLdMStcPartService;
 import com.femsq.database.service.IpgUtPlService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -74,7 +75,7 @@ class ImpIpgLoadMonfCoverageServiceTest {
                         187, new BigDecimal("0.5"))));
 
         ImpIpgLoadMonfCoverageService svc = new ImpIpgLoadMonfCoverageService(
-                monfService, loadService, utPlService, leavesService, stagingService);
+                monfService, loadService, utPlService, leavesService, stagingService, testResolver());
         ImpIpgMonfCoverageResult result = svc.coverage(3);
 
         assertEquals(3, result.rowCount());
@@ -93,7 +94,7 @@ class ImpIpgLoadMonfCoverageServiceTest {
         assertTrue(result.rows().get(1).sitePass());
 
         assertEquals(ImpIpgLoadMonfCoverageService.STATUS_DELTA, result.rows().get(2).status());
-        // TRIPLET: C не блокирует sitePass; здесь DELTA по Sm → всё равно fail
+        // TRIPLET включает сверку суммы; здесь ещё и DELTA по Sm
         assertEquals(101, result.rows().get(2).iuplpKey());
         assertTrue(result.rows().get(2).axisTOk());
         assertFalse(result.rows().get(2).axisCOk());
@@ -138,7 +139,7 @@ class ImpIpgLoadMonfCoverageServiceTest {
                 101, Map.of(212, new BigDecimal("5"), 195, new BigDecimal("5"))));
 
         ImpIpgMonfCoverageResult result = new ImpIpgLoadMonfCoverageService(
-                monfService, loadService, utPlService, leavesService, stagingService).coverage(3);
+                monfService, loadService, utPlService, leavesService, stagingService, testResolver()).coverage(3);
 
         assertEquals(2, result.stubSchemePointCount());
         assertEquals(1, result.stubAfterPlanCount());
@@ -174,17 +175,17 @@ class ImpIpgLoadMonfCoverageServiceTest {
     }
 
     @Test
-    void scopedFilterDoesNotBlockSitePassOnAxisC() {
+    void nakedAllDoesNotBlockSitePassOnAxisC() {
         ImpIpgMonfCoverageResult triplet = coverageWithFilter(
                 "TRIPLET",
                 Map.of(212, new BigDecimal("10"), 195, new BigDecimal("3")));
-        assertTrue(triplet.rows().get(0).sitePass());
+        assertFalse(triplet.rows().get(0).sitePass());
         assertFalse(triplet.rows().get(0).axisCOk());
 
         ImpIpgMonfCoverageResult all = coverageWithFilter(
                 "ALL",
                 Map.of(212, new BigDecimal("10"), 195, new BigDecimal("3")));
-        assertFalse(all.rows().get(0).sitePass());
+        assertTrue(all.rows().get(0).sitePass());
         assertFalse(all.rows().get(0).axisCOk());
     }
 
@@ -220,7 +221,13 @@ class ImpIpgLoadMonfCoverageServiceTest {
         when(utPlService.sumLmMnByPlan(206)).thenReturn(Map.of(100, lm));
 
         return new ImpIpgLoadMonfCoverageService(
-                monfService, loadService, utPlService, leavesService, stagingService).coverage(3);
+                monfService, loadService, utPlService, leavesService, stagingService, testResolver()).coverage(3);
+    }
+
+    private static MonfStcFilterResolver testResolver() {
+        return new MonfStcFilterResolver(
+                mock(IpgLdMStcPartService.class),
+                mock(MonfStcFilterValidator.class));
     }
 
     private static ImpIpgLoadMonfStagingService emptyStaging() {

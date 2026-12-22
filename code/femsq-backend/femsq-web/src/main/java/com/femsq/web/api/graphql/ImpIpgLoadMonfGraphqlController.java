@@ -17,8 +17,12 @@ import com.femsq.database.model.StNetworkFull;
 import com.femsq.database.service.ImpIpgLoadMonfService;
 import com.femsq.database.service.StIpgStructureService;
 import com.femsq.web.api.dto.ImpIpgLoadMonfDto;
+import com.femsq.web.api.dto.MonfAggCompositionDto;
+import com.femsq.web.api.dto.MonfCostNetDto;
 import com.femsq.web.api.dto.MonfLoadableStcNodeDto;
+import com.femsq.web.ipg.excel.MonfCostNetLookup;
 import com.femsq.web.ipg.excel.MonfStcFilterProfile;
+import com.femsq.web.ipg.excel.MonfStcFilterResolver;
 import com.femsq.web.api.dto.ImpIpgMonfApplyResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCompareResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCompareRowDto;
@@ -59,6 +63,8 @@ public class ImpIpgLoadMonfGraphqlController {
     private final ImpIpgLoadMonfCompareService compareService;
     private final ImpIpgLoadMonfCoverageService coverageService;
     private final StIpgStructureService structureService;
+    private final MonfStcFilterResolver filterResolver;
+    private final MonfCostNetLookup costNetLookup;
 
     public ImpIpgLoadMonfGraphqlController(
             ImpIpgLoadMonfService monfService,
@@ -67,7 +73,9 @@ public class ImpIpgLoadMonfGraphqlController {
             ImpIpgLoadMonfProgPrepService progPrepService,
             ImpIpgLoadMonfCompareService compareService,
             ImpIpgLoadMonfCoverageService coverageService,
-            StIpgStructureService structureService) {
+            StIpgStructureService structureService,
+            MonfStcFilterResolver filterResolver,
+            MonfCostNetLookup costNetLookup) {
         this.monfService = monfService;
         this.parseService = parseService;
         this.applyService = applyService;
@@ -75,6 +83,8 @@ public class ImpIpgLoadMonfGraphqlController {
         this.compareService = compareService;
         this.coverageService = coverageService;
         this.structureService = structureService;
+        this.filterResolver = filterResolver;
+        this.costNetLookup = costNetLookup;
     }
 
     @QueryMapping
@@ -93,11 +103,34 @@ public class ImpIpgLoadMonfGraphqlController {
     }
 
     /**
-     * §6.9.1.3: узлы cost-сети для фильтра PART (default — первая stNet type=2).
+     * Боевая cost-net для экрана фильтра (lookup как у {@code _2606}).
+     */
+    @QueryMapping
+    public MonfCostNetDto monfCostNet() {
+        StNetworkFull net = costNetLookup.resolve();
+        return new MonfCostNetDto(net.stnKey(), net.stnName(), net.stnRoot());
+    }
+
+    /**
+     * Состав агрегации файла без фильтра — дерево фильтра и ворота ⊆ AGG.
+     */
+    @QueryMapping
+    public MonfAggCompositionDto monfAggComposition(@Argument("monfKey") int monfKey) {
+        log.info(() -> "monfAggComposition monf=" + monfKey);
+        var c = progPrepService.previewAggComposition(monfKey);
+        return new MonfAggCompositionDto(
+                c.monfKey(),
+                c.stcKeysSorted(),
+                c.unmatchedNames(),
+                c.ambiguousNames());
+    }
+
+    /**
+     * §6.9.1.3: узлы cost-сети для фильтра (default — lookup {@code _2606}).
      */
     @QueryMapping
     public List<MonfLoadableStcNodeDto> monfLoadableStCosts(@Argument("stNetKey") Integer stNetKey) {
-        int netKey = stNetKey != null ? stNetKey : resolveDefaultCostNet();
+        int netKey = stNetKey != null ? stNetKey : costNetLookup.resolveKey();
         List<StIpgTreeNode> tree = structureService.getTree(netKey, null);
         return tree.stream()
                 .filter(n -> n.childKey() != null)
@@ -119,19 +152,6 @@ public class ImpIpgLoadMonfGraphqlController {
                             names);
                 })
                 .collect(Collectors.toList());
-    }
-
-    private int resolveDefaultCostNet() {
-        for (StNetworkFull net : structureService.listCostNetworks()) {
-            if (net.stnType() != null && net.stnType() == 2) {
-                return net.stnKey();
-            }
-        }
-        List<StNetworkFull> all = structureService.listCostNetworks();
-        if (all.isEmpty()) {
-            throw new IllegalStateException("Нет stNet для monfLoadableStCosts");
-        }
-        return all.get(0).stnKey();
     }
 
     @MutationMapping
@@ -450,7 +470,8 @@ public class ImpIpgLoadMonfGraphqlController {
     public ImpIpgLoadMonfDto updateImpIpgLoadMonfStcFilter(
             @Argument("id") int id,
             @Argument("stcFilter") String stcFilter) {
-        MonfStcFilterProfile.parse(stcFilter);
+        filterResolver.resolve(stcFilter);
+        progPrepService.requireFilterAssignable(id, stcFilter);
         monfService.updateStcFilter(id, stcFilter);
         return monfService.get(id).map(this::toDto)
                 .orElseThrow(() -> new IllegalArgumentException("impIpgLoadMonf не найден: " + id));

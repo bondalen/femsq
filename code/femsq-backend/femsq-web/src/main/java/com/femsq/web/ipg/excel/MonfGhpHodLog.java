@@ -18,7 +18,7 @@ import java.util.Objects;
 /**
  * L1 G′ / H / блоки ROOT / PART для «Ход» (C2 §6.6.9.12.4 / inventory G8–G11).
  *
- * <p>RU-формулировки; для H — классы δ (Q / A / A-hard / struct), даже нулевые.
+ * <p>RU-формулировки; для согласования года и месяцев — счётчики без буквы H, даже нулевые.
  */
 public final class MonfGhpHodLog {
 
@@ -32,7 +32,10 @@ public final class MonfGhpHodLog {
     public static final String G_TITLE = "Слияние двоящур (код + несколько филиалов)";
 
     /** L2 I-block (§6.6.9.13.0.3). */
-    public static final String IBLOCK_TITLE = "I-block · оси C+T блока стройки";
+    public static final String IBLOCK_TITLE = "Проверка блоков строек";
+
+    /** L2 согласования лимита года с месяцами (бывший H). */
+    public static final String YEAR_MONTHS_TITLE = "Согласование лимита года с месяцами";
 
     /**
      * Листья I-block.
@@ -40,20 +43,30 @@ public final class MonfGhpHodLog {
     public static List<String> iBlockSummaryLines(MonfBlockIdentityGate.Result gate) {
         Objects.requireNonNull(gate, "gate");
         List<String> lines = new ArrayList<>(4);
-        lines.add("ROOT с границами блока: " + gate.rootsChecked()
-                + " · identified: " + gate.identified());
-        lines.add("ось T: Q=" + gate.tQuantum()
-                + " · A=" + gate.tAuthor()
-                + " · A-hard=" + gate.tBlocked()
-                + " · struct=" + gate.tStruct()
-                + " · ок=" + gate.tOk());
-        lines.add("ось C: Q=" + gate.cQuantum()
-                + " · A=" + gate.cAuthor()
-                + " · A-hard=" + gate.cBlocked()
-                + " · struct=" + gate.cStruct()
-                + " · ок=" + gate.cOk()
-                + " · skip-filter/пусто=" + gate.cSkipped());
-        lines.add("G′ только по identified корням блока (PENDING|ROOT, 2a); имя Excel не ключ");
+        lines.add("Строек с границами блока: " + gate.rootsChecked()
+                + " · к групповым операциям: " + gate.identified());
+        lines.add("Год и месяцы: совпало " + gate.tOk()
+                + " · округление " + gate.tQuantum()
+                + " · год не менялся " + gate.tAuthor()
+                + " · большое расхождение " + gate.tBlocked()
+                + " · нет разбивки " + gate.tStruct());
+        if (!gate.sumCheckPerformed()) {
+            lines.add("Сверка суммы статей не выполнялась");
+            for (String line : gate.logLines()) {
+                if ("Режим ALL без фильтра сложения".equals(line)
+                        || (line != null && line.startsWith("Фильтр без ролей"))) {
+                    lines.add(line);
+                    break;
+                }
+            }
+            lines.add("Чтобы сверить, задайте фильтр: какие статьи складываются в «Всего», какие идут как «кроме того»");
+        } else {
+            lines.add("Сумма статей: совпало " + gate.cOk()
+                    + " · округление " + gate.cQuantum()
+                    + " · год не менялся " + gate.cAuthor()
+                    + " · не сошлась " + gate.cBlocked()
+                    + " · нет разбивки " + gate.cStruct());
+        }
         return List.copyOf(lines);
     }
 
@@ -62,10 +75,10 @@ public final class MonfGhpHodLog {
      */
     public static String iBlockClosing(MonfBlockIdentityGate.Result gate) {
         Objects.requireNonNull(gate, "gate");
-        return "I-block · identified " + gate.identified()
-                + "/" + gate.rootsChecked()
-                + " · T-блок " + gate.tBlocked()
-                + " · C-блок " + gate.cBlocked();
+        return "Проверено " + gate.rootsChecked()
+                + " · к групповым операциям " + gate.identified()
+                + " · год не сошёлся " + gate.tBlocked()
+                + " · сумма статей не сошлась " + (gate.cBlocked() + gate.cAuthor());
     }
 
     /**
@@ -222,14 +235,14 @@ public final class MonfGhpHodLog {
     }
 
     /**
-     * Листья H: ось T / классы δ (всегда, в т.ч. нули).
+     * Листья согласования года и месяцев (всегда, в т.ч. нули).
      *
-     * @param processed  кандидаты write (ROOT с ipgPn)
-     * @param quantum    Q (δ≤ε)
-     * @param author     A (исправлено)
-     * @param blocked    A-hard / BLOCK
-     * @param struct     STRUCT
-     * @param ok         без δ
+     * @param processed  стройки к записи с пунктом ИП
+     * @param quantum    округление копейки
+     * @param author     год совпал с пунктом, месяцы другие — год не менялся
+     * @param blocked    большое расхождение
+     * @param struct     нет помесячной разбивки
+     * @param ok         год совпал с суммой месяцев
      */
     public static List<String> hSummaryLines(
             int processed,
@@ -238,22 +251,45 @@ public final class MonfGhpHodLog {
             int blocked,
             int struct,
             int ok) {
-        List<String> lines = new ArrayList<>(3);
-        lines.add("кандидатов ROOT@ipgPn = " + processed);
-        lines.add("δ: Q(квант)=" + quantum
-                + " · A(исправлено)=" + author
-                + " · A-hard(блок)=" + blocked
-                + " · struct=" + struct
-                + " · ок=" + ok);
-        lines.add("ось T: год ↔ Σ M01…M12 (ADR 012); PART C — отдельно");
+        List<String> lines = new ArrayList<>(6);
+        lines.add("Строек к записи (с пунктом ИП): " + processed);
+        lines.add("Год совпал с суммой месяцев: " + ok);
+        lines.add("Исправлено округлением копейки: " + quantum);
+        lines.add("Год совпал с пунктом ИП, сумма месяцев другая: " + author);
+        lines.add("Заблокировано (большое расхождение): " + blocked);
+        lines.add("Нет помесячной разбивки: " + struct);
+        if (author > 0) {
+            lines.add("Лимит года не менялся, чтобы не потерять привязку к пункту ИП");
+        }
         return List.copyOf(lines);
     }
 
     /**
-     * Closing H.
+     * Closing согласования года и месяцев.
      */
-    public static String hClosing(int quantum, int author, int blocked) {
-        return "H δ Q=" + quantum + " · A=" + author + " · блок=" + blocked;
+    public static String hClosing(int processed, int ok, int quantum, int author, int blocked, int struct) {
+        int settled = ok + quantum;
+        if (author + blocked + struct <= 0) {
+            if (quantum > 0) {
+                return "Готово · согласовано " + settled + " из " + processed
+                        + " · исправлено округлением " + quantum;
+            }
+            return "Готово · согласовано " + settled + " из " + processed;
+        }
+        return "Есть расхождения: год не менялся · не пойдут в запись "
+                + (author + blocked + struct);
+    }
+
+    /**
+     * Строка после привязки: пункт ИП со стройки на статьи блока.
+     *
+     * @param persisted сколько строк реально обновлено
+     */
+    public static String partIpgBindLine(int persisted) {
+        if (persisted <= 0) {
+            return "Пункт ИП на статьи блока: все статьи уже имели пункт стройки";
+        }
+        return "Пункт ИП на статьи блока: проставлено " + persisted;
     }
 
     /**
@@ -285,7 +321,7 @@ public final class MonfGhpHodLog {
      *
      * @param filterLabel  сериализованный фильтр
      * @param bound        COST привязан к ROOT (∪∩filter)
-     * @param filtered     COST_FILTERED вне профиля
+     * @param filtered     COST_FILTERED вне фильтра
      * @param orphan       COST без блока/stc
      */
     public static List<String> partSummaryLines(
@@ -297,7 +333,7 @@ public final class MonfGhpHodLog {
         List<String> lines = new ArrayList<>(3);
         lines.add("фильтр stCost = " + filterLabel);
         lines.add("COST в блоках ROOT (к записи) = " + bound
-                + " · вне профиля = " + filtered
+                + " · вне фильтра = " + filtered
                 + " · без блока/stc ≈ " + orphan);
         lines.add("bound ≈ COST из ∪ на стройках после фильтра; filtered → корзина 4");
         return List.copyOf(lines);
@@ -307,7 +343,7 @@ public final class MonfGhpHodLog {
      * Closing PART.
      */
     public static String partClosing(int bound, int filtered) {
-        return "PART к записи=" + bound + " · вне профиля=" + filtered;
+        return "PART к записи=" + bound + " · вне фильтра=" + filtered;
     }
 
     /**

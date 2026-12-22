@@ -33,7 +33,7 @@ class MonfAggCostLogStatsTest {
         assertTrue(stats.stampedLine(0, 0).contains("manual=1"));
         assertTrue(stats.gridLine().contains("HOLE=1"));
         assertTrue(stats.stampedLineRu(0, 0).contains("ручной выбор оператора: 1"));
-        assertTrue(stats.stampedLineRu(0, 0).contains("сопоставлено с профилем: 3"));
+        assertTrue(stats.stampedLineRu(0, 0).contains("сопоставлено с фильтром: 3"));
         assertTrue(stats.gridLineRu().contains("дыры: 1"));
         assertTrue(stats.gridLineRu().contains("совпало: 1"));
         assertTrue(stats.gridLineRu().contains("без привязки к статье:"));

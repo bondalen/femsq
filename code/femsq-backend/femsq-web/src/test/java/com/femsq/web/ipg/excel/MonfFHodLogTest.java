@@ -1,6 +1,7 @@
 package com.femsq.web.ipg.excel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.femsq.database.model.ImpIpgLoadMonfRow;
@@ -11,18 +12,17 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit-тесты сводки F для «Ход» (§6.6.9.12.3).
+ * Unit-тесты сводки строк вне сверки для «Ход» (§6.10.9.3.2b).
  */
 class MonfFHodLogTest {
 
     @Test
-    void classifiesPendingFilteredDonorsAndOrphans() {
+    void filteredRowsUseOperatorWordingWithoutLetterF() {
         ImpIpgLoadMonfRow pending = withRole(1, 10, "PENDING", null, null, "x", 1);
         ImpIpgLoadMonfRow filtered = withRole(2, 20, "COST_FILTERED", 172, null, null, 1);
         ImpIpgLoadMonfRow donor = withRole(3, 30, "ROOT", null, 9, "051-1", 1);
         ImpIpgLoadMonfRow orphan = withRole(4, 40, "ROOT", null, null, "051-9", 2);
         ImpIpgLoadMonfRow bound = withRole(5, 50, "ROOT", null, null, "051-2", 1);
-        // bound with ipg
         bound = withIpg(bound, 100);
 
         MonfPassportBaskets.Result baskets = MonfPassportBaskets.build(
@@ -37,15 +37,62 @@ class MonfFHodLogTest {
 
         assertEquals(1, s.pendingCount());
         assertEquals(1, s.filteredCount());
+        assertEquals(0, s.ambiguousCount());
         assertEquals(1, s.donorCount());
         assertEquals(1, s.orphanRootCount());
-        assertTrue(s.basket4Count() >= 3);
-        assertTrue(s.lines().get(0).contains("не очередь сверки с ИП"));
-        assertTrue(s.lines().stream().anyMatch(l -> l.contains("PENDING (не распознано) ≈ 1")));
-        assertTrue(s.lines().stream().anyMatch(l -> l.contains("вне профиля stCost ≈ 1")));
-        assertTrue(s.lines().stream().anyMatch(l -> l.contains("«АД»") || l.contains("PENDING по схемам")));
-        assertTrue(s.lines().stream().anyMatch(l -> l.contains("стройки без пункта в ИП: 1")));
-        assertTrue(MonfFHodLog.closing(s).contains("корзина4="));
+        assertTrue(s.needsAttention());
+        assertTrue(s.lines().get(0).startsWith("Вне сверки: "));
+        assertTrue(s.lines().stream().anyMatch(l -> l.contains("не входит в фильтр загрузки: 1")));
+        assertTrue(s.lines().stream().anyMatch(l -> l.contains("Не распознано: 1")));
+        assertTrue(s.lines().stream().anyMatch(l -> l.contains("Слито в одну стройку")));
+        assertTrue(s.lines().stream().anyMatch(l -> l.contains("«АД»") || l.contains("По схемам")));
+        assertTrue(s.lines().stream().anyMatch(l -> l.contains("Стройки без пункта в ИП: 1")));
+        assertTrue(s.lines().stream().noneMatch(l -> l.contains("корзина 4") || l.contains("≈")));
+        assertEquals("Есть неразобранные строки: 1", MonfFHodLog.closing(s));
+        assertEquals("Строки вне сверки с ИП", MonfFHodLog.TITLE);
+    }
+
+    @Test
+    void tripletOutsideFilterIsReadyWithoutZeroNoise() {
+        ImpIpgLoadMonfRow filtered = withRole(2, 20, "COST_FILTERED", 227, null, "051-1", 1);
+        ImpIpgLoadMonfRow bound = withIpg(withRole(5, 50, "ROOT", null, null, "051-2", 1), 100);
+        MonfPassportBaskets.Result baskets = MonfPassportBaskets.build(
+                3, 30, List.of(filtered, bound), List.of());
+
+        MonfFHodLog.Summary s = MonfFHodLog.summarize(
+                List.of(filtered, bound),
+                baskets,
+                Map.of(1, 10),
+                Map.of(10, "Агентская"),
+                5);
+
+        assertEquals(1, s.filteredCount());
+        assertFalse(s.needsAttention());
+        assertTrue(s.lines().stream().noneMatch(l -> l.startsWith("Не распознано")));
+        assertTrue(s.lines().stream().noneMatch(l -> l.startsWith("Имя статьи неоднозначно")));
+        assertTrue(s.lines().stream().anyMatch(l -> l.contains("грид «Вне сверки»")));
+        assertEquals("Готово · вне сверки " + s.basket4Count(), MonfFHodLog.closing(s));
+    }
+
+    @Test
+    void ambiguousNamePointsToReviewTabs() {
+        ImpIpgLoadMonfRow ambiguous = withRole(2, 23, "COST_FILTERED", null, null, "051-1", 1);
+        MonfPassportBaskets.Result baskets = MonfPassportBaskets.build(
+                3, 30, List.of(ambiguous), List.of());
+
+        MonfFHodLog.Summary s = MonfFHodLog.summarize(
+                List.of(ambiguous),
+                baskets,
+                Map.of(1, 10),
+                Map.of(10, "Инвестиционная"),
+                5);
+
+        assertEquals(1, s.ambiguousCount());
+        assertEquals(0, s.filteredCount());
+        assertTrue(s.needsAttention());
+        assertTrue(s.lines().stream().anyMatch(l -> l.equals("Имя статьи неоднозначно: 1")));
+        assertTrue(s.lines().stream().anyMatch(l -> l.contains("«Статьи cost»")));
+        assertEquals("Есть неразобранные строки: 1", MonfFHodLog.closing(s));
     }
 
     private static ImpIpgLoadMonfRow withRole(

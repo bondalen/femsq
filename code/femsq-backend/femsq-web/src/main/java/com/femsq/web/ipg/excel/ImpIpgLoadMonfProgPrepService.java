@@ -38,7 +38,6 @@ import com.femsq.database.model.IpgPn;
 import com.femsq.database.model.IpgSh;
 import com.femsq.database.model.IpgUtPl;
 import com.femsq.database.model.StIpgTreeNode;
-import com.femsq.database.model.StNetworkFull;
 import com.femsq.database.service.ImpIpgLoadMonfService;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.ImpIpgLoadService;
@@ -57,6 +56,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -96,6 +96,8 @@ public class ImpIpgLoadMonfProgPrepService {
     private final IpgMonfExcelParser parser;
     private final ConnectionFactory connectionFactory;
     private final DatabaseConfigurationService configurationService;
+    private final MonfStcFilterResolver filterResolver;
+    private final MonfCostNetLookup costNetLookup;
 
     public ImpIpgLoadMonfProgPrepService(
             ImpIpgLoadMonfService monfService,
@@ -108,7 +110,9 @@ public class ImpIpgLoadMonfProgPrepService {
             IpgLdMOgAliasService aliasService,
             IpgMonfExcelParser parser,
             ConnectionFactory connectionFactory,
-            DatabaseConfigurationService configurationService) {
+            DatabaseConfigurationService configurationService,
+            MonfStcFilterResolver filterResolver,
+            MonfCostNetLookup costNetLookup) {
         this.monfService = Objects.requireNonNull(monfService, "monfService");
         this.loadService = Objects.requireNonNull(loadService, "loadService");
         this.stagingService = Objects.requireNonNull(stagingService, "stagingService");
@@ -120,6 +124,8 @@ public class ImpIpgLoadMonfProgPrepService {
         this.parser = Objects.requireNonNull(parser, "parser");
         this.connectionFactory = Objects.requireNonNull(connectionFactory, "connectionFactory");
         this.configurationService = Objects.requireNonNull(configurationService, "configurationService");
+        this.filterResolver = Objects.requireNonNull(filterResolver, "filterResolver");
+        this.costNetLookup = Objects.requireNonNull(costNetLookup, "costNetLookup");
     }
 
     /**
@@ -149,8 +155,9 @@ public class ImpIpgLoadMonfProgPrepService {
             // L2: проверка исходных (схемы, окна агрегации, фильтр, справочник, staging)
             List<ImpIpgLoadMonfSh> schemes = ensureSchemes(monfKey);
             List<ImpIpgLoadMonfAgg> aggWindows = ensureAggWindows(monfKey);
-            MonfStcFilterProfile gateFilter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+            MonfStcFilterProfile gateFilter = filterResolver.resolve(monf.iilmStcFilter());
             CostPool costPool = loadCostPool();
+            requireFilterWithinAgg(monf, aggWindows, costPool, gateFilter);
 
             List<ImpIpgLoadMonfRow> rows = stagingService.listRowsByMonf(monfKey);
             if (rows.isEmpty()) {
@@ -185,7 +192,7 @@ public class ImpIpgLoadMonfProgPrepService {
             List<ImpIpgLoadMonfRow> afterE = ogStats.rows();
 
             // §6.6.9.13.0.3: bounds → PART → I-block → G′(identified ROOT)
-            MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+            MonfStcFilterProfile filter = filterResolver.resolve(monf.iilmStcFilter());
             String blockSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "Блоки ROOT");
             MonfBlockBoundsAssigner.Result blocks = MonfBlockBoundsAssigner.assign(afterE);
             int blockPersisted = persistChangedRows(
@@ -237,10 +244,12 @@ public class ImpIpgLoadMonfProgPrepService {
                     iBlock.logLines(), MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
             }
-            if (iBlock.tBlocked() + iBlock.cBlocked() > 0) {
-                addProblem(problems, "I-block A-hard: T=" + iBlock.tBlocked()
-                        + " · C=" + iBlock.cBlocked()
-                        + " (детали — L1 I-block)");
+            int cMismatch = iBlock.cBlocked() + iBlock.cAuthor();
+            if (iBlock.tBlocked() + iBlock.tAuthor() + cMismatch > 0) {
+                addProblem(problems, "Проверка блоков строек: год не сошёлся "
+                        + (iBlock.tBlocked() + iBlock.tAuthor())
+                        + " · сумма статей не сошлась " + cMismatch
+                        + " (детали — блок «Проверка блоков строек»)");
             }
             logCtx.endSpan(ibSpan, SUCCESS, PROGPREP, PROGPREP_END,
                     MonfGhpHodLog.iBlockClosing(iBlock));
@@ -284,12 +293,11 @@ public class ImpIpgLoadMonfProgPrepService {
                     ipgStamp.rows());
             int partIpgPersisted = persistChangedRows(
                     partIpg.rows(), indexByKey(ipgStamp.rows()), PersistMode.META);
-            if (partIpgPersisted > 0) {
-                logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                        "PART · ipgPn с ROOT = " + partIpgPersisted);
-            }
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
+                    MonfGhpHodLog.partIpgBindLine(partIpgPersisted));
 
-            String hSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "H Ось T");
+            String hSpan = logCtx.beginSpan(
+                    INFO, PROGPREP, PROGPREP_START, MonfGhpHodLog.YEAR_MONTHS_TITLE);
             MonfStagingMoneyNormalizer.Result hResult =
                     MonfStagingMoneyNormalizer.normalize(partIpg.rows());
             int hPersisted = persistChangedRows(
@@ -310,8 +318,15 @@ public class ImpIpgLoadMonfProgPrepService {
                     hResult.logLines(), MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
             }
-            logCtx.endSpan(hSpan, SUCCESS, PROGPREP, PROGPREP_END,
-                    MonfGhpHodLog.hClosing(hResult.quantum(), hResult.author(), hResult.blocked()));
+            boolean hOk = hResult.author() + hResult.blocked() + hResult.struct() <= 0;
+            logCtx.endSpan(hSpan, hOk ? SUCCESS : WARNING, PROGPREP, PROGPREP_END,
+                    MonfGhpHodLog.hClosing(
+                            hResult.processed(),
+                            hResult.ok(),
+                            hResult.quantum(),
+                            hResult.author(),
+                            hResult.blocked(),
+                            hResult.struct()));
 
             // F: роли COST_FILTERED / PENDING финальны (§6.6.9.13.4)
             List<ImpIpgLoadMonfRow> afterPart = hResult.rows();
@@ -386,6 +401,41 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     /**
+     * Состав агрегации без фильтра: имена окон → ключи каталога.
+     *
+     * @param monfKey ключ {@code impIpgLoadMonf}
+     */
+    public MonfAggComposition previewAggComposition(int monfKey) {
+        ImpIpgLoadMonf monf = monfService.get(monfKey)
+                .orElseThrow(() -> new DaoException("impIpgLoadMonf не найден: " + monfKey));
+        List<ImpIpgLoadMonfAgg> aggWindows = stagingService.listAggByMonf(monfKey);
+        if (aggWindows.isEmpty()) {
+            throw new DaoException(
+                    "Нет AGG-окон (impIpgLoadMonfAgg). Задайте ≥1 окно на вкладке «Параметры»");
+        }
+        return composeAgg(monf, aggWindows, loadCostPool());
+    }
+
+    /**
+     * Назначить фильтр файлу можно только если он не шире агрегации.
+     */
+    public void requireFilterAssignable(int monfKey, String stcFilter) {
+        ImpIpgLoadMonf monf = monfService.get(monfKey)
+                .orElseThrow(() -> new DaoException("impIpgLoadMonf не найден: " + monfKey));
+        MonfStcFilterProfile filter = filterResolver.resolve(stcFilter);
+        if (filter.mode() == MonfStcFilterProfile.Mode.ALL || filter.loadAll()) {
+            return;
+        }
+        List<ImpIpgLoadMonfAgg> aggWindows = stagingService.listAggByMonf(monfKey);
+        if (aggWindows.isEmpty()) {
+            throw new DaoException(
+                    "Нет AGG-окон. Задайте окна агрегации до назначения фильтра");
+        }
+        MonfAggComposition composition = composeAgg(monf, aggWindows, loadCostPool());
+        MonfAggFilterGate.requireWithin(filter, composition.stcKeys());
+    }
+
+    /**
      * Итеративное распознавание cost ∈ AGG, без C…H / PART.
      *
      * <p>UX C §6.6.9 / §6.6.9.5e: Excel ∈ AGG → AggRow + stamp; «Разобрать»/fSh не нужны.
@@ -410,8 +460,9 @@ public class ImpIpgLoadMonfProgPrepService {
                         "Нет AGG-окон (impIpgLoadMonfAgg). Задайте ≥1 окно на вкладке «AGG cost»");
             }
 
-            MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+            MonfStcFilterProfile filter = filterResolver.resolve(monf.iilmStcFilter());
             CostPool costPool = loadCostPool();
+            requireFilterWithinAgg(monf, aggWindows, costPool, filter);
             AggRefreshResult refresh = refreshAndStampAggRows(
                     monf, aggWindows, costPool, filter, true);
 
@@ -498,7 +549,7 @@ public class ImpIpgLoadMonfProgPrepService {
         if (stats.inAgg() > 0 && union.unionKeys().isEmpty()) {
             logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
                     "В объединении 0 статей при " + stats.inAgg()
-                            + " строках таблицы агрегатов — проверьте синонимы, профиль или ручной выбор");
+                            + " строках таблицы агрегатов — проверьте синонимы, фильтр или ручной выбор");
         }
         if (!problems.isEmpty()) {
             String probSpan = logCtx.beginSpan(WARNING, PROGPREP, PROGPREP_START,
@@ -664,7 +715,7 @@ public class ImpIpgLoadMonfProgPrepService {
         if (aggWindows.isEmpty()) {
             throw new IllegalStateException("Нет AGG-окон — задайте окна перед выбором домена");
         }
-        MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
+        MonfStcFilterProfile filter = filterResolver.resolve(monf.iilmStcFilter());
         CostPool costPool = loadCostPool();
         CostDagBundle dag = loadCostDagBundle();
         int holeAggKey = aggWindows.get(0).iilmaKey();
@@ -865,7 +916,7 @@ public class ImpIpgLoadMonfProgPrepService {
     private static MonfAggCostStamp.AggResult enforceFilterOnStamps(
             MonfAggCostStamp.AggResult result, MonfStcFilterProfile filter) {
         Objects.requireNonNull(filter, "filter");
-        if (filter.mode() == MonfStcFilterProfile.Mode.ALL) {
+        if (filter.loadAll()) {
             return withFilterWarns(result, filter);
         }
         List<ImpIpgLoadMonfAggRowInsert> out = new ArrayList<>(result.rows().size());
@@ -936,7 +987,7 @@ public class ImpIpgLoadMonfProgPrepService {
 
 
     private CostDagBundle loadCostDagBundle() {
-        int netKey = resolveDefaultCostNet();
+        int netKey = costNetLookup.resolveKey();
         List<StIpgTreeNode> tree = structureService.getTree(netKey, null);
         Map<Integer, Integer> parentByChild = new HashMap<>();
         Map<Integer, String> nameByKey = new HashMap<>();
@@ -961,23 +1012,111 @@ public class ImpIpgLoadMonfProgPrepService {
         return loadCostDagBundle().dag();
     }
 
-    private int resolveDefaultCostNet() {
-        for (StNetworkFull net : structureService.listCostNetworks()) {
-            if (net.stnType() != null && net.stnType() == 2) {
-                return net.stnKey();
-            }
-        }
-        List<StNetworkFull> all = structureService.listCostNetworks();
-        if (all.isEmpty()) {
-            throw new DaoException("Нет stNet type=cost для B1s");
-        }
-        return all.get(0).stnKey();
-    }
-
     private record AggRefreshResult(
             MonfAggCostStamp.AggResult b1,
             MonfAggCostStructureCheck.Result b1s,
             boolean reused) {
+    }
+
+    private void requireFilterWithinAgg(
+            ImpIpgLoadMonf monf,
+            List<ImpIpgLoadMonfAgg> aggWindows,
+            CostPool costPool,
+            MonfStcFilterProfile filter) {
+        if (filter.mode() == MonfStcFilterProfile.Mode.ALL || filter.loadAll()) {
+            return;
+        }
+        MonfAggComposition composition = composeAgg(monf, aggWindows, costPool);
+        MonfAggFilterGate.requireWithin(filter, composition.stcKeys());
+    }
+
+    /**
+     * Имена окон AGG → ключи каталога без отсечения фильтром.
+     */
+    private MonfAggComposition composeAgg(
+            ImpIpgLoadMonf monf,
+            List<ImpIpgLoadMonfAgg> aggWindows,
+            CostPool costPool) {
+        Path path = resolveMonfExcelPath(monf);
+        String limColumn = monf.iilmLimColumn();
+        if (limColumn == null || limColumn.isBlank()) {
+            limColumn = "лимит";
+        }
+        List<int[]> windows = new ArrayList<>(aggWindows.size());
+        for (ImpIpgLoadMonfAgg agg : aggWindows) {
+            windows.add(new int[] {agg.iilmaStart(), agg.iilmaEnd(), agg.iilmaKey()});
+        }
+        List<AggExtractLine> extracted = parser.extractAggCostWindows(
+                path,
+                monf.iilmSheet(),
+                limColumn,
+                monf.iilmCodeColumn(),
+                monf.iilmNameColumn(),
+                windows);
+        List<MonfAggCostStamp.AggDraft> drafts = new ArrayList<>(extracted.size());
+        for (AggExtractLine line : extracted) {
+            drafts.add(new MonfAggCostStamp.AggDraft(
+                    monf.iilmKey(),
+                    line.aggKey(),
+                    line.excelRow(),
+                    line.name(),
+                    line.code(),
+                    line.limYear()));
+        }
+        MonfAggCostStamp.AggResult stamped = MonfAggCostStamp.stampAggRows(
+                drafts,
+                costPool.nameToKey(),
+                costPool.ambiguousNames(),
+                MonfStcFilterProfile.all());
+        Set<Integer> keys = new LinkedHashSet<>();
+        List<String> unmatched = new ArrayList<>();
+        List<String> ambiguous = new ArrayList<>();
+        for (ImpIpgLoadMonfAggRowInsert row : stamped.rows()) {
+            if (row.stcKey() != null) {
+                keys.add(row.stcKey());
+                continue;
+            }
+            String name = row.name() == null ? "" : row.name().trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            if (MonfAggCostStamp.NAME_AMBIGUOUS.equals(row.nameStatus())) {
+                if (!ambiguous.contains(name)) {
+                    ambiguous.add(name);
+                }
+            } else if (MonfAggCostStamp.NAME_NONE.equals(row.nameStatus())
+                    && !unmatched.contains(name)) {
+                unmatched.add(name);
+            }
+        }
+        List<Integer> sorted = new ArrayList<>(keys);
+        sorted.sort(Integer::compareTo);
+        log.info(() -> "aggComposition monf=" + monf.iilmKey()
+                + " keys=" + sorted.size()
+                + " unmatched=" + unmatched.size()
+                + " ambiguous=" + ambiguous.size());
+        return new MonfAggComposition(
+                monf.iilmKey(),
+                Set.copyOf(keys),
+                List.copyOf(sorted),
+                List.copyOf(unmatched),
+                List.copyOf(ambiguous));
+    }
+
+    /**
+     * Состав агрегации файла без фильтра.
+     *
+     * @param stcKeys        уникальные ключи
+     * @param stcKeysSorted  те же ключи по возрастанию
+     * @param unmatchedNames имена без статьи
+     * @param ambiguousNames неоднозначные имена
+     */
+    public record MonfAggComposition(
+            int monfKey,
+            Set<Integer> stcKeys,
+            List<Integer> stcKeysSorted,
+            List<String> unmatchedNames,
+            List<String> ambiguousNames) {
     }
 
     private Path resolveMonfExcelPath(ImpIpgLoadMonf monf) {
@@ -1477,8 +1616,8 @@ public class ImpIpgLoadMonfProgPrepService {
     }
 
     /**
-     * F — прочее / нераспознанное после PART (§6.6.9.12.3 / .13.4): PENDING, вне профиля,
-     * доноры, сироты ROOT; не путать с очередью паспортов (D).
+     * Строки вне сверки с ИП после PART (§6.10.9.3.2b): фильтр, PENDING, SKIP,
+     * неоднозначное имя; не путать с очередью сверки.
      *
      * @return число orphans (ROOT без ipgPn)
      */
@@ -1489,7 +1628,7 @@ public class ImpIpgLoadMonfProgPrepService {
             List<String> problems,
             ImpIpgLoadLogContext logCtx) {
         String fSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START,
-                "F Прочее / нераспознанное");
+                MonfFHodLog.TITLE);
         Map<Integer, Integer> monfShToScheme = new HashMap<>();
         for (ImpIpgLoadMonfSh sh : stagingService.listShByMonf(monfKey)) {
             monfShToScheme.put(sh.iilmsKey(), sh.iilmsScheme());
@@ -1503,11 +1642,16 @@ public class ImpIpgLoadMonfProgPrepService {
         for (String line : fHod.lines()) {
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
         }
-        if (fHod.basket4Count() > 0) {
-            addProblem(problems, "Вне сверки: " + fHod.basket4Count()
-                    + " · открыть вкладку «Сверка с ИП»");
+        if (fHod.ambiguousCount() > 0) {
+            addProblem(problems, "Имя статьи неоднозначно: " + fHod.ambiguousCount()
+                    + " · «Статьи cost» → «Обзор»");
         }
-        logCtx.endSpan(fSpan, SUCCESS, PROGPREP, PROGPREP_END, MonfFHodLog.closing(fHod));
+        if (fHod.pendingCount() > 0) {
+            addProblem(problems, "Не распознано: " + fHod.pendingCount()
+                    + " · «Сверка с ИП» → «Вне сверки»");
+        }
+        logCtx.endSpan(fSpan, fHod.needsAttention() ? WARNING : SUCCESS,
+                PROGPREP, PROGPREP_END, MonfFHodLog.closing(fHod));
         return fHod.orphanRootCount();
     }
 

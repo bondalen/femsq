@@ -40,10 +40,15 @@ class MonfGhpHodLogTest {
     @Test
     void hSummaryAlwaysShowsDeltaClasses() {
         List<String> lines = MonfGhpHodLog.hSummaryLines(100, 0, 0, 0, 0, 100);
-        assertTrue(lines.get(1).contains("Q(квант)=0"));
-        assertTrue(lines.get(1).contains("A(исправлено)=0"));
-        assertTrue(lines.get(1).contains("A-hard(блок)=0"));
-        assertTrue(MonfGhpHodLog.hClosing(1, 2, 3).contains("блок=3"));
+        assertTrue(lines.get(0).contains("Строек к записи"));
+        assertTrue(lines.get(1).contains("Год совпал с суммой месяцев: 100"));
+        assertTrue(lines.get(3).contains("сумма месяцев другая: 0"));
+        assertEquals("Готово · согласовано 100 из 100", MonfGhpHodLog.hClosing(100, 100, 0, 0, 0, 0));
+        assertTrue(MonfGhpHodLog.hClosing(10, 7, 0, 1, 2, 0).contains("год не менялся"));
+        assertEquals(MonfGhpHodLog.YEAR_MONTHS_TITLE, "Согласование лимита года с месяцами");
+        assertEquals(
+                "Пункт ИП на статьи блока: все статьи уже имели пункт стройки",
+                MonfGhpHodLog.partIpgBindLine(0));
     }
 
     @Test

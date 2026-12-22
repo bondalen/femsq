@@ -9,36 +9,50 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * L1 F «Прочее / нераспознанное» для «Ход» (C2 §6.6.9.12.3 / inventory G7).
+ * L2 «Строки вне сверки с ИП» для «Ход» (C2 §6.10.9.3.2b).
  *
- * <p>Классификация PENDING / COST_FILTERED / доноры / сироты ROOT; не путать с очередью
- * паспортов (корзина 2 / D).
+ * <p>Считает COST_FILTERED / PENDING / SKIP / доноров слияния. Нулевые отказы
+ * в листья не пишет. Букву F и «корзину 4» оператору не показывает.
  */
 public final class MonfFHodLog {
 
-    /** Top-N кодов / схем. */
+    /** Заголовок L2 без внутренней буквы F. */
+    public static final String TITLE = "Строки вне сверки с ИП";
+
+    /** Top-N схем. */
     public static final int DEFAULT_TOP = 10;
 
     private MonfFHodLog() {
     }
 
     /**
-     * Сводка F.
+     * Сводка строк вне сверки.
      *
-     * @param basket4Count    размер корзины 4
-     * @param pendingCount    PENDING
-     * @param filteredCount   COST_FILTERED
-     * @param donorCount      merged_into ≠ null
-     * @param orphanRootCount ROOT без ipgPn (не донор)
-     * @param lines           листья лога
+     * @param basket4Count     размер внутреннего набора «вне сверки»
+     * @param pendingCount     PENDING
+     * @param filteredCount    COST_FILTERED с ключом статьи
+     * @param ambiguousCount   COST_FILTERED без ключа (имя неоднозначно)
+     * @param skipCount        SKIP
+     * @param donorCount       merged_into ≠ null
+     * @param orphanRootCount  ROOT без ipgPn (не донор)
+     * @param lines            листья лога
      */
     public record Summary(
             int basket4Count,
             int pendingCount,
             int filteredCount,
+            int ambiguousCount,
+            int skipCount,
             int donorCount,
             int orphanRootCount,
             List<String> lines) {
+
+        /**
+         * Есть строки, которые оператор должен разобрать: имя, пропуск, неоднозначность.
+         */
+        public boolean needsAttention() {
+            return pendingCount > 0 || skipCount > 0 || ambiguousCount > 0;
+        }
     }
 
     /**
@@ -48,7 +62,7 @@ public final class MonfFHodLog {
      * @param baskets         селектор корзин 2/4
      * @param monfShToScheme  monfSh → ipgSh (может быть пусто)
      * @param schemeNames     ipgSh → имя
-     * @param topN            лимит top
+     * @param topN            лимит top схем
      */
     public static Summary summarize(
             List<ImpIpgLoadMonfRow> rows,
@@ -64,12 +78,11 @@ public final class MonfFHodLog {
 
         int pending = 0;
         int filtered = 0;
+        int ambiguous = 0;
         int donors = 0;
         int skip = 0;
         int orphans = 0;
-        Map<String, Integer> pendingByScheme = new LinkedHashMap<>();
-        Map<String, Integer> filteredByScheme = new LinkedHashMap<>();
-        Map<String, Integer> codeTop = new LinkedHashMap<>();
+        Map<String, Integer> outsideByScheme = new LinkedHashMap<>();
 
         for (ImpIpgLoadMonfRow row : rows) {
             if (row.iilmrMergedInto() != null) {
@@ -78,12 +91,17 @@ public final class MonfFHodLog {
             String role = row.iilmrRole();
             if ("PENDING".equals(role)) {
                 pending++;
-                bumpScheme(pendingByScheme, row, shMap, names);
+                bumpScheme(outsideByScheme, row, shMap, names);
             } else if (MonfCostPartBinder.ROLE_COST_FILTERED.equals(role)) {
-                filtered++;
-                bumpScheme(filteredByScheme, row, shMap, names);
+                if (row.iilmrStcKey() == null) {
+                    ambiguous++;
+                } else {
+                    filtered++;
+                }
+                bumpScheme(outsideByScheme, row, shMap, names);
             } else if ("SKIP".equals(role)) {
                 skip++;
+                bumpScheme(outsideByScheme, row, shMap, names);
             }
             if ("ROOT".equals(role)
                     && row.iilmrIpgPn() == null
@@ -91,49 +109,58 @@ public final class MonfFHodLog {
                 orphans++;
             }
         }
-        for (MonfPassportBaskets.Basket4Row b4 : baskets.basket4()) {
-            if (b4.code() != null && !b4.code().isBlank()) {
-                codeTop.merge(b4.code().trim(), 1, Integer::sum);
-            }
-        }
 
+        int outside = baskets.basket4Count();
         List<String> lines = new ArrayList<>();
-        lines.add("корзина 4 · прочее / аудит ≈ " + baskets.basket4Count()
-                + " (не очередь сверки с ИП)");
-        lines.add("PENDING (не распознано) ≈ " + pending
-                + " · вне профиля stCost ≈ " + filtered
-                + " · SKIP ≈ " + skip
-                + " · доноры G′ ≈ " + donors);
-        if (!pendingByScheme.isEmpty()) {
-            lines.add("PENDING по схемам fSh: " + formatTopCounts(pendingByScheme, limit));
+        lines.add("Вне сверки: " + outside);
+        if (filtered > 0) {
+            lines.add("Статья есть, но не входит в фильтр загрузки: " + filtered);
         }
-        if (!filteredByScheme.isEmpty()) {
-            lines.add("вне профиля по схемам fSh: " + formatTopCounts(filteredByScheme, limit));
+        if (ambiguous > 0) {
+            lines.add("Имя статьи неоднозначно: " + ambiguous);
+            lines.add("Смотреть: «Статьи cost» → «Обзор»; стройки — «Сверка с ИП» → «Вне сверки»");
         }
-        if (!codeTop.isEmpty()) {
-            lines.add("top коды корзины 4: " + formatTopCounts(codeTop, limit));
+        if (pending > 0) {
+            lines.add("Не распознано: " + pending);
         }
-        lines.add("стройки без пункта в ИП: " + orphans
-                + " (очередь сверки, не корзина 4)");
+        if (skip > 0) {
+            lines.add("Пропущено при разборе: " + skip);
+        }
+        if (donors > 0) {
+            lines.add("Слито в одну стройку (двоящур): " + donors);
+        }
+        if (!outsideByScheme.isEmpty()) {
+            lines.add("По схемам: " + formatSchemeCounts(outsideByScheme, limit));
+        }
+        if (outside > 0) {
+            lines.add("Подробности — вкладка «Сверка с ИП», грид «Вне сверки»");
+        }
+        if (orphans > 0) {
+            lines.add("Стройки без пункта в ИП: " + orphans
+                    + " (очередь сверки, не эти строки)");
+        }
 
         return new Summary(
-                baskets.basket4Count(),
+                outside,
                 pending,
                 filtered,
+                ambiguous,
+                skip,
                 donors,
                 orphans,
                 List.copyOf(lines));
     }
 
     /**
-     * Closing span F.
+     * Closing span сводки вне сверки.
      */
     public static String closing(Summary summary) {
         Objects.requireNonNull(summary, "summary");
-        return "F корзина4=" + summary.basket4Count()
-                + " · PENDING≈" + summary.pendingCount()
-                + " · фильтр≈" + summary.filteredCount()
-                + " · сироты≈" + summary.orphanRootCount();
+        if (summary.needsAttention()) {
+            int n = summary.pendingCount() + summary.skipCount() + summary.ambiguousCount();
+            return "Есть неразобранные строки: " + n;
+        }
+        return "Готово · вне сверки " + summary.basket4Count();
     }
 
     private static void bumpScheme(
@@ -154,7 +181,7 @@ public final class MonfFHodLog {
         target.merge(label, 1, Integer::sum);
     }
 
-    private static String formatTopCounts(Map<String, Integer> counts, int topN) {
+    private static String formatSchemeCounts(Map<String, Integer> counts, int topN) {
         List<Map.Entry<String, Integer>> ranked = new ArrayList<>(counts.entrySet());
         ranked.sort(Comparator
                 .<Map.Entry<String, Integer>>comparingInt(Map.Entry::getValue).reversed()
@@ -163,10 +190,10 @@ public final class MonfFHodLog {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < show; i++) {
             if (i > 0) {
-                sb.append(", ");
+                sb.append(" · ");
             }
             Map.Entry<String, Integer> e = ranked.get(i);
-            sb.append(e.getKey()).append('×').append(e.getValue());
+            sb.append(e.getKey()).append(' ').append(e.getValue());
         }
         if (ranked.size() > show) {
             sb.append(" · … ещё ").append(ranked.size() - show);

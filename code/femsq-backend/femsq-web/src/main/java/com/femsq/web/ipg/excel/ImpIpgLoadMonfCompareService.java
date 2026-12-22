@@ -64,18 +64,21 @@ public class ImpIpgLoadMonfCompareService {
     private final ImpIpgLoadMonfStagingService stagingService;
     private final IpgUtPlService utPlService;
     private final IpgLeavesService leavesService;
+    private final MonfStcFilterResolver filterResolver;
 
     public ImpIpgLoadMonfCompareService(
             ImpIpgLoadMonfService monfService,
             ImpIpgLoadService loadService,
             ImpIpgLoadMonfStagingService stagingService,
             IpgUtPlService utPlService,
-            IpgLeavesService leavesService) {
+            IpgLeavesService leavesService,
+            MonfStcFilterResolver filterResolver) {
         this.monfService = Objects.requireNonNull(monfService, "monfService");
         this.loadService = Objects.requireNonNull(loadService, "loadService");
         this.stagingService = Objects.requireNonNull(stagingService, "stagingService");
         this.utPlService = Objects.requireNonNull(utPlService, "utPlService");
         this.leavesService = Objects.requireNonNull(leavesService, "leavesService");
+        this.filterResolver = Objects.requireNonNull(filterResolver, "filterResolver");
     }
 
     /**
@@ -104,6 +107,7 @@ public class ImpIpgLoadMonfCompareService {
         }
         // Один SELECT Σ(plPn,stCost) вместо N×findLmMnByPlPn (§6.10.6.4 perf)
         Map<Integer, Map<Integer, BigDecimal>> lmByPlPn = utPlService.sumLmMnByPlan(utPlKey);
+        MonfStcFilterProfile filter = filterResolver.resolve(monf.iilmStcFilter());
 
         List<ImpIpgMonfCompareRow> rows = new ArrayList<>();
         int axisTOk = 0;
@@ -136,21 +140,24 @@ public class ImpIpgLoadMonfCompareService {
                 gipOk++;
             }
 
-            BigDecimal s195 = FemsqMoney.roundMln(stcSums.get(ST_WRK));
-            BigDecimal s172 = FemsqMoney.roundMln(stcSums.get(ST_EQU));
-            BigDecimal s187 = FemsqMoney.roundMln(stcSums.get(ST_OTH));
-            boolean hasPart = isNonZero(s195) || isNonZero(s172) || isNonZero(s187);
-            // Ось C (212≟195+172+187) — канон Access; при scoped-фильтре 212⊃ΣPART
-            // ожидаемо (PART только whitelist) — в лог как WARN, не «ошибка профиля».
-            if (hasPart) {
-                axisCChecked++;
-                AggAxisResult axisC = AggAxis.reconcileMln(sum212, s195, s172, s187);
-                boolean cOk = axisC.kind() != AggAxisKind.BLOCK;
-                if (cOk) {
-                    axisCOk++;
-                } else {
-                    axisCLog.add("axisC BLOCK pn=" + pnKey + " " + code
-                            + " δ=" + plain(axisC.deltaBefore()));
+            // Ось C — только при закрытом фильтре сложения; голый ALL и плоский список не валят зачёт.
+            if (filter.checkEnabled()) {
+                BigDecimal parts = MonfStcAddCheck.sumSummands(
+                        filter, MonfStcFilterProfile.ROOT_STC, stcSums);
+                boolean hasPart = parts.compareTo(BigDecimal.ZERO) != 0
+                        || (sum212 != null && sum212.compareTo(BigDecimal.ZERO) != 0);
+                if (hasPart) {
+                    axisCChecked++;
+                    AggAxisResult axisC = AggAxis.reconcileMln(
+                            sum212, parts, BigDecimal.ZERO, BigDecimal.ZERO);
+                    boolean cOk = axisC.kind() == AggAxisKind.OK
+                            || axisC.kind() == AggAxisKind.QUANTUM_FIX;
+                    if (cOk) {
+                        axisCOk++;
+                    } else {
+                        axisCLog.add("Сумма статей не сошлась pn=" + pnKey + " " + code
+                                + " δ=" + plain(axisC.deltaBefore()));
+                    }
                 }
             }
 
@@ -185,10 +192,9 @@ public class ImpIpgLoadMonfCompareService {
         }
 
         // §6.7.x: ∀m ΣPART(m) == @212(m) (read pass ==0)
-        MonfStcFilterProfile filter = MonfStcFilterProfile.parse(monf.iilmStcFilter());
         Set<Integer> partKeys = new HashSet<>(filter.effectivePartWhitelist());
         List<IpgUtPlPnLmMnCell> lmCells = utPlService.listLmMnByPlan(utPlKey);
-        boolean scopedForMonth = filter.mode() != MonfStcFilterProfile.Mode.ALL;
+        boolean scopedForMonth = !filter.loadAll();
         MonfMonthPartAxisGate.Result monthAxis = MonfMonthPartAxisGate.evaluate(
                 lmCells, partKeys, scopedForMonth);
         List<String> monthAxisLog = new ArrayList<>();
@@ -257,9 +263,9 @@ public class ImpIpgLoadMonfCompareService {
                 gipMiss,
                 "ΣM ≟ Sm (ipgpSmTtl)");
 
-        boolean scopedFilter = filter.mode() != MonfStcFilterProfile.Mode.ALL;
+        boolean scopedFilter = !filter.loadAll();
         boolean partWarn = !partLog.isEmpty()
-                || (!scopedFilter && axisCChecked > 0 && axisCOk < axisCChecked);
+                || (filter.checkEnabled() && axisCChecked > 0 && axisCOk < axisCChecked);
         String partSpan = logCtx.beginSpan(
                 partWarn ? WARNING : INFO, COMPARE, COMPARE_START, "PART / ось C");
         logCtx.append(INFO, COMPARE, COMPARE_STATS,

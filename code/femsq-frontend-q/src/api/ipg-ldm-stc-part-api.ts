@@ -1,5 +1,5 @@
 /**
- * GraphQL API: профили PART stCost (ipgLdMStcPart), C2 §6.13.3 · master–detail.
+ * GraphQL API: профили PART stCost (ipgLdMStcPart), C2 §6.13.3 · §6.10.9.3.2c.
  */
 
 import { gql } from '@apollo/client/core';
@@ -7,19 +7,50 @@ import { gql } from '@apollo/client/core';
 import { apolloClient } from '@/plugins/apollo';
 import { RequestError } from './http';
 
+/** Узел состава с ролью сложения. */
+export interface IpgLdMStcPartMemberDto {
+  stcKey: number;
+  role?: string | null;
+  parentStc?: number | null;
+}
+
 /** Профиль PART. */
 export interface IpgLdMStcPartDto {
   id: number;
   name: string;
   note?: string | null;
   created?: string | null;
+  loadAll?: boolean | null;
   stcKeys: number[];
+  members?: IpgLdMStcPartMemberDto[] | null;
+  checkEnabled?: boolean | null;
 }
 
 /** Ввод шапки профиля. */
 export interface IpgLdMStcPartHeaderInput {
   name: string;
   note?: string | null;
+}
+
+/** Ввод узла состава. */
+export interface IpgLdMStcPartMemberInput {
+  stcKey: number;
+  role?: string | null;
+  parentStc?: number | null;
+}
+
+/** Результат проверки фильтра. */
+export interface IpgLdMStcPartValidationDto {
+  ok: boolean;
+  errors: string[];
+  members?: IpgLdMStcPartMemberDto[] | null;
+}
+
+/** Боевая cost-net экрана фильтра. */
+export interface MonfCostNetDto {
+  stnKey: number;
+  stnName: string;
+  stnRoot: number;
 }
 
 /** Узел loadable stCost для выбора состава / модалки домена. */
@@ -38,7 +69,14 @@ const PART_FIELDS = `
   name
   note
   created
+  loadAll
   stcKeys
+  checkEnabled
+  members {
+    stcKey
+    role
+    parentStc
+  }
 `;
 
 const IPG_LDM_STC_PARTS = gql`
@@ -81,6 +119,32 @@ const REMOVE_IPG_LDM_STC_PART_MEMBER = gql`
   }
 `;
 
+const SAVE_IPG_LDM_STC_PART_MEMBERS = gql`
+  mutation SaveIpgLdMStcPartMembers(
+    $partId: Int!
+    $loadAll: Boolean!
+    $members: [IpgLdMStcPartMemberInput!]!
+  ) {
+    saveIpgLdMStcPartMembers(partId: $partId, loadAll: $loadAll, members: $members) {
+      ${PART_FIELDS}
+    }
+  }
+`;
+
+const VALIDATE_IPG_LDM_STC_PART_MEMBERS = gql`
+  query ValidateIpgLdMStcPartMembers($members: [IpgLdMStcPartMemberInput!]!) {
+    validateIpgLdMStcPartMembers(members: $members) {
+      ok
+      errors
+      members {
+        stcKey
+        role
+        parentStc
+      }
+    }
+  }
+`;
+
 const DELETE_IPG_LDM_STC_PART = gql`
   mutation DeleteIpgLdMStcPart($id: Int!) {
     deleteIpgLdMStcPart(id: $id)
@@ -96,6 +160,16 @@ const MONF_LOADABLE_STC_COSTS = gql`
       level
       triplet
       names
+    }
+  }
+`;
+
+const MONF_COST_NET = gql`
+  query MonfCostNet {
+    monfCostNet {
+      stnKey
+      stnName
+      stnRoot
     }
   }
 `;
@@ -195,6 +269,43 @@ export async function removeIpgLdMStcPartMember(
 }
 
 /**
+ * Сохранить дерево ролей после проверки сетки.
+ */
+export async function saveIpgLdMStcPartMembers(
+  partId: number,
+  loadAll: boolean,
+  members: IpgLdMStcPartMemberInput[]
+): Promise<IpgLdMStcPartDto> {
+  try {
+    const { data } = await apolloClient.mutate({
+      mutation: SAVE_IPG_LDM_STC_PART_MEMBERS,
+      variables: { partId, loadAll, members }
+    });
+    return data.saveIpgLdMStcPartMembers as IpgLdMStcPartDto;
+  } catch (err) {
+    throw toError(err);
+  }
+}
+
+/**
+ * Проверить фильтр сложения без записи.
+ */
+export async function validateIpgLdMStcPartMembers(
+  members: IpgLdMStcPartMemberInput[]
+): Promise<IpgLdMStcPartValidationDto> {
+  try {
+    const { data } = await apolloClient.query({
+      query: VALIDATE_IPG_LDM_STC_PART_MEMBERS,
+      variables: { members },
+      fetchPolicy: 'network-only'
+    });
+    return data.validateIpgLdMStcPartMembers as IpgLdMStcPartValidationDto;
+  } catch (err) {
+    throw toError(err);
+  }
+}
+
+/**
  * Удалить профиль.
  */
 export async function deleteIpgLdMStcPart(id: number): Promise<boolean> {
@@ -210,7 +321,22 @@ export async function deleteIpgLdMStcPart(id: number): Promise<boolean> {
 }
 
 /**
- * Узлы stCost для выбора состава профиля.
+ * Боевая cost-net как у {@code _2606}.
+ */
+export async function fetchMonfCostNet(): Promise<MonfCostNetDto> {
+  try {
+    const { data } = await apolloClient.query({
+      query: MONF_COST_NET,
+      fetchPolicy: 'network-only'
+    });
+    return data.monfCostNet as MonfCostNetDto;
+  } catch (err) {
+    throw toError(err);
+  }
+}
+
+/**
+ * Узлы stCost для выбора состава фильтра.
  */
 export async function fetchMonfLoadableStCosts(
   stNetKey?: number | null
@@ -228,7 +354,7 @@ export async function fetchMonfLoadableStCosts(
 }
 
 /**
- * Сериализовать ключи в `CUSTOM:…` (или ALL при пустом).
+ * Сериализовать ключи в `CUSTOM:…` (или ALL при пустом). Устарело: сессия хранит PART:id.
  */
 export function serializePartStcFilter(stcKeys: number[]): string {
   const unique = [...new Set(stcKeys.filter((k) => k > 0))].sort((a, b) => a - b);
@@ -250,4 +376,11 @@ export function parseCustomStcFilter(raw: string | null | undefined): number[] {
     .split(',')
     .map((s) => Number(s.trim()))
     .filter((n) => Number.isFinite(n) && n > 0);
+}
+
+/**
+ * Ссылка сессии на именованный профиль.
+ */
+export function serializePartRef(partId: number): string {
+  return `PART:${partId}`;
 }

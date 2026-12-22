@@ -60,7 +60,7 @@ class MonfAggBlocksLogTest {
         assertTrue(html.contains("только в «агент»: 3"));
         assertTrue(html.contains("только в схемах: 2"));
         assertTrue(html.contains("В объединении статей: 9"));
-        assertTrue(html.contains("Профиль статей:"));
+        assertTrue(html.contains("Фильтр статей:"));
         assertTrue(html.contains("окно №"));
         assertFalse(html.contains("∪"));
         assertFalse(html.contains("stamped="));
