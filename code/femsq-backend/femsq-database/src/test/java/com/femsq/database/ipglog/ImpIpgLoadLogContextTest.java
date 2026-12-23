@@ -113,12 +113,53 @@ class ImpIpgLoadLogContextTest {
         assertTrue(html.contains("t="));
         // L0 summary содержит дату старта рядом с заголовком
         assertTrue(html.contains("1. Разбор · smoke · <span class=\"femsq-log-ts\">"));
-        // L1 summary без даты старта
-        assertTrue(html.contains("Файл</summary>"));
+        // L1 summary без даты старта, со структурным номером
+        assertTrue(html.contains("1.1 · Файл</summary>"));
         assertFalse(html.contains("Файл · <span class=\"femsq-log-ts\">"),
                 "L1 summary не должен содержать дату старта");
         assertTrue(html.contains("Файл найден · <span class=\"femsq-log-ts\">"));
         assertTrue(html.contains("Разбор завершён · staging 10 · <span class=\"femsq-log-ts\">"));
+    }
+
+    @Test
+    void nestedSpansGetStructuralNumbersFromL0Title() {
+        ImpIpgLoadLogContext ctx = new ImpIpgLoadLogContext(4);
+        String root = ctx.beginSpan(ImpIpgLoadLogLevel.INFO, ImpIpgLoadLogScope.LOAD,
+                ImpIpgLoadLogCodes.MONF_START, "2. Подготовка · smoke");
+        String l1 = ctx.beginSpan(ImpIpgLoadLogLevel.INFO, ImpIpgLoadLogScope.PROGPREP,
+                ImpIpgLoadLogCodes.PROGPREP_START, "До сопоставления с пунктами ИП");
+        String l2 = ctx.beginSpan(ImpIpgLoadLogLevel.INFO, ImpIpgLoadLogScope.PROGPREP,
+                ImpIpgLoadLogCodes.PROGPREP_START, "Проверка блоков строек");
+        ctx.endSpan(l2, ImpIpgLoadLogLevel.SUCCESS, ImpIpgLoadLogScope.PROGPREP,
+                ImpIpgLoadLogCodes.PROGPREP_END, "проверено");
+        ctx.endSpan(l1, ImpIpgLoadLogLevel.SUCCESS, ImpIpgLoadLogScope.PROGPREP,
+                ImpIpgLoadLogCodes.PROGPREP_END, "до пунктов");
+        ctx.endSpan(root, ImpIpgLoadLogLevel.SUCCESS, ImpIpgLoadLogScope.LOAD,
+                ImpIpgLoadLogCodes.MONF_END, "итог");
+
+        assertEquals("2", ctx.spanNumber(root));
+        assertEquals("2.1", ctx.spanNumber(l1));
+        assertEquals("2.1.1", ctx.spanNumber(l2));
+        String html = ctx.buildHtmlLog();
+        assertTrue(html.contains("2.1 · До сопоставления с пунктами ИП"));
+        assertTrue(html.contains("2.1.1 · Проверка блоков строек"));
+        assertTrue(html.contains("2. Подготовка · smoke"));
+        assertFalse(html.contains("2 · 2. Подготовка"));
+    }
+
+    @Test
+    void ensureStructuralNumbersIsIdempotentOnPreservedStage() {
+        String raw = "<details open style=\"padding-left:0px\">"
+                + "<summary class=\"summary lvl-info phase-start\">"
+                + "<span class=\"badge badge-start\">+</span>1. Разбор · smoke · "
+                + "<span class=\"femsq-log-ts\">21.12.2026 13:24:04</span></summary>"
+                + "<details style=\"padding-left:16px\">"
+                + "<summary class=\"summary lvl-info \"><span class=\"badge badge-info\">СОБЫТИЕ</span>Файл</summary>"
+                + "<div class=\"row lvl-info\">путь</div></details></details>";
+        String once = ImpIpgLoadLogContext.ensureStructuralNumbers(raw);
+        String twice = ImpIpgLoadLogContext.ensureStructuralNumbers(once);
+        assertTrue(once.contains("1.1 · Файл"));
+        assertEquals(once, twice);
     }
 
     @Test

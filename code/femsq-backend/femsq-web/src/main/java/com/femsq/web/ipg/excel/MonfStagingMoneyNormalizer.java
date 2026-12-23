@@ -80,14 +80,15 @@ public final class MonfStagingMoneyNormalizer {
                 case QUANTUM_FIX -> {
                     fixed++;
                     quantum++;
-                    logLines.add(detailLine(row, axisT, "округление копейки, год не менялся"));
+                    logLines.add(detailLine(
+                            row, axisT, "округление копейки, лимит года оставлен как в файле"));
                 }
                 case AUTHOR_FIX -> {
                     author++;
                     logLines.add(detailLine(
                             row,
                             axisT,
-                            "год совпал с пунктом ИП, сумма месяцев другая; год не менялся, в запись не пойдёт"));
+                            "год совпал с пунктом ИП, сумма месяцев другая; сумма года оставлена как в файле, в запись не пойдёт"));
                 }
                 case BLOCK -> {
                     blocked++;

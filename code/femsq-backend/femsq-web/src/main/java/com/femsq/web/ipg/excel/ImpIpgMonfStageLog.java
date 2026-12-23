@@ -134,7 +134,7 @@ public final class ImpIpgMonfStageLog {
             }
             String details = byStage.get(stage);
             if (details != null && !isPlaceholder(details)) {
-                prefix.append(annotateNotUpdated(details));
+                prefix.append(ImpIpgLoadLogContext.ensureStructuralNumbers(annotateNotUpdated(details)));
             } else {
                 prefix.append(renderSkipDetailsHtml(stage, true));
             }

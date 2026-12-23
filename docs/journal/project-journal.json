@@ -3,7 +3,7 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-22"
+      "lastUpdated": "2026-12-23"
     },
     "sessions": [
       {
@@ -1461,7 +1461,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-22",
+            "lastUpdated": "2026-12-23",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1502,6 +1502,19 @@
                 "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932d-stc-filter-ui.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-610932e-all-volume-051-filter.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-6109326-agg-filter-recognize.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-6109327-verify-d7369fe.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-6109328-iblock-operator-card.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-6109329-l0-closing-hod.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093210-l1-before-ipgp.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093211-l1-after-ipgp.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093212-l2-tails.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093213-filter-name-hod.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093214-quantum-hod.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093215-year-mismatch-hod.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093216-year-wording-hod.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093-hod-catalog-audit.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-etalon-051-parse.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-etalon-051-prep.md",
                 "docs/development/notes/sql/26-1222-stcost-nm-podryad-195/README.md",
                 "docs/deployment/db-upgrade-stcost-nm-podryad-195.md",
                 "docs/project/global-problems.md",
@@ -1517,6 +1530,396 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3 оператор согласовал чтение Хода Prep (success). № log-2026-12-23-015",
+                "log-attributes": {
+                  "id": "log-2026-12-23-015",
+                  "timestamp": "2026-12-23T14:45:00Z",
+                  "level": "success",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093-operator-accept.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093-hod-catalog-audit.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Оператор: остальной «Ход» смотрел раньше, можно считать согласованным. 6.10.9.3 закрыт. Хвосты чтения остаются в 6.10.10.",
+                  "details": "Apply/Compare/014 не запускались. Excel 051 не правился. 7235 остаётся отказом блока. Коммит не делался. Next: 6.10.9.2 полный 014 или 6.10.8."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.17 сумма года оставлена как в файле (success). № log-2026-12-23-014",
+                "log-attributes": {
+                  "id": "log-2026-12-23-014",
+                  "timestamp": "2026-12-23T14:23:00Z",
+                  "level": "success",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093217-year-sum-wording-hod.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "В «Ходе» фраза действия оси года изложена как «сумма года оставлена как в файле, сумма месяцев другая».",
+                  "details": "Unit 51/51. JAR 0.1.0.426 без bump. Parse 17:16 + Prep 17:21 на эталоне 051. Apply/Compare/014 не запускались. Коммит не делался. 6.10.9.3 не закрывался."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.16 развёрнутые фразы года в 2.1.7 / 2.2.2 / 2.2.4 (success). № log-2026-12-23-013",
+                "log-attributes": {
+                  "id": "log-2026-12-23-013",
+                  "timestamp": "2026-12-23T14:09:00Z",
+                  "level": "success",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093216-year-wording-hod.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "В «Ходе» короткие «год не менялся» и «год не сошёлся» заменены развёрнутыми фразами: год оставлен как в файле, сумма месяцев другая; год не равен сумме месяцев.",
+                  "details": "Unit 51/51. JAR 0.1.0.426 без bump. Parse 17:02 + Prep 17:07 на эталоне 051. Apply/Compare/014 не запускались. Коммит не делался. 6.10.9.3 не закрывался."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.15 closing 2.1.7 «год не сошёлся» считает отказ года (success). № log-2026-12-23-012",
+                "log-attributes": {
+                  "id": "log-2026-12-23-012",
+                  "timestamp": "2026-12-23T13:51:00Z",
+                  "level": "success",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093215-year-mismatch-hod.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Closing «Хода» 2.1.7 «год не сошёлся» считает отказ года автора, как «Проблемы» 2.2.4. На эталоне 051 после Parse+Prep: год не сошёлся 1 (7235). 7235 остаётся отказом оператору.",
+                  "details": "Unit 47/47. JAR 0.1.0.426 без bump. Parse 16:41 + Prep 16:47: closing 2.1.7 и 2.2.4 пишут год не сошёлся 1; карточки 2669/7235 и список округления 3.2.14 без изменений. Apply/Compare/014 не запускались. Коммит не делался. 6.10.9.3 не закрывался."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.14 читаемое округление копейки в 2.1.7 / 2.2.2 (success). № log-2026-12-23-011",
+                "log-attributes": {
+                  "id": "log-2026-12-23-011",
+                  "timestamp": "2026-12-23T12:49:00Z",
+                  "level": "success",
+                  "effort": "0.6h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093214-quantum-hod.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "В «Ходе» 2.1.7 округление копейки пишется списком строек без «изменено строк» и I-block row. 2.2.2 выровнен тем же правилом. 7235 остаётся отказом оператору.",
+                  "details": "Unit 46/46. JAR 0.1.0.426 без bump. Parse 15:42 + Prep 15:47 на эталоне 051: округление 6 (7229–7234), карточки 2669 и 7235 без изменений. Apply/Compare/014 не запускались. Коммит не делался."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.5 эталон 051 «Подготовить»: I-block 2669+7235, двоящуры 3 (info). № log-2026-12-23-010",
+                "log-attributes": {
+                  "id": "log-2026-12-23-010",
+                  "timestamp": "2026-12-23T12:10:00Z",
+                  "level": "info",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-etalon-051-prep.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-etalon-051-parse.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "«Подготовить» на эталоне 051: дерево каталога на месте, closing «не завершена». Отказы 2669 и 7235 (2 кванта). Три двоящура слиты по ROOT; 40 статей доноров без пункта ИП.",
+                  "details": "Prep 15:08:08–15:08:41. ROOT 415, пункты 415/415. 5420 без тревоги. Apply/Compare/014 не запускались. Замечания чтения: closing 2.1.7 «год не сошёлся 0», L0 «строек 4628», 2.2.3 «не распознано»."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.4 эталон 051 2026-1214: monf9 путь и «Разобрать» 4628 (success). № log-2026-12-23-009",
+                "log-attributes": {
+                  "id": "log-2026-12-23-009",
+                  "timestamp": "2026-12-23T12:00:00Z",
+                  "level": "success",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-etalon-051-parse.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "monf 9 переключён на эталон 051 с прода 2026-1214. «Разобрать» записал 4628 строк; двоящуры на «Своде» в staging. Prep/Apply/Compare/014 не запускались.",
+                  "details": "Окна ИД 39–128 (16) и АД 130–12729 (4612). Фильтр PART:6. «Ход» L0=1. 2669 ИД строки 99/105/109. Закрытие 6.10.9.3 — после чтения оператором."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.13 имя фильтра «Хода» как на «Параметрах»; двоящуры 051 (success). № log-2026-12-23-008",
+                "log-attributes": {
+                  "id": "log-2026-12-23-008",
+                  "timestamp": "2026-12-23T11:42:00Z",
+                  "level": "success",
+                  "effort": "0.6h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093213-filter-name-hod.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093-hod-catalog-audit.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "«Ход» пишет имя фильтра как на вкладке «Параметры»: 051 закрытый 195=182+169 · сверка. Двоящуры на текущем Своде 051 отсутствуют потому что файл уже сведён.",
+                  "details": "Prep 14:40:59: 2.1.1 / 2.1.2 / 2.1.6 / L0 без «Фильтр #6». Staging mergedInto 0; лист двоящуры парсер не читает. Apply/Compare/014 не запускались. Закрытие 6.10.9.3 — после чтения оператором."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3 чеклист «Ход» Prep vs каталог на monf9 (info). № log-2026-12-23-007",
+                "log-attributes": {
+                  "id": "log-2026-12-23-007",
+                  "timestamp": "2026-12-23T10:15:00Z",
+                  "level": "info",
+                  "effort": "0.4h",
+                  "status": "in-progress",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093-hod-catalog-audit.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Чеклист Prep monf9 vs каталог §4.1 пройден. Закрытие 6.10.9.3 — после чтения «Хода» оператором. UX-хвосты в 6.10.10.",
+                  "details": "Prep 13:06: дерево 2.1/2.2, нумерация, отказ 2669, L0 «не завершена · пунктов ИП 415». Хвосты: Parse sheet=/limColumn, 2.1.4 «Зона агента: #1», каталог Apply @212. Apply/Compare/014 не запускались."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.12 хвосты L2 «Хода» 2.1.1 / 2.1.2.1 / 2.1.7 на monf9 (success). № log-2026-12-23-006",
+                "log-attributes": {
+                  "id": "log-2026-12-23-006",
+                  "timestamp": "2026-12-23T10:10:00Z",
+                  "level": "success",
+                  "effort": "0.8h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093212-l2-tails.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Хвосты L2: 2.1.1 без PART/ROOT, 2.1.2.1 без технической заметки r9–37 и слова «ключ», 2.1.7 «прошли проверку».",
+                  "details": "Prep monf9 13:06: 2.1.1 «Фильтр статей структуры затрат: Фильтр #6 · сверка суммы» и роли стройка/статья. 2.1.2.1 «строки Excel 9–37 · окно №1», статьи «Авторский надзор» (147). 2.1.7 «прошли проверку: 414», карточка 2669 на месте. Unit 43/43. UI «Ход» сверен. Apply/Compare/014 не запускались. Next: аудит 6.10.9.3."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.11 рамка L1 «Сопоставление с пунктами ИП» на monf9 (success). № log-2026-12-23-005",
+                "log-attributes": {
+                  "id": "log-2026-12-23-005",
+                  "timestamp": "2026-12-23T10:01:00Z",
+                  "level": "success",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093211-l1-after-ipgp.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Рамка L1 2.2: лист привязки внутри 2.2.1, closing WARNING, пунктов ИП на L0, счётчики 2.2.2 «с пунктом ИП» / «к записи».",
+                  "details": "Prep monf9 12:56: 2.2.1 лист «Пункт ИП на статьи блока» внутри span. 2.2.2 «С пунктом ИП: 415 · к записи: 414». Closing L1 WARNING «Сопоставление с пунктами ИП: привязано 415 из 415 · статей с пунктом 4175 · очередь сверки 0». L0 «не завершена · пунктов ИП 415» без ipgPn. Unit 39/39. UI «Ход» сверен. Apply/Compare/014 не запускались. Next: хвосты L2 · аудит 6.10.9.3."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.10 рамка L1 «До сопоставления с пунктами ИП» на monf9 (success). № log-2026-12-23-004",
+                "log-attributes": {
+                  "id": "log-2026-12-23-004",
+                  "timestamp": "2026-12-23T09:39:00Z",
+                  "level": "success",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093210-l1-before-ipgp.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Рамка L1 «До сопоставления с пунктами ИП»: заголовки 2.1.5/2.1.6 на русском, closing без жаргона, «Проблемы» без ложного B1s.",
+                  "details": "Prep monf9 12:34: L1 «До сопоставления с пунктами ИП». 2.1.5 «Границы блоков строек» 415. 2.1.6 «Статьи к записи по фильтру» Фильтр #6 · к записи 4175. Closing L1: не завершена · кодов 413 · проверка блоков 414/415. Проблемы · 1, только отказ проверки блоков. Unit 39/39. Apply/Compare/014 не запускались. Next: аудит «Хода» L1 2.2."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.9 closing «не завершена» и нумерация «Хода» на monf9 (success). № log-2026-12-23-003",
+                "log-attributes": {
+                  "id": "log-2026-12-23-003",
+                  "timestamp": "2026-12-23T09:10:00Z",
+                  "level": "success",
+                  "effort": "1.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-6109329-l0-closing-hod.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Closing «Подготовки» при рассогласованных блоках: «не завершена»; каждая стройка — вложенный блок; структурная нумерация «Хода».",
+                  "details": "Prep monf9 12:06: L0 «Подготовка не завершена · Фильтр #6 · рассогласованных блоков строек 1 · строек 415 · ipgPn 415 · сумм±0». Карточка 2.1.7.1 051-2002669. Проблемы: детали — 2.1.7. Parse 1.1 / 1.3. Unit 29/29. Apply/Compare/014 не запускались. Next: аудит «Хода» (PART «корзина 4», L1 «До сличения»)."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.8 карточка отказа I-block на monf9 (success). № log-2026-12-23-002",
+                "log-attributes": {
+                  "id": "log-2026-12-23-002",
+                  "timestamp": "2026-12-23T08:30:00Z",
+                  "level": "success",
+                  "effort": "1.4h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-6109328-iblock-operator-card.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Карточка отказа I-block: стандартная ошибка, строки Excel пустого родителя, без ложного «Всего 0».",
+                  "details": "Prep monf9: I-block 414/415. 051-2002669 ИД Excel 99: родитель 233 строка 106 сумма 0, логистика 167 строка 109 сумма 3, Всего 3. 051-2005420 без тревоги. Unit MonfBlockIdentityGateTest 13. Apply/Compare/014 не запускались. Next: L0 closing · аудит «Хода»."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.9.3.2.7 проверка коммита d7369fe на noM6 (success). № log-2026-12-23-001",
+                "log-attributes": {
+                  "id": "log-2026-12-23-001",
+                  "timestamp": "2026-12-23T07:52:00Z",
+                  "level": "success",
+                  "effort": "0.6h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-6109327-verify-d7369fe.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1222-c2-ldm-6109326-agg-filter-recognize.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Проверены результаты коммита d7369fe на FishEye_prod_noM6 без повторного Prep. Дефектов кода нет.",
+                  "details": "Каталог: имя «Подрядные работы» на 195, сироты 0, дерево 78. Фильтр #6 ⊆ AGG 29 ключей. Блоки: 212=195+172+187 и 195=182+169 на всех 415/237. 195 без 182 — 051-2005420, 195=169. I-block 414/415, отказ 051-2002669 excel 99. Unit 26/26. Apply/Compare/014 не запускались. Next: L0 closing · аудит «Хода»."
+                }
+              }
+            },
             {
               "log": {
                 "displayName": "C2 6.10.9.3.2.6 имя Подрядные работы → 195, фильтр #6, Распознать + Prep (success). № log-2026-12-22-010",

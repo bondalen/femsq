@@ -11,11 +11,36 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Сверка закрытого фильтра сложения: родитель ≟ Σ слагаемых (C2 §6.10.9.3.2c).
+ * Сверка закрытого фильтра сложения: родитель ≟ Σ слагаемых (C2 §6.10.9.3.2c / .3.2.8).
  */
 public final class MonfStcAddCheck {
 
     private MonfStcAddCheck() {
+    }
+
+    /** Вид рассогласования суммы статей. */
+    public enum FailKind {
+        /** Слагаемые не равны родителю. */
+        SUM,
+        /** «Кроме того» больше родителя. */
+        INCLUSIVE
+    }
+
+    /**
+     * Одно рассогласование внутри блока.
+     *
+     * @param kind      SUM или INCLUSIVE
+     * @param parentStc родитель
+     * @param childStc  слагаемое / «кроме того»; 0 для SUM
+     * @param parentAmt сумма родителя
+     * @param otherAmt  сумма слагаемых или «кроме того»
+     */
+    public record Fail(
+            FailKind kind,
+            int parentStc,
+            int childStc,
+            BigDecimal parentAmt,
+            BigDecimal otherAmt) {
     }
 
     /**
@@ -24,10 +49,11 @@ public final class MonfStcAddCheck {
      * @param ok        проход (включая Q)
      * @param hard      A-hard
      * @param kind      класс AggAxis
-     * @param parentAmt сумма родителя
-     * @param partsAmt  сумма слагаемых
+     * @param parentAmt сумма родителя корня (не подменяется inclusive)
+     * @param partsAmt  сумма слагаемых корня
      * @param delta     δ до согласования
-     * @param lines     пояснения оператору
+     * @param lines     пояснения
+     * @param fails     структурированные отказы для карточки
      */
     public record Outcome(
             boolean ok,
@@ -36,7 +62,8 @@ public final class MonfStcAddCheck {
             BigDecimal parentAmt,
             BigDecimal partsAmt,
             BigDecimal delta,
-            List<String> lines) {
+            List<String> lines,
+            List<Fail> fails) {
     }
 
     /**
@@ -53,34 +80,59 @@ public final class MonfStcAddCheck {
         Objects.requireNonNull(filter, "filter");
         Objects.requireNonNull(amounts, "amounts");
         List<String> lines = new ArrayList<>();
-        Outcome worst = checkParent(filter, MonfStcFilterProfile.ROOT_STC, rootAmt, amounts, names, lines);
+        List<Fail> fails = new ArrayList<>();
+        Outcome worst = checkParent(
+                filter, MonfStcFilterProfile.ROOT_STC, rootAmt, amounts, names, lines, fails);
         for (Integer parent : filter.closedParents()) {
             if (parent == null || parent == MonfStcFilterProfile.ROOT_STC) {
                 continue;
             }
             Outcome nested = checkParent(
-                    filter, parent, amounts.get(parent), amounts, names, lines);
+                    filter, parent, amounts.get(parent), amounts, names, lines, fails);
             worst = worse(worst, nested);
         }
+        BigDecimal rootParent = nz(rootAmt);
+        BigDecimal rootParts = sumSummands(filter, MonfStcFilterProfile.ROOT_STC, amounts);
         for (Integer parent : parentsWithInclusive(filter)) {
             for (MonfStcFilterProfile.Member inc : filter.inclusiveOf(parent)) {
                 BigDecimal child = nz(amounts.get(inc.stcKey()));
                 BigDecimal parentAmt = parent == MonfStcFilterProfile.ROOT_STC
-                        ? nz(rootAmt)
+                        ? rootParent
                         : nz(amounts.get(parent));
                 if (child.compareTo(parentAmt) > 0
                         && child.subtract(parentAmt).compareTo(FemsqMoney.EPS_Q_MLN) > 0) {
                     lines.add("«Кроме того» " + label(inc.stcKey(), names) + " " + fmt(child)
-                            + " больше родителя " + parent + " " + fmt(parentAmt));
+                            + " больше родителя " + label(parent, names) + " " + fmt(parentAmt));
+                    fails.add(new Fail(
+                            FailKind.INCLUSIVE, parent, inc.stcKey(), parentAmt, child));
                     worst = new Outcome(
-                            false, true, AggAxisKind.BLOCK, parentAmt, child,
-                            child.subtract(parentAmt), List.copyOf(lines));
+                            false,
+                            true,
+                            AggAxisKind.BLOCK,
+                            rootParent,
+                            rootParts,
+                            child.subtract(parentAmt),
+                            List.copyOf(lines),
+                            List.copyOf(fails));
                 }
             }
         }
+        boolean inclusiveFail = fails.stream().anyMatch(f -> f.kind() == FailKind.INCLUSIVE);
         return new Outcome(
-                worst.ok(), worst.hard(), worst.kind(), worst.parentAmt(), worst.partsAmt(),
-                worst.delta(), List.copyOf(lines));
+                worst.ok() && !inclusiveFail,
+                worst.hard() || inclusiveFail,
+                inclusiveFail ? AggAxisKind.BLOCK : worst.kind(),
+                rootParent,
+                rootParts,
+                inclusiveFail
+                        ? fails.stream()
+                                .filter(f -> f.kind() == FailKind.INCLUSIVE)
+                                .map(f -> f.otherAmt().subtract(f.parentAmt()))
+                                .findFirst()
+                                .orElse(worst.delta())
+                        : worst.delta(),
+                List.copyOf(lines),
+                List.copyOf(fails));
     }
 
     /**
@@ -101,11 +153,13 @@ public final class MonfStcAddCheck {
             BigDecimal parentAmt,
             Map<Integer, BigDecimal> amounts,
             Map<Integer, String> names,
-            List<String> lines) {
+            List<String> lines,
+            List<Fail> fails) {
         List<MonfStcFilterProfile.Member> sums = filter.summandsOf(parentStc);
         if (sums.isEmpty()) {
             return new Outcome(
-                    true, false, AggAxisKind.OK, nz(parentAmt), BigDecimal.ZERO, BigDecimal.ZERO, List.of());
+                    true, false, AggAxisKind.OK, nz(parentAmt), BigDecimal.ZERO, BigDecimal.ZERO,
+                    List.of(), List.of());
         }
         BigDecimal parts = sumSummands(filter, parentStc, amounts);
         AggAxisResult axis = AggAxis.reconcileMln(
@@ -117,6 +171,7 @@ public final class MonfStcAddCheck {
                     ? "Всего"
                     : label(parentStc, names);
             lines.add(parentLabel + " " + fmt(parentAmt) + " ≠ сумма слагаемых фильтра " + fmt(parts));
+            fails.add(new Fail(FailKind.SUM, parentStc, 0, nz(parentAmt), parts));
             if (parentStc == MonfStcFilterProfile.ROOT_STC) {
                 MonfStcFilterProfile.Member work = workSummand(filter);
                 if (work != null) {
@@ -141,7 +196,8 @@ public final class MonfStcAddCheck {
             }
         }
         return new Outcome(
-                ok, hard, axis.kind(), nz(parentAmt), parts, axis.deltaBefore(), List.copyOf(lines));
+                ok, hard, axis.kind(), nz(parentAmt), parts, axis.deltaBefore(),
+                List.copyOf(lines), List.copyOf(fails));
     }
 
     private static Outcome worse(Outcome a, Outcome b) {
@@ -183,7 +239,7 @@ public final class MonfStcAddCheck {
         return parents;
     }
 
-    private static String label(int stc, Map<Integer, String> names) {
+    static String label(int stc, Map<Integer, String> names) {
         String nm = names == null ? null : names.get(stc);
         if (nm == null || nm.isBlank()) {
             return String.valueOf(stc);

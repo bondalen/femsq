@@ -34,8 +34,8 @@ public final class MonfAggCostStructureCheck {
      *
      * @param rows       AggRow после корректировки gridStatus (+ синтетика HOLE)
      * @param holeKeys   дыры (ожидались ∈ scope)
-     * @param extraKeys  SHALLOWER/DEEPER-кандидаты (родитель ∉ AGG)
-     * @param compatible дыры и лишнее/side пусты, без DUP
+     * @param extraKeys  SHALLOWER: родитель ∈ фильтра, но нет в AGG
+     * @param compatible дыры и лишнее пусты, без DUP; DEEPER — мягкие, не ломают совместимость
      * @param logLines   WARN/INFO для «Ход»
      */
     public record Result(
@@ -109,40 +109,11 @@ public final class MonfAggCostStructureCheck {
         }
 
         Set<Integer> extras = new LinkedHashSet<>();
-        for (Integer key : found) {
-            Integer parent = parentByChild.get(key);
-            if (parent == null || found.contains(parent)) {
-                continue;
-            }
-            // TRIPLET/CUSTOM: «лишнее» только если родитель ∈ filter, но его нет в AGG.
-            // ALL: любой отсутствующий родитель в DAG.
-            if (scoped) {
-                if (scope.contains(parent)) {
-                    extras.add(key);
-                }
-            } else {
-                extras.add(key);
-            }
-        }
-
-        List<String> log = new ArrayList<>();
+        Set<Integer> deeper = new LinkedHashSet<>();
         Set<Integer> dups = new LinkedHashSet<>();
         for (Map.Entry<Integer, Integer> e : stcCount.entrySet()) {
             if (e.getValue() != null && e.getValue() > 1) {
                 dups.add(e.getKey());
-            }
-        }
-        if (holes.isEmpty() && extras.isEmpty() && dups.isEmpty()) {
-            log.add("B1s: структура совместима · сопоставлено: " + found.size());
-        } else {
-            if (!holes.isEmpty()) {
-                log.add("B1s дыры: " + joinKeys(holes));
-            }
-            if (!extras.isEmpty()) {
-                log.add("B1s лишнее (родитель ∉ AGG): " + joinKeys(extras));
-            }
-            if (!dups.isEmpty()) {
-                log.add("B1s дубли stcKey: " + joinKeys(dups));
             }
         }
 
@@ -163,7 +134,7 @@ public final class MonfAggCostStructureCheck {
                     grid = MonfAggCostStamp.GRID_MATCH;
                 } else if (hasAncestorInFound(stc, found, parentByChild)) {
                     grid = MonfAggCostStamp.GRID_DEEPER;
-                    extras.add(stc);
+                    deeper.add(stc);
                 } else if (!scoped || scope.contains(parent)) {
                     // ALL или родитель ∈ filter, но отсутствует в AGG
                     grid = MonfAggCostStamp.GRID_SHALLOWER;
@@ -178,6 +149,23 @@ public final class MonfAggCostStructureCheck {
             } else {
                 out.add(copyWithGrid(row, grid));
             }
+        }
+
+        List<String> log = new ArrayList<>();
+        boolean compatible = holes.isEmpty() && extras.isEmpty() && dups.isEmpty();
+        if (!holes.isEmpty()) {
+            log.add("дыры: " + joinKeys(holes));
+        }
+        if (!extras.isEmpty()) {
+            log.add("лишнее (родитель ∉ AGG): " + joinKeys(extras));
+        }
+        if (!dups.isEmpty()) {
+            log.add("дубли stcKey: " + joinKeys(dups));
+        }
+        if (compatible && !deeper.isEmpty()) {
+            log.add("мягкие замечания по пути структуры: " + deeper.size());
+        } else if (compatible) {
+            log.add("структура совместима · сопоставлено: " + found.size());
         }
 
         if (holeAggKey != null) {
@@ -199,7 +187,6 @@ public final class MonfAggCostStructureCheck {
             }
         }
 
-        boolean compatible = holes.isEmpty() && extras.isEmpty() && dups.isEmpty();
         return new Result(
                 List.copyOf(out),
                 Set.copyOf(holes),

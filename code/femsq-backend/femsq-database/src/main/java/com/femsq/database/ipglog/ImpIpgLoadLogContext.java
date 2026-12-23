@@ -10,6 +10,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Контекст структурированного лога загрузки годовой ИП (C2 §3.5.4).
@@ -94,10 +96,20 @@ public class ImpIpgLoadLogContext {
 
     private static final String HTML_PREFIX = ROOT_OPEN + STYLE_BLOCK;
 
+    /** Номер L0 в заголовке: {@code 2. Подготовка}. */
+    private static final Pattern L0_NUMBER = Pattern.compile("^(\\d+)\\.\\s");
+
+    /** Уже проставленный вложенный номер: {@code 2.1.7 · }. */
+    private static final Pattern NESTED_NUMBER = Pattern.compile("^\\d+(?:\\.\\d+)+\\s·\\s");
+
+    private static final String ROOT_PARENT = "";
+
     private final long loadKey;
     private final List<ImpIpgLoadLogEntry> entries = new ArrayList<>();
     private final AtomicLong spanSeq = new AtomicLong(0);
     private final List<String> spanStack = new ArrayList<>();
+    private final Map<String, Integer> spanSiblingSeq = new HashMap<>();
+    private final Map<String, String> spanNumbers = new HashMap<>();
 
     /**
      * @param loadKey ключ сессии {@code impIpgLoad} (для диагностики)
@@ -210,10 +222,25 @@ public class ImpIpgLoadLogContext {
             String messageHtml,
             Map<String, String> meta) {
         String spanId = "s" + spanSeq.incrementAndGet();
+        String parent = currentSpanId();
+        assignSpanNumber(spanId, parent, messageHtml);
         entries.add(new ImpIpgLoadLogEntry(
-                Instant.now(), level, scope, spanId, currentSpanId(), code, messageHtml, meta));
+                Instant.now(), level, scope, spanId, parent, code, messageHtml, meta));
         spanStack.add(spanId);
         return spanId;
+    }
+
+    /**
+     * Структурный номер span-а ({@code 2}, {@code 2.1.7}) для ссылок из «Проблемы».
+     *
+     * @param spanId идентификатор {@link #beginSpan}
+     * @return номер или {@code null}, если span неизвестен
+     */
+    public String spanNumber(String spanId) {
+        if (spanId == null || spanId.isBlank()) {
+            return null;
+        }
+        return spanNumbers.get(spanId);
     }
 
     /** Краткая форма {@link #beginSpan} без метаданных. */
@@ -411,6 +438,7 @@ public class ImpIpgLoadLogContext {
         ImpIpgLoadLogEntry anchor = span.anchor;
         boolean open = isOpenByDefault(anchor) || span.containsWarningOrError;
         String title = nullToEmpty(anchor.messageHtml()).trim();
+        title = prefixNestedNumber(title, spanNumbers.get(anchor.spanId()));
         // A3: старт только на L0 (scope LOAD); L1+ — без даты в summary.
         if (isL0Span(anchor)) {
             title = appendTsMark(title, anchor.timestamp());
@@ -608,5 +636,196 @@ public class ImpIpgLoadLogContext {
 
     private static boolean isWarningOrError(ImpIpgLoadLogLevel level) {
         return level == ImpIpgLoadLogLevel.WARNING || level == ImpIpgLoadLogLevel.ERROR;
+    }
+
+    /**
+     * Назначает структурный номер: L0 берёт цифру из заголовка {@code 2. …},
+     * вложенный span — номер родителя и порядковый номер среди соседних блоков.
+     */
+    private void assignSpanNumber(String spanId, String parentSpanId, String messageHtml) {
+        String parentKey = parentSpanId == null || parentSpanId.isBlank() ? ROOT_PARENT : parentSpanId;
+        int index = spanSiblingSeq.merge(parentKey, 1, Integer::sum);
+        String number;
+        if (parentSpanId == null || parentSpanId.isBlank()) {
+            Matcher l0 = L0_NUMBER.matcher(nullToEmpty(messageHtml).trim());
+            number = l0.find() ? l0.group(1) : String.valueOf(index);
+        } else {
+            String parentNumber = spanNumbers.get(parentSpanId);
+            number = parentNumber == null || parentNumber.isBlank()
+                    ? String.valueOf(index)
+                    : parentNumber + "." + index;
+        }
+        spanNumbers.put(spanId, number);
+    }
+
+    /**
+     * Вложенный заголовок: {@code 2.1.7 · Проверка блоков строек}. L0 не дублирует номер.
+     */
+    static String prefixNestedNumber(String title, String number) {
+        String base = title == null ? "" : title;
+        if (number == null || number.isBlank() || !number.contains(".")) {
+            return base;
+        }
+        if (base.startsWith(number + " · ") || NESTED_NUMBER.matcher(base).find()) {
+            return base;
+        }
+        return number + " · " + base;
+    }
+
+    /**
+     * Проставляет вложенные номера в уже собранный HTML этапа (сохранённый L0 «не обновлялся»).
+     * Повторный вызов безопасен.
+     *
+     * @param detailsHtml один верхнеуровневый {@code <details>} этапа
+     * @return HTML с номерами вида {@code 1.2 · Файл}
+     */
+    public static String ensureStructuralNumbers(String detailsHtml) {
+        if (detailsHtml == null || detailsHtml.isBlank()) {
+            return detailsHtml == null ? "" : detailsHtml;
+        }
+        String l0 = extractL0Number(detailsHtml);
+        if (l0 == null || l0.isBlank()) {
+            return detailsHtml;
+        }
+        return numberDetailsBlock(detailsHtml, l0, true);
+    }
+
+    private static String extractL0Number(String detailsHtml) {
+        String title = summaryPlainTitle(detailsHtml);
+        Matcher m = L0_NUMBER.matcher(title);
+        return m.find() ? m.group(1) : null;
+    }
+
+    private static String summaryPlainTitle(String detailsHtml) {
+        int summaryStart = detailsHtml.indexOf("<summary");
+        int summaryEnd = detailsHtml.indexOf("</summary>");
+        if (summaryStart < 0 || summaryEnd < summaryStart) {
+            return "";
+        }
+        int tagEnd = detailsHtml.indexOf('>', summaryStart);
+        if (tagEnd < 0 || tagEnd >= summaryEnd) {
+            return "";
+        }
+        String plain = detailsHtml.substring(tagEnd + 1, summaryEnd).replaceAll("<[^>]+>", "").trim();
+        if (plain.startsWith("+") || plain.startsWith("\u2212") || plain.startsWith("-")) {
+            plain = plain.substring(1).trim();
+        }
+        return plain;
+    }
+
+    /**
+     * Нумерует один {@code details}: сам блок (если не L0) и прямых потомков-блоков.
+     */
+    private static String numberDetailsBlock(String detailsHtml, String number, boolean l0) {
+        String numbered = l0 ? detailsHtml : prefixDetailsSummary(detailsHtml, number);
+        int summaryEnd = numbered.indexOf("</summary>");
+        if (summaryEnd < 0) {
+            return numbered;
+        }
+        int bodyStart = summaryEnd + "</summary>".length();
+        int close = numbered.lastIndexOf("</details>");
+        if (close < bodyStart) {
+            return numbered;
+        }
+        String body = numbered.substring(bodyStart, close);
+        String numberedBody = numberChildDetails(body, number);
+        return numbered.substring(0, bodyStart) + numberedBody + numbered.substring(close);
+    }
+
+    private static String prefixDetailsSummary(String detailsHtml, String number) {
+        int summaryStart = detailsHtml.indexOf("<summary");
+        int summaryEnd = detailsHtml.indexOf("</summary>");
+        if (summaryStart < 0 || summaryEnd < summaryStart) {
+            return detailsHtml;
+        }
+        String summary = detailsHtml.substring(summaryStart, summaryEnd);
+        int badgeEnd = summary.indexOf("</span>");
+        int insertAt;
+        String after;
+        if (badgeEnd >= 0) {
+            insertAt = summaryStart + badgeEnd + "</span>".length();
+            after = detailsHtml.substring(insertAt, summaryEnd);
+        } else {
+            int tagEnd = detailsHtml.indexOf('>', summaryStart);
+            insertAt = tagEnd + 1;
+            after = detailsHtml.substring(insertAt, summaryEnd);
+        }
+        String plain = after.replaceAll("<[^>]+>", "").trim();
+        if (plain.startsWith("+") || plain.startsWith("\u2212") || plain.startsWith("-")) {
+            plain = plain.substring(1).trim();
+        }
+        if (plain.startsWith(number + " · ") || NESTED_NUMBER.matcher(plain).find()) {
+            return detailsHtml;
+        }
+        return detailsHtml.substring(0, insertAt) + number + " · " + detailsHtml.substring(insertAt);
+    }
+
+    private static String numberChildDetails(String body, String parentNumber) {
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        int child = 0;
+        int n = body.length();
+        while (i < n) {
+            int start = indexOfDetailsTag(body, i);
+            if (start < 0) {
+                out.append(body.substring(i));
+                break;
+            }
+            out.append(body, i, start);
+            int end = endOfDetails(body, start);
+            if (end < 0) {
+                out.append(body.substring(start));
+                break;
+            }
+            child++;
+            String childHtml = body.substring(start, end);
+            out.append(numberDetailsBlock(childHtml, parentNumber + "." + child, false));
+            i = end;
+        }
+        return out.toString();
+    }
+
+    private static int endOfDetails(String html, int start) {
+        int depth = 0;
+        int p = start;
+        int n = html.length();
+        while (p < n) {
+            int open = indexOfDetailsTag(html, p);
+            int close = html.indexOf("</details>", p);
+            if (close < 0) {
+                return -1;
+            }
+            if (open >= 0 && open < close) {
+                depth++;
+                p = open + 8;
+            } else {
+                depth--;
+                p = close + "</details>".length();
+                if (depth == 0) {
+                    return p;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static int indexOfDetailsTag(String html, int from) {
+        int p = from;
+        while (p < html.length()) {
+            int at = html.indexOf("<details", p);
+            if (at < 0) {
+                return -1;
+            }
+            int after = at + 8;
+            if (after >= html.length()) {
+                return at;
+            }
+            char c = html.charAt(after);
+            if (c == '>' || Character.isWhitespace(c)) {
+                return at;
+            }
+            p = after;
+        }
+        return -1;
     }
 }

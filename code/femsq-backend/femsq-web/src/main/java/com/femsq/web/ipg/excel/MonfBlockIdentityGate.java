@@ -46,15 +46,36 @@ public final class MonfBlockIdentityGate {
             int cOk,
             int cSkipped,
             boolean sumCheckPerformed,
-            List<String> logLines) {
+            List<String> logLines,
+            List<FailCard> failCards) {
+    }
+
+    /**
+     * Карточка отказа одной стройки для вложенного блока «Хода».
+     *
+     * @param title заголовок: код · схема · строка Excel · вид
+     * @param lines тело карточки
+     */
+    public record FailCard(String title, List<String> lines) {
     }
 
     /**
      * Проверяет каждый ROOT с границами блока: ось T; ось C к Σ COST∈filter при checkable.
      */
     public static Result evaluate(List<ImpIpgLoadMonfRow> input, MonfStcFilterProfile profile) {
+        return evaluate(input, profile, MonfBlockHodContext.empty());
+    }
+
+    /**
+     * Как {@link #evaluate(List, MonfStcFilterProfile)} с контекстом карточки оператора.
+     */
+    public static Result evaluate(
+            List<ImpIpgLoadMonfRow> input,
+            MonfStcFilterProfile profile,
+            MonfBlockHodContext hod) {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(profile, "profile");
+        MonfBlockHodContext ctx = hod == null ? MonfBlockHodContext.empty() : hod;
 
         Map<Integer, ImpIpgLoadMonfRow> byKey = new LinkedHashMap<>();
         for (ImpIpgLoadMonfRow row : input) {
@@ -74,6 +95,7 @@ public final class MonfBlockIdentityGate {
         int cOk = 0;
         int cSkipped = 0;
         List<String> log = new ArrayList<>();
+        List<FailCard> failCards = new ArrayList<>();
         Set<Integer> identified = new HashSet<>();
         boolean sumCheck = profile.checkEnabled();
         if (!sumCheck) {
@@ -106,25 +128,30 @@ public final class MonfBlockIdentityGate {
                 case QUANTUM_FIX -> {
                     tQuantum++;
                     tPass = true;
-                    log.add(line(root, "T", axisT.logCode(), axisT.deltaBefore()));
+                    log.add(quantumYearMonthsLine(root, axisT.deltaBefore()));
                 }
                 case AUTHOR_FIX -> {
                     tAuthor++;
                     tPass = false;
                     blockHard = true;
-                    log.add(line(root, "T", axisT.logCode(), axisT.deltaBefore())
-                            + " · год не менялся, чтобы сохранить сверку с пунктом ИП");
+                    appendCard(log, failCards, root, ctx, "год не равен сумме месяцев",
+                            yearMonthsDetail(root, axisT),
+                            "Согласуйте лимит года с суммой месяцев в файле. Год не менялся, чтобы сохранить сверку с пунктом ИП.");
                 }
                 case BLOCK -> {
                     tBlocked++;
                     tPass = false;
                     blockHard = true;
-                    log.add(line(root, "T", "AGG_BLOCK", axisT.deltaBefore()));
+                    appendCard(log, failCards, root, ctx, "год не равен сумме месяцев",
+                            yearMonthsDetail(root, axisT),
+                            "Согласуйте лимит года с суммой месяцев в файле.");
                 }
                 case STRUCT -> {
                     tStruct++;
                     tPass = false;
-                    log.add(line(root, "T", "AGG_STRUCT", axisT.deltaBefore()));
+                    appendCard(log, failCards, root, ctx, "год не равен сумме месяцев",
+                            List.of("Нет разбивки месяцев при заданном годе"),
+                            "Заполните месяцы в файле либо обнулите год.");
                 }
                 case OK -> {
                     tOk++;
@@ -146,15 +173,15 @@ public final class MonfBlockIdentityGate {
                         quartersOf(updated),
                         monthsOf(updated),
                         true);
-                log.add("Стройка " + (root.iilmrCode() == null ? "" : root.iilmrCode())
-                        + " · строка Excel " + root.iilmrExcelRow()
-                        + " · ключ статьи повторён в блоке: " + dups);
+                appendCard(log, failCards, root, ctx, "повтор ключа статьи",
+                        dupDetails(input, root, dups, ctx),
+                        "Оставьте в блоке одну строку каждой статьи.");
             } else if (!sumCheck) {
                 cSkipped++;
                 cPass = true;
             } else {
                 Map<Integer, BigDecimal> amounts = firstRowAmounts(input, root);
-                Map<Integer, String> names = firstRowNames(input, root);
+                Map<Integer, String> names = articleNames(input, root, ctx);
                 MonfStcAddCheck.Outcome outcome = MonfStcAddCheck.checkRoot(
                         profile, updated.iilmrLimYear(), amounts, names);
                 AggAxisKind kind = outcome.kind();
@@ -169,10 +196,9 @@ public final class MonfBlockIdentityGate {
                         cAuthor++;
                         cPass = false;
                         blockHard = true;
-                        log.add(blockLine(root, outcome) + " · год не менялся");
-                        for (String extra : outcome.lines()) {
-                            log.add(extra);
-                        }
+                        appendCard(log, failCards, root, ctx, failKindRu(outcome),
+                                failDetails(input, root, profile, outcome, names, ctx),
+                                "Исправьте суммы в файле. Год не менялся. Приложение суммы не подставляет.");
                     }
                     case BLOCK -> {
                         cBlocked++;
@@ -184,15 +210,16 @@ public final class MonfBlockIdentityGate {
                                 quartersOf(updated),
                                 monthsOf(updated),
                                 true);
-                        log.add(blockLine(root, outcome));
-                        for (String extra : outcome.lines()) {
-                            log.add(extra);
-                        }
+                        appendCard(log, failCards, root, ctx, failKindRu(outcome),
+                                failDetails(input, root, profile, outcome, names, ctx),
+                                operatorAction(outcome));
                     }
                     case STRUCT -> {
                         cStruct++;
                         cPass = false;
-                        log.add(blockLine(root, outcome));
+                        appendCard(log, failCards, root, ctx, "нет разбивки сумм",
+                                failDetails(input, root, profile, outcome, names, ctx),
+                                "Заполните суммы статей в файле. Приложение суммы не подставляет.");
                     }
                     case OK -> {
                         cOk++;
@@ -233,7 +260,8 @@ public final class MonfBlockIdentityGate {
                 cOk,
                 cSkipped,
                 sumCheck,
-                List.copyOf(log));
+                List.copyOf(log),
+                List.copyOf(failCards));
     }
 
     /**
@@ -257,6 +285,230 @@ public final class MonfBlockIdentityGate {
             names.put(e.getKey(), e.getValue().iilmrName());
         }
         return names;
+    }
+
+    /**
+     * Имена статей: staging, пустые строки Excel, справочник.
+     */
+    static Map<Integer, String> articleNames(
+            List<ImpIpgLoadMonfRow> input, ImpIpgLoadMonfRow root, MonfBlockHodContext ctx) {
+        Map<Integer, String> names = firstRowNames(input, root);
+        if (ctx != null) {
+            for (MonfSkippedCostRow skip : skippedInBlock(root, ctx)) {
+                names.putIfAbsent(skip.stcKey(), skip.name());
+            }
+            for (Map.Entry<Integer, String> e : ctx.catalogNames().entrySet()) {
+                names.putIfAbsent(e.getKey(), e.getValue());
+            }
+        }
+        return names;
+    }
+
+    private static List<MonfSkippedCostRow> skippedInBlock(
+            ImpIpgLoadMonfRow root, MonfBlockHodContext ctx) {
+        if (ctx == null || root.iilmrBlockStart() == null || root.iilmrBlockEnd() == null) {
+            return List.of();
+        }
+        List<MonfSkippedCostRow> out = new ArrayList<>();
+        for (MonfSkippedCostRow skip : ctx.skipped()) {
+            if (skip.excelRow() >= root.iilmrBlockStart() && skip.excelRow() <= root.iilmrBlockEnd()) {
+                out.add(skip);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Строка Excel статьи: staging, иначе пустая строка того же блока.
+     */
+    static Integer articleExcelRow(
+            List<ImpIpgLoadMonfRow> input,
+            ImpIpgLoadMonfRow root,
+            int stcKey,
+            MonfBlockHodContext ctx) {
+        ImpIpgLoadMonfRow row = firstRows(input, root).get(stcKey);
+        if (row != null) {
+            return row.iilmrExcelRow();
+        }
+        for (MonfSkippedCostRow skip : skippedInBlock(root, ctx)) {
+            if (skip.stcKey() == stcKey) {
+                return skip.excelRow();
+            }
+        }
+        return null;
+    }
+
+    private static void appendCard(
+            List<String> log,
+            List<FailCard> failCards,
+            ImpIpgLoadMonfRow root,
+            MonfBlockHodContext ctx,
+            String kind,
+            List<String> details,
+            String action) {
+        String code = root.iilmrCode() == null ? "" : root.iilmrCode();
+        String scheme = "—";
+        if (ctx != null) {
+            String nm = ctx.schemeBySh().get(root.iilmrSh());
+            if (nm != null && !nm.isBlank()) {
+                scheme = nm.trim();
+            }
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add("Рассогласованность сумм в блоке стройки");
+        lines.add("Стройка " + code + " · схема " + scheme + " · строка Excel " + root.iilmrExcelRow());
+        lines.add("Вид: " + kind);
+        if (details != null) {
+            lines.addAll(details);
+        }
+        lines.add("Блок в запись не идёт.");
+        lines.add("Действие: " + action);
+        log.addAll(lines);
+        String title = code + " · схема " + scheme
+                + " · строка Excel " + root.iilmrExcelRow()
+                + " · " + kind;
+        failCards.add(new FailCard(title, List.copyOf(lines)));
+    }
+
+    private static String failKindRu(MonfStcAddCheck.Outcome outcome) {
+        boolean sum = false;
+        boolean inc = false;
+        if (outcome.fails() != null) {
+            for (MonfStcAddCheck.Fail f : outcome.fails()) {
+                if (f.kind() == MonfStcAddCheck.FailKind.SUM) {
+                    sum = true;
+                } else if (f.kind() == MonfStcAddCheck.FailKind.INCLUSIVE) {
+                    inc = true;
+                }
+            }
+        }
+        if (inc && sum) {
+            return "слагаемые не равны родителю и «кроме того» больше родителя";
+        }
+        if (inc) {
+            return "«кроме того» больше родителя";
+        }
+        if (sum) {
+            return "слагаемые не равны родителю";
+        }
+        return "сумма статей не сошлась";
+    }
+
+    private static String operatorAction(MonfStcAddCheck.Outcome outcome) {
+        boolean inc = outcome.fails() != null && outcome.fails().stream()
+                .anyMatch(f -> f.kind() == MonfStcAddCheck.FailKind.INCLUSIVE);
+        boolean sum = outcome.fails() != null && outcome.fails().stream()
+                .anyMatch(f -> f.kind() == MonfStcAddCheck.FailKind.SUM);
+        if (inc && !sum) {
+            return "Внесите сумму родителя и месяцы либо согласуйте «кроме того» с родителем. "
+                    + "Приложение суммы не подставляет.";
+        }
+        return "Исправьте суммы в файле так, чтобы слагаемые сошлись с родителем. "
+                + "Приложение суммы не подставляет.";
+    }
+
+    private static List<String> failDetails(
+            List<ImpIpgLoadMonfRow> input,
+            ImpIpgLoadMonfRow root,
+            MonfStcFilterProfile profile,
+            MonfStcAddCheck.Outcome outcome,
+            Map<Integer, String> names,
+            MonfBlockHodContext ctx) {
+        List<String> details = new ArrayList<>();
+        details.add("Всего " + MonfStcAddCheck.fmt(root.iilmrLimYear())
+                + " · слагаемые корня " + MonfStcAddCheck.fmt(outcome.partsAmt()));
+        if (outcome.fails() == null) {
+            return details;
+        }
+        for (MonfStcAddCheck.Fail fail : outcome.fails()) {
+            if (fail.kind() == MonfStcAddCheck.FailKind.SUM) {
+                details.add(articleLine(
+                        input, root, fail.parentStc(), fail.parentAmt(), names, ctx, "Родитель"));
+                for (MonfStcFilterProfile.Member m : profile.summandsOf(fail.parentStc())) {
+                    BigDecimal amt = firstRowAmounts(input, root).get(m.stcKey());
+                    details.add(articleLine(
+                            input, root, m.stcKey(), amt, names, ctx, "Слагаемое"));
+                }
+                details.add("Сумма слагаемых " + MonfStcAddCheck.fmt(fail.otherAmt()));
+            } else {
+                details.add(articleLine(
+                        input, root, fail.parentStc(), fail.parentAmt(), names, ctx, "Родитель"));
+                details.add(articleLine(
+                        input, root, fail.childStc(), fail.otherAmt(), names, ctx, "Кроме того"));
+            }
+        }
+        return details;
+    }
+
+    private static String articleLine(
+            List<ImpIpgLoadMonfRow> input,
+            ImpIpgLoadMonfRow root,
+            int stc,
+            BigDecimal amt,
+            Map<Integer, String> names,
+            MonfBlockHodContext ctx,
+            String role) {
+        Integer excel;
+        if (stc == MonfStcFilterProfile.ROOT_STC) {
+            excel = root.iilmrExcelRow();
+        } else {
+            excel = articleExcelRow(input, root, stc, ctx);
+        }
+        BigDecimal shown = stc == MonfStcFilterProfile.ROOT_STC ? root.iilmrLimYear() : amt;
+        String rowPart = excel == null ? "строка Excel не найдена" : "строка Excel " + excel;
+        String empty = "";
+        if (stc != MonfStcFilterProfile.ROOT_STC
+                && excel != null
+                && (shown == null || shown.compareTo(BigDecimal.ZERO) == 0)
+                && firstRows(input, root).get(stc) == null) {
+            empty = " · ячейка года пустая";
+        }
+        return role + " " + (stc == MonfStcFilterProfile.ROOT_STC
+                ? "212 «Всего»"
+                : MonfStcAddCheck.label(stc, names))
+                + " · " + rowPart
+                + " · сумма " + MonfStcAddCheck.fmt(shown)
+                + empty;
+    }
+
+    private static List<String> dupDetails(
+            List<ImpIpgLoadMonfRow> input,
+            ImpIpgLoadMonfRow root,
+            List<Integer> dups,
+            MonfBlockHodContext ctx) {
+        List<String> details = new ArrayList<>();
+        Map<Integer, String> names = articleNames(input, root, ctx);
+        for (Integer stc : dups) {
+            List<Integer> rows = new ArrayList<>();
+            for (ImpIpgLoadMonfRow row : input) {
+                if (!MonfBlockClassify.isPartCandidate(row) || row.iilmrStcKey() == null) {
+                    continue;
+                }
+                if (row.iilmrStcKey() != stc) {
+                    continue;
+                }
+                int er = row.iilmrExcelRow();
+                if (root.iilmrBlockStart() != null && root.iilmrBlockEnd() != null
+                        && er >= root.iilmrBlockStart() && er <= root.iilmrBlockEnd()) {
+                    rows.add(er);
+                }
+            }
+            details.add("Статья " + MonfStcAddCheck.label(stc, names) + " · строки Excel " + rows);
+        }
+        return details;
+    }
+
+    private static List<String> yearMonthsDetail(ImpIpgLoadMonfRow root, AggYearMonthsResult axisT) {
+        BigDecimal months = BigDecimal.ZERO.setScale(FemsqMoney.SCALE_MLN);
+        for (BigDecimal m : monthsOf(root)) {
+            months = months.add(FemsqMoney.nz(m));
+        }
+        return List.of(
+                "Год " + MonfStcAddCheck.fmt(root.iilmrLimYear())
+                        + " · сумма месяцев " + MonfStcAddCheck.fmt(months)
+                        + (axisT == null || axisT.deltaBefore() == null
+                                ? ""
+                                : " · δ " + MonfStcAddCheck.fmt(axisT.deltaBefore())));
     }
 
     /**
@@ -318,18 +570,25 @@ public final class MonfBlockIdentityGate {
         return switch (kind) {
             case OK -> "совпала";
             case QUANTUM_FIX -> "округление копейки";
-            case AUTHOR_FIX -> "расхождение, год не менялся";
+            case AUTHOR_FIX -> "расхождение, Всего оставлено как в файле";
             case BLOCK -> "не сошлась";
             case STRUCT -> "нет разбивки";
         };
     }
 
-    private static String line(
-            ImpIpgLoadMonfRow root, String axis, String code, BigDecimal delta) {
-        return "I-block row " + root.iilmrExcelRow()
-                + " " + (root.iilmrCode() == null ? "" : root.iilmrCode())
-                + " " + axis + " " + code
-                + " δ=" + (delta == null ? "0" : delta.stripTrailingZeros().toPlainString());
+    /**
+     * Строка округления копейки оси T для оператора: код, строка Excel, разница млн.
+     *
+     * @param root  корень блока
+     * @param delta разница года и суммы месяцев до правки декабря
+     */
+    static String quantumYearMonthsLine(ImpIpgLoadMonfRow root, BigDecimal delta) {
+        String code = root.iilmrCode() == null || root.iilmrCode().isBlank()
+                ? "без кода"
+                : root.iilmrCode().trim();
+        return code
+                + " · строка Excel " + root.iilmrExcelRow()
+                + " · разница " + MonfCdHodLog.formatMlnLog(delta);
     }
 
     private static boolean hadQuarters(ImpIpgLoadMonfRow row) {

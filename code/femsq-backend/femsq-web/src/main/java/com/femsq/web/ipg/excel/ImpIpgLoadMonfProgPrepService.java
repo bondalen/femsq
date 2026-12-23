@@ -6,6 +6,7 @@ import com.femsq.database.dao.CstAgPnDao;
 import com.femsq.database.dao.IpgUtPlDao;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.ipglog.ImpIpgLoadLogContext;
+import com.femsq.database.ipglog.ImpIpgLoadLogLevel;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.FILE_RESOLVE_OK;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_END;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.MONF_ERROR;
@@ -148,9 +149,9 @@ public class ImpIpgLoadMonfProgPrepService {
         log.info(() -> "progPrep monf=" + monfKey + " ipg=" + ipgKey);
 
         try {
-            // Два крупных L1 (§6.10.6 / UX «Ход»): до / после сличения с ipgPn
+            // Два крупных L1 (§6.10.6 / UX «Ход»): до / после сопоставления с пунктами ИП
             String beforeIpgp = logCtx.beginSpan(
-                    INFO, PROGPREP, PROGPREP_START, "До сличения с ipgPn");
+                    INFO, PROGPREP, PROGPREP_START, "До сопоставления с пунктами ИП");
 
             // L2: проверка исходных (схемы, окна агрегации, фильтр, справочник, staging)
             List<ImpIpgLoadMonfSh> schemes = ensureSchemes(monfKey);
@@ -193,7 +194,7 @@ public class ImpIpgLoadMonfProgPrepService {
 
             // §6.6.9.13.0.3: bounds → PART → I-block → G′(identified ROOT)
             MonfStcFilterProfile filter = filterResolver.resolve(monf.iilmStcFilter());
-            String blockSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "Блоки ROOT");
+            String blockSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfGhpHodLog.BLOCKS_TITLE);
             MonfBlockBoundsAssigner.Result blocks = MonfBlockBoundsAssigner.assign(afterE);
             int blockPersisted = persistChangedRows(
                     blocks.rows(), indexByKey(afterE), PersistMode.META);
@@ -204,12 +205,12 @@ public class ImpIpgLoadMonfProgPrepService {
             logCtx.endSpan(blockSpan, SUCCESS, PROGPREP, PROGPREP_END,
                     MonfGhpHodLog.blocksClosing(blocks.rootCount()));
 
-            String partSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, "PART / фильтр stCost");
+            String partSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfGhpHodLog.PART_TITLE);
             MonfCostPartBinder.Result part = MonfCostPartBinder.bind(blocks.rows(), filter);
             int partPersisted = persistChangedRows(
                     part.rows(), indexByKey(blocks.rows()), PersistMode.META);
             for (String line : MonfGhpHodLog.partSummaryLines(
-                    filter.serialize(),
+                    MonfAggBlocksLog.formatFilterLabel(filter),
                     part.boundCount(),
                     part.filteredCount(),
                     part.orphanCount())) {
@@ -230,28 +231,34 @@ public class ImpIpgLoadMonfProgPrepService {
                     MonfGhpHodLog.partClosing(part.boundCount(), part.filteredCount()));
 
             String ibSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfGhpHodLog.IBLOCK_TITLE);
+            MonfBlockHodContext hodCtx = buildBlockHodContext(monf, schemes, costPool);
             MonfBlockIdentityGate.Result iBlock =
-                    MonfBlockIdentityGate.evaluate(part.rows(), filter);
-            int iBlockPersisted = persistChangedRows(
+                    MonfBlockIdentityGate.evaluate(part.rows(), filter, hodCtx);
+            persistChangedRows(
                     iBlock.rows(), indexByKey(part.rows()), PersistMode.FULL);
             for (String line : MonfGhpHodLog.iBlockSummaryLines(iBlock)) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
             }
-            if (iBlockPersisted > 0) {
-                logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "изменено строк = " + iBlockPersisted);
-            }
-            for (String line : MonfGhpHodLog.takeDetails(
-                    iBlock.logLines(), MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
-                logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
-            }
             int cMismatch = iBlock.cBlocked() + iBlock.cAuthor();
-            if (iBlock.tBlocked() + iBlock.tAuthor() + cMismatch > 0) {
-                addProblem(problems, "Проверка блоков строек: год не сошёлся "
-                        + (iBlock.tBlocked() + iBlock.tAuthor())
-                        + " · сумма статей не сошлась " + cMismatch
-                        + " (детали — блок «Проверка блоков строек»)");
+            int yearMismatch = MonfGhpHodLog.yearMismatchCount(iBlock);
+            int mismatched = MonfGhpHodLog.mismatchedBlocks(iBlock);
+            var detailLevel = mismatched > 0 ? WARNING : INFO;
+            for (String line : MonfGhpHodLog.takeDetails(
+                    MonfGhpHodLog.iBlockOtherLines(iBlock), MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
+                logCtx.append(detailLevel, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
             }
-            logCtx.endSpan(ibSpan, SUCCESS, PROGPREP, PROGPREP_END,
+            MonfGhpHodLog.appendFailCardSpans(logCtx, iBlock.failCards());
+            if (yearMismatch + cMismatch > 0 || mismatched > 0) {
+                String ibNum = logCtx.spanNumber(ibSpan);
+                String where = (ibNum == null ? "" : ibNum + " ")
+                        + "«" + MonfGhpHodLog.IBLOCK_TITLE + "»";
+                addProblem(problems, "Проверка блоков строек: рассогласованность сумм в блоке стройки"
+                        + " · " + MonfGhpHodLog.YEAR_MONTHS_MISMATCH + " " + yearMismatch
+                        + " · сумма статей не сошлась " + cMismatch
+                        + " (детали — " + where + ")");
+            }
+            boolean ibOk = mismatched <= 0;
+            logCtx.endSpan(ibSpan, ibOk ? SUCCESS : WARNING, PROGPREP, PROGPREP_END,
                     MonfGhpHodLog.iBlockClosing(iBlock));
 
             String gSpan = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfGhpHodLog.G_TITLE);
@@ -276,12 +283,16 @@ public class ImpIpgLoadMonfProgPrepService {
             logCtx.endSpan(gSpan, SUCCESS, PROGPREP, PROGPREP_END,
                     MonfGhpHodLog.gClosing(gResult.groupCount(), gResult.mergedRowCount()));
 
-            logCtx.endSpan(beforeIpgp, SUCCESS, PROGPREP, PROGPREP_END,
-                    "до пунктов ИП · кодов " + stampsBc.cst()
-                            + " · филиалов " + ogStats.stamped()
-                            + " · I-block " + iBlock.identified() + "/" + iBlock.rootsChecked()
-                            + " · слияний " + gResult.groupCount()
-                            + " · блоков " + blocks.rootCount());
+            int mismatchedBlocks = MonfGhpHodLog.mismatchedBlocks(iBlock);
+            logCtx.endSpan(beforeIpgp, mismatchedBlocks > 0 ? WARNING : SUCCESS, PROGPREP, PROGPREP_END,
+                    MonfGhpHodLog.beforeIpgpClosing(
+                            blocks.rootCount(),
+                            uniqueSiteCodes(gResult.rows()),
+                            ogStats.stamped(),
+                            iBlock.identified(),
+                            iBlock.rootsChecked(),
+                            gResult.groupCount(),
+                            mismatchedBlocks));
             String afterIpgp = logCtx.beginSpan(
                     INFO, PROGPREP, PROGPREP_START,
                     "Сопоставление с пунктами инвестиционной программы и последующее");
@@ -295,15 +306,24 @@ public class ImpIpgLoadMonfProgPrepService {
                     partIpg.rows(), indexByKey(ipgStamp.rows()), PersistMode.META);
             logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
                     MonfGhpHodLog.partIpgBindLine(partIpgPersisted));
+            logCtx.endSpan(
+                    ipgStamp.spanId(),
+                    ipgStamp.queue() > 0 ? WARNING : SUCCESS,
+                    PROGPREP,
+                    PROGPREP_END,
+                    MonfCdHodLog.bindClosing(
+                            ipgStamp.stamped(), ipgStamp.candidates(), ipgStamp.queue()));
 
             String hSpan = logCtx.beginSpan(
                     INFO, PROGPREP, PROGPREP_START, MonfGhpHodLog.YEAR_MONTHS_TITLE);
             MonfStagingMoneyNormalizer.Result hResult =
                     MonfStagingMoneyNormalizer.normalize(partIpg.rows());
-            int hPersisted = persistChangedRows(
+            persistChangedRows(
                     hResult.rows(), indexByKey(partIpg.rows()), PersistMode.FULL);
+            int writableRoots = MonfGhpHodLog.writableRootCount(hResult.rows());
             for (String line : MonfGhpHodLog.hSummaryLines(
                     hResult.processed(),
+                    writableRoots,
                     hResult.quantum(),
                     hResult.author(),
                     hResult.blocked(),
@@ -311,11 +331,9 @@ public class ImpIpgLoadMonfProgPrepService {
                     hResult.ok())) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
             }
-            if (hPersisted > 0) {
-                logCtx.append(INFO, PROGPREP, PROGPREP_STATS, "изменено строк = " + hPersisted);
-            }
             for (String line : MonfGhpHodLog.takeDetails(
-                    hResult.logLines(), MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
+                    MonfGhpHodLog.hDetailLines(hResult.quantum(), hResult.logLines()),
+                    MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
                 logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
             }
             boolean hOk = hResult.author() + hResult.blocked() + hResult.struct() <= 0;
@@ -348,21 +366,34 @@ public class ImpIpgLoadMonfProgPrepService {
                         "проблем " + problems.size());
             }
 
-            logCtx.endSpan(afterIpgp, SUCCESS, PROGPREP, PROGPREP_END,
-                    "Пункты ИП: привязано " + stamps.ipg()
-                            + " из " + ipgStamp.candidates()
-                            + " · статей с пунктом " + part.boundCount()
-                            + " · очередь сверки " + ipgStamp.queue());
+            int mismatchedAtEnd = MonfGhpHodLog.mismatchedBlocks(iBlock);
+            logCtx.endSpan(
+                    afterIpgp,
+                    mismatchedAtEnd > 0 || ipgStamp.queue() > 0 || !problems.isEmpty()
+                            ? WARNING
+                            : SUCCESS,
+                    PROGPREP,
+                    PROGPREP_END,
+                    MonfGhpHodLog.afterIpgpClosing(
+                            stamps.ipg(),
+                            ipgStamp.candidates(),
+                            part.boundCount(),
+                            ipgStamp.queue()));
 
+            String prepClosing = MonfGhpHodLog.prepClosing(
+                    MonfAggBlocksLog.formatFilterLabel(gateFilter),
+                    persistStats.root(),
+                    stamps.ipg(),
+                    hResult.fixed(),
+                    hResult.blocked(),
+                    mismatchedAtEnd);
+            ImpIpgLoadLogLevel prepLevel = mismatchedAtEnd > 0 ? WARNING : SUCCESS;
             ImpIpgMonfStageLog.endActive(
                     logCtx,
                     root,
-                    SUCCESS,
+                    prepLevel,
                     MONF_END,
-                    "Подготовка завершена · строек " + persistStats.root()
-                            + " · ipgPn " + stamps.ipg()
-                            + " · сумм±" + hResult.fixed()
-                            + (hResult.blocked() > 0 ? " · блок " + hResult.blocked() : ""),
+                    prepClosing,
                     Stage.PROGPREP);
 
             String logHtml = ImpIpgMonfStageLog.persist(
@@ -470,7 +501,11 @@ public class ImpIpgLoadMonfProgPrepService {
             problems.addAll(refresh.b1().warnLines());
             problems.addAll(refresh.b1().problemLines());
             if (!refresh.b1s().compatible()) {
-                problems.addAll(refresh.b1s().logLines());
+                CostDagBundle problemDag = loadCostDagBundle();
+                for (String line : refresh.b1s().logLines()) {
+                    problems.add(MonfAggBlocksLog.humanizeStructureLine(
+                            line, problemDag.nameByKey()));
+                }
             }
 
             MonfAggCostLogStats stats = MonfAggCostLogStats.from(refresh.b1s().rows());
@@ -1369,8 +1404,10 @@ public class ImpIpgLoadMonfProgPrepService {
             addProblem(problems, problem);
         }
         if (!b1s.compatible()) {
+            CostDagBundle problemDag = loadCostDagBundle();
             for (String line : b1s.logLines()) {
-                addProblem(problems, line);
+                addProblem(problems, MonfAggBlocksLog.humanizeStructureLine(
+                        line, problemDag.nameByKey()));
             }
         }
         if (stats.inAgg() > 0 && stc == 0) {
@@ -1505,11 +1542,12 @@ public class ImpIpgLoadMonfProgPrepService {
      * Привязка пунктов ИП для ROOT-носителей после G′ (§6.6.9.13.0.1).
      * Доноры {@code merged_into} пропускаются.
      * В «Ход» — сводка очереди сверки, без простыни строк (§6.6.9.13.4 / §6.10.9.3).
+     * Span привязки остаётся открытым: вызывающий дописывает пункт ИП на статьи блока.
      *
      * <p>§6.11.7: матч {@code (код, схема окна)}; перед привязкой —
      * {@link MonfSchemeSplitEnsure} (create недостающих sh + Sm ∝ lim).
      *
-     * @return число привязок + строки после шага (в памяти)
+     * @return span привязки, число привязок и строки после шага (в памяти)
      */
     private IpgStampResult stampIpgPn(
             int monfKey,
@@ -1606,13 +1644,7 @@ public class ImpIpgLoadMonfProgPrepService {
         if (basket2Problem != null) {
             addProblem(problems, basket2Problem);
         }
-        logCtx.endSpan(
-                dSpan,
-                queue > 0 ? WARNING : SUCCESS,
-                PROGPREP,
-                PROGPREP_END,
-                MonfCdHodLog.bindClosing(ipg, candidates, queue));
-        return new IpgStampResult(ipg, candidates, queue, afterD);
+        return new IpgStampResult(dSpan, ipg, candidates, queue, afterD);
     }
 
     /**
@@ -1878,6 +1910,21 @@ public class ImpIpgLoadMonfProgPrepService {
         return dirty.size();
     }
 
+    /**
+     * Уникальные коды строек в таблице (для closing L1).
+     */
+    private static int uniqueSiteCodes(List<ImpIpgLoadMonfRow> rows) {
+        Set<String> codes = new HashSet<>();
+        if (rows != null) {
+            for (ImpIpgLoadMonfRow row : rows) {
+                if (row != null && row.iilmrCode() != null && !row.iilmrCode().isBlank()) {
+                    codes.add(row.iilmrCode().trim());
+                }
+            }
+        }
+        return codes.size();
+    }
+
     private static Map<Integer, ImpIpgLoadMonfRow> indexByKey(List<ImpIpgLoadMonfRow> rows) {
         Map<Integer, ImpIpgLoadMonfRow> map = new HashMap<>(Math.max(16, rows.size() * 2));
         for (ImpIpgLoadMonfRow row : rows) {
@@ -2087,6 +2134,86 @@ public class ImpIpgLoadMonfProgPrepService {
         return value == null || value.isBlank() ? "—" : value;
     }
 
+    /**
+     * Пустые/нулевые строки cost окон схем + подписи схем для карточки I-block.
+     */
+    private MonfBlockHodContext buildBlockHodContext(
+            ImpIpgLoadMonf monf, List<ImpIpgLoadMonfSh> schemes, CostPool costPool) {
+        Map<Integer, String> schemeBySh = new HashMap<>();
+        Map<Integer, String> schemeNames = schemeNameByKey();
+        List<int[]> windows = new ArrayList<>();
+        for (ImpIpgLoadMonfSh sh : schemes) {
+            String label = sh.iilmsNote();
+            if (label == null || label.isBlank()) {
+                label = schemeNames.get(sh.iilmsScheme());
+            }
+            if (label == null || label.isBlank()) {
+                label = "схема #" + sh.iilmsScheme();
+            }
+            schemeBySh.put(sh.iilmsKey(), label.trim());
+            windows.add(new int[] {sh.iilmsStart(), sh.iilmsEnd(), sh.iilmsKey()});
+        }
+        List<MonfSkippedCostRow> skipped = new ArrayList<>();
+        Map<Integer, String> catalogNames = loadCatalogNames();
+        try {
+            Path path = resolveMonfExcelPath(monf);
+            String limColumn = monf.iilmLimColumn();
+            if (limColumn == null || limColumn.isBlank()) {
+                limColumn = "лимит";
+            }
+            List<AggExtractLine> lines = parser.extractAggCostWindows(
+                    path,
+                    monf.iilmSheet(),
+                    limColumn,
+                    monf.iilmCodeColumn(),
+                    monf.iilmNameColumn(),
+                    windows);
+            for (AggExtractLine line : lines) {
+                // На бланке 051 код стройки повторён на строках cost; опознание — по имени.
+                boolean zero = line.limYear() == null
+                        || line.limYear().compareTo(java.math.BigDecimal.ZERO) == 0;
+                if (!zero || line.name() == null || line.name().isBlank()) {
+                    continue;
+                }
+                String norm = MonfCostNamedRoleFix.normalizeName(line.name());
+                if (costPool.ambiguousNames().contains(norm)) {
+                    continue;
+                }
+                Integer stc = costPool.nameToKey().get(norm);
+                if (stc == null) {
+                    continue;
+                }
+                skipped.add(new MonfSkippedCostRow(line.excelRow(), stc, line.name().trim()));
+                catalogNames.putIfAbsent(stc, line.name().trim());
+            }
+        } catch (RuntimeException exception) {
+            log.log(Level.WARNING, "Не удалось прочитать пустые строки cost для карточки I-block", exception);
+        }
+        return new MonfBlockHodContext(skipped, schemeBySh, catalogNames);
+    }
+
+    /** Первое имя справочника на ключ статьи. */
+    private Map<Integer, String> loadCatalogNames() {
+        Map<Integer, String> out = new HashMap<>();
+        String schema = schema();
+        String sql = "SELECT iciKey, iciName FROM " + schema + ".ipgCostItsNmAll";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                int key = resultSet.getInt(1);
+                String name = resultSet.getString(2);
+                if (name == null || name.isBlank()) {
+                    continue;
+                }
+                out.putIfAbsent(key, name.trim());
+            }
+        } catch (SQLException exception) {
+            log.log(Level.WARNING, "Не удалось загрузить имена ipgCostItsNmAll", exception);
+        }
+        return out;
+    }
+
     private record CostPool(
             Set<String> names,
             Map<String, Integer> nameToKey,
@@ -2109,7 +2236,11 @@ public class ImpIpgLoadMonfProgPrepService {
      * Результат привязки пунктов: число привязок, кандидатов, очереди + строки.
      */
     private record IpgStampResult(
-            int stamped, int candidates, int queue, List<ImpIpgLoadMonfRow> rows) {
+            String spanId,
+            int stamped,
+            int candidates,
+            int queue,
+            List<ImpIpgLoadMonfRow> rows) {
     }
 
     /**

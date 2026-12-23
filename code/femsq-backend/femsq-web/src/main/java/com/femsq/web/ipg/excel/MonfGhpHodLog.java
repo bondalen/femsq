@@ -6,7 +6,9 @@ import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PROGPREP_START;
 import static com.femsq.database.ipglog.ImpIpgLoadLogCodes.PROGPREP_STATS;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.INFO;
 import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.SUCCESS;
+import static com.femsq.database.ipglog.ImpIpgLoadLogLevel.WARNING;
 import static com.femsq.database.ipglog.ImpIpgLoadLogScope.PROGPREP;
+import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.web.ipg.excel.MonfDualBranchMerger.BranchStat;
 import com.femsq.web.ipg.excel.MonfDualBranchMerger.GroupDetail;
 import java.math.BigDecimal;
@@ -25,6 +27,9 @@ public final class MonfGhpHodLog {
     /** Сколько детальных leaf оставлять под сводкой. */
     public static final int DEFAULT_DETAIL_TOP = 10;
 
+    /** Сколько рассогласованных строек показывать отдельными блоками. */
+    public static final int IBLOCK_SITE_TOP = 10;
+
     private MonfGhpHodLog() {
     }
 
@@ -38,16 +43,33 @@ public final class MonfGhpHodLog {
     public static final String YEAR_MONTHS_TITLE = "Согласование лимита года с месяцами";
 
     /**
+     * Автор оси T: сумма года оставлена как в файле, сумма месяцев другая.
+     */
+    public static final String YEAR_KEPT_MONTHS_DIFFER =
+            "сумма года оставлена как в файле, сумма месяцев другая";
+
+    /**
+     * Сверка оси T: год не равен сумме месяцев (автор, блок или нет разбивки).
+     */
+    public static final String YEAR_MONTHS_MISMATCH = "год не равен сумме месяцев";
+
+    /**
+     * Автор оси C: итог оставлен как в файле, сумма статей другая.
+     */
+    public static final String COST_KEPT_PARTS_DIFFER =
+            "Всего оставлено как в файле, сумма статей другая";
+
+    /**
      * Листья I-block.
      */
     public static List<String> iBlockSummaryLines(MonfBlockIdentityGate.Result gate) {
         Objects.requireNonNull(gate, "gate");
         List<String> lines = new ArrayList<>(4);
         lines.add("Строек с границами блока: " + gate.rootsChecked()
-                + " · к групповым операциям: " + gate.identified());
+                + " · прошли проверку: " + gate.identified());
         lines.add("Год и месяцы: совпало " + gate.tOk()
                 + " · округление " + gate.tQuantum()
-                + " · год не менялся " + gate.tAuthor()
+                + " · " + YEAR_KEPT_MONTHS_DIFFER + " " + gate.tAuthor()
                 + " · большое расхождение " + gate.tBlocked()
                 + " · нет разбивки " + gate.tStruct());
         if (!gate.sumCheckPerformed()) {
@@ -63,8 +85,8 @@ public final class MonfGhpHodLog {
         } else {
             lines.add("Сумма статей: совпало " + gate.cOk()
                     + " · округление " + gate.cQuantum()
-                    + " · год не менялся " + gate.cAuthor()
-                    + " · не сошлась " + gate.cBlocked()
+                    + " · " + COST_KEPT_PARTS_DIFFER + " " + gate.cAuthor()
+                    + " · сумма статей не сошлась " + gate.cBlocked()
                     + " · нет разбивки " + gate.cStruct());
         }
         return List.copyOf(lines);
@@ -72,13 +94,143 @@ public final class MonfGhpHodLog {
 
     /**
      * Closing I-block.
+     *
+     * <p>«Год не равен сумме месяцев» считает все отказы оси T: год оставлен
+     * при другой сумме месяцев, большое расхождение и отсутствие разбивки —
+     * как в «Проблемах» {@code 2.2.4}.
      */
     public static String iBlockClosing(MonfBlockIdentityGate.Result gate) {
         Objects.requireNonNull(gate, "gate");
-        return "Проверено " + gate.rootsChecked()
-                + " · к групповым операциям " + gate.identified()
-                + " · год не сошёлся " + gate.tBlocked()
+        String counts = "Проверено " + gate.rootsChecked()
+                + " · прошли проверку " + gate.identified()
+                + " · " + YEAR_MONTHS_MISMATCH + " " + yearMismatchCount(gate)
                 + " · сумма статей не сошлась " + (gate.cBlocked() + gate.cAuthor());
+        if (mismatchedBlocks(gate) > 0) {
+            return "Подготовка не завершена · рассогласованных блоков строек "
+                    + mismatchedBlocks(gate) + " · " + counts;
+        }
+        return counts;
+    }
+
+    /**
+     * Отказы оси «год и месяцы»: автор (год оставлен, месяцы другие), блок и нет разбивки.
+     *
+     * @param gate итог проверки блоков
+     */
+    public static int yearMismatchCount(MonfBlockIdentityGate.Result gate) {
+        Objects.requireNonNull(gate, "gate");
+        return gate.tBlocked() + gate.tAuthor() + gate.tStruct();
+    }
+
+    /**
+     * Стройки, которые не прошли проверку блока (не identified).
+     */
+    public static int mismatchedBlocks(MonfBlockIdentityGate.Result gate) {
+        Objects.requireNonNull(gate, "gate");
+        return Math.max(0, gate.rootsChecked() - gate.identified());
+    }
+
+    /**
+     * Вложенные блоки отказа: одна стройка — один span, не больше {@link #IBLOCK_SITE_TOP}.
+     */
+    public static void appendFailCardSpans(
+            ImpIpgLoadLogContext logCtx, List<MonfBlockIdentityGate.FailCard> cards) {
+        Objects.requireNonNull(logCtx, "logCtx");
+        if (cards == null || cards.isEmpty()) {
+            return;
+        }
+        int shown = Math.min(cards.size(), IBLOCK_SITE_TOP);
+        for (int i = 0; i < shown; i++) {
+            MonfBlockIdentityGate.FailCard card = cards.get(i);
+            String span = logCtx.beginSpan(
+                    WARNING, PROGPREP, PROGPREP_START, ImpIpgLoadLogContext.esc(card.title()));
+            for (String line : card.lines()) {
+                logCtx.append(WARNING, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+            }
+            logCtx.endSpan(span, WARNING, PROGPREP, PROGPREP_END, "Блок в запись не идёт");
+        }
+        if (cards.size() > shown) {
+            logCtx.append(WARNING, PROGPREP, PROGPREP_STATS,
+                    "ещё " + (cards.size() - shown)
+                            + " строек с рассогласованностью сумм");
+        }
+    }
+
+    /**
+     * Вводная к списку округления копейки оси «год и месяцы».
+     *
+     * @param n сколько строек поправлено квантом
+     * @return фраза для «Хода»; {@code null}, если округлений нет
+     */
+    public static String quantumYearMonthsIntro(int n) {
+        if (n <= 0) {
+            return null;
+        }
+        return "Округление копейки: год и месяцы, " + n + " " + siteWord(n)
+                + ". Лимит года не менялся, разница ушла в декабрь.";
+    }
+
+    /**
+     * Склонение «стройка» для вводной округления.
+     */
+    static String siteWord(int n) {
+        int abs = Math.abs(n);
+        int mod100 = abs % 100;
+        int mod10 = abs % 10;
+        if (mod100 >= 11 && mod100 <= 14) {
+            return "строек";
+        }
+        if (mod10 == 1) {
+            return "стройка";
+        }
+        if (mod10 >= 2 && mod10 <= 4) {
+            return "стройки";
+        }
+        return "строек";
+    }
+
+    /**
+     * Строки I-block, которые не входят в карточки строек (округление, служебные).
+     */
+    public static List<String> iBlockOtherLines(MonfBlockIdentityGate.Result gate) {
+        Objects.requireNonNull(gate, "gate");
+        java.util.HashSet<String> cardLines = new java.util.HashSet<>();
+        if (gate.failCards() != null) {
+            for (MonfBlockIdentityGate.FailCard card : gate.failCards()) {
+                cardLines.addAll(card.lines());
+            }
+        }
+        List<String> out = new ArrayList<>();
+        String intro = quantumYearMonthsIntro(gate.tQuantum());
+        if (intro != null) {
+            out.add(intro);
+        }
+        if (gate.logLines() != null) {
+            for (String line : gate.logLines()) {
+                if (line != null && !cardLines.contains(line)) {
+                    out.add(line);
+                }
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * Детали согласования года и месяцев после привязки ИП: вводная округления, затем строки.
+     *
+     * @param quantum сколько строек поправлено квантом
+     * @param lines   листья нормализатора
+     */
+    public static List<String> hDetailLines(int quantum, List<String> lines) {
+        List<String> out = new ArrayList<>();
+        String intro = quantumYearMonthsIntro(quantum);
+        if (intro != null) {
+            out.add(intro);
+        }
+        if (lines != null) {
+            out.addAll(lines);
+        }
+        return List.copyOf(out);
     }
 
     /**
@@ -237,22 +389,24 @@ public final class MonfGhpHodLog {
     /**
      * Листья согласования года и месяцев (всегда, в т.ч. нули).
      *
-     * @param processed  стройки к записи с пунктом ИП
+     * @param withIpg    стройки с пунктом ИП (год и месяцы сверяются и для отказных блоков)
+     * @param writable   стройки к записи: пункт ИП есть, блок не закрыт
      * @param quantum    округление копейки
-     * @param author     год совпал с пунктом, месяцы другие — год не менялся
+     * @param author     год совпал с пунктом, месяцы другие — сумма года оставлена как в файле
      * @param blocked    большое расхождение
      * @param struct     нет помесячной разбивки
      * @param ok         год совпал с суммой месяцев
      */
     public static List<String> hSummaryLines(
-            int processed,
+            int withIpg,
+            int writable,
             int quantum,
             int author,
             int blocked,
             int struct,
             int ok) {
-        List<String> lines = new ArrayList<>(6);
-        lines.add("Строек к записи (с пунктом ИП): " + processed);
+        List<String> lines = new ArrayList<>(7);
+        lines.add("С пунктом ИП: " + withIpg + " · к записи: " + writable);
         lines.add("Год совпал с суммой месяцев: " + ok);
         lines.add("Исправлено округлением копейки: " + quantum);
         lines.add("Год совпал с пунктом ИП, сумма месяцев другая: " + author);
@@ -276,7 +430,7 @@ public final class MonfGhpHodLog {
             }
             return "Готово · согласовано " + settled + " из " + processed;
         }
-        return "Есть расхождения: год не менялся · не пойдут в запись "
+        return "Есть расхождения: " + YEAR_MONTHS_MISMATCH + " · не пойдут в запись "
                 + (author + blocked + struct);
     }
 
@@ -293,19 +447,95 @@ public final class MonfGhpHodLog {
     }
 
     /**
-     * Листья «Блоки ROOT».
+     * Стройки с пунктом ИП, которые могут пойти в запись: корень, не слиты, блок не закрыт.
+     *
+     * @param rows строки staging после согласования года
+     */
+    public static int writableRootCount(List<ImpIpgLoadMonfRow> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (ImpIpgLoadMonfRow row : rows) {
+            if (row == null) {
+                continue;
+            }
+            if ("ROOT".equals(row.iilmrRole())
+                    && row.iilmrIpgPn() != null
+                    && row.iilmrMergedInto() == null
+                    && row.iilmrStcKey() == null
+                    && !row.iilmrBlockHard()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Closing L1 сопоставления с пунктами ИП.
+     *
+     * @param stamped     привязано строек
+     * @param candidates  строек к привязке
+     * @param articles    статей с пунктом
+     * @param queue       очередь сверки
+     */
+    public static String afterIpgpClosing(int stamped, int candidates, int articles, int queue) {
+        return "Сопоставление с пунктами ИП: привязано " + stamped
+                + " из " + candidates
+                + " · статей с пунктом " + articles
+                + " · очередь сверки " + queue;
+    }
+
+    /**
+     * Closing L0 «Подготовка».
+     *
+     * @param filterLabel подпись фильтра
+     * @param sites       строек
+     * @param ipgPoints   пунктов ИП
+     * @param moneyFixed  правок суммы
+     * @param yearBlocked строк с блоком года
+     * @param mismatched  рассогласованных блоков строек
+     */
+    public static String prepClosing(
+            String filterLabel,
+            int sites,
+            int ipgPoints,
+            int moneyFixed,
+            int yearBlocked,
+            int mismatched) {
+        Objects.requireNonNull(filterLabel, "filterLabel");
+        String counts = "строек " + sites
+                + " · пунктов ИП " + ipgPoints
+                + " · сумм±" + moneyFixed
+                + (yearBlocked > 0 ? " · блок " + yearBlocked : "");
+        if (mismatched > 0) {
+            return "Подготовка не завершена · " + filterLabel
+                    + " · рассогласованных блоков строек " + mismatched
+                    + " · " + counts;
+        }
+        return "Подготовка завершена · " + counts;
+    }
+
+    /** L2 границы блоков строек. */
+    public static final String BLOCKS_TITLE = "Границы блоков строек";
+
+    /** L2 статьи фильтра на стройках. */
+    public static final String PART_TITLE = "Статьи к записи по фильтру";
+
+    /**
+     * Листья «Границы блоков строек».
      *
      * @param rootsWithBounds ROOT с blockStart/End
      * @param rowsChanged     сколько строк реально обновлено
      */
     public static List<String> blocksSummaryLines(int rootsWithBounds, int rowsChanged) {
         List<String> lines = new ArrayList<>(2);
-        lines.add("ROOT с границами блока = " + rootsWithBounds
-                + " (excelRow start…end для PART)");
-        lines.add("изменено строк = " + rowsChanged
-                + (rowsChanged == 0
-                ? " — границы уже были или совпали с расчётом"
-                : " — записаны blockStart/blockEnd"));
+        lines.add("Строек с границами блока: " + rootsWithBounds);
+        if (rowsChanged <= 0) {
+            lines.add("Границы уже были или совпали с расчётом");
+        } else {
+            lines.add("Обновлены границы: " + rowsChanged);
+        }
         return List.copyOf(lines);
     }
 
@@ -313,13 +543,13 @@ public final class MonfGhpHodLog {
      * Closing блоки.
      */
     public static String blocksClosing(int rootsWithBounds) {
-        return "блоки ROOT=" + rootsWithBounds;
+        return "Готово · строек с границами " + rootsWithBounds;
     }
 
     /**
-     * Листья PART.
+     * Листья статей к записи по фильтру.
      *
-     * @param filterLabel  сериализованный фильтр
+     * @param filterLabel  подпись фильтра для оператора
      * @param bound        COST привязан к ROOT (∪∩filter)
      * @param filtered     COST_FILTERED вне фильтра
      * @param orphan       COST без блока/stc
@@ -331,11 +561,11 @@ public final class MonfGhpHodLog {
             int orphan) {
         Objects.requireNonNull(filterLabel, "filterLabel");
         List<String> lines = new ArrayList<>(3);
-        lines.add("фильтр stCost = " + filterLabel);
-        lines.add("COST в блоках ROOT (к записи) = " + bound
-                + " · вне фильтра = " + filtered
-                + " · без блока/stc ≈ " + orphan);
-        lines.add("bound ≈ COST из ∪ на стройках после фильтра; filtered → корзина 4");
+        lines.add("Фильтр статей: " + filterLabel);
+        lines.add("К записи: " + bound + " · вне фильтра: " + filtered);
+        if (orphan > 0) {
+            lines.add("Без блока или статьи: " + orphan);
+        }
         return List.copyOf(lines);
     }
 
@@ -343,7 +573,30 @@ public final class MonfGhpHodLog {
      * Closing PART.
      */
     public static String partClosing(int bound, int filtered) {
-        return "PART к записи=" + bound + " · вне фильтра=" + filtered;
+        return "Готово · к записи " + bound + " · вне фильтра " + filtered;
+    }
+
+    /**
+     * Closing L1 до сопоставления с пунктами ИП.
+     */
+    public static String beforeIpgpClosing(
+            int sites,
+            int uniqueCodes,
+            int branches,
+            int identified,
+            int rootsChecked,
+            int merges,
+            int mismatched) {
+        String counts = "строек " + sites
+                + " · кодов " + uniqueCodes
+                + " · филиалов " + branches
+                + " · проверка блоков " + identified + "/" + rootsChecked
+                + " · слияний " + merges;
+        if (mismatched > 0) {
+            return "Подготовка не завершена · рассогласованных блоков строек "
+                    + mismatched + " · " + counts;
+        }
+        return counts;
     }
 
     /**

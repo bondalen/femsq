@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * L1 «Разбор блоков строк агрегации…» + L2 по окнам + «Итог объединения» ∪ (C2 §6.6.9.11).
@@ -28,6 +29,10 @@ public final class MonfAggBlocksLog {
 
     /** Сколько имён показывать в leaf (остальное — «и ещё N»). */
     public static final int TOP_N = 8;
+
+    /** Техническая заметка окна: «r9–37», «cost» — строки Excel уже в заголовке. */
+    private static final Pattern TECHNICAL_AGG_NOTE = Pattern.compile(
+            "(?i).*(\\br\\d+|\\bcost\\b).*");
 
     private MonfAggBlocksLog() {
     }
@@ -85,11 +90,7 @@ public final class MonfAggBlocksLog {
         return switch (filter.mode()) {
             case ALL -> "Все статьи (без ограничения ключей)";
             case TRIPLET -> "Тройка (195+172+187)";
-            case PART -> filter.checkEnabled()
-                    ? ("Фильтр #" + filter.partId()
-                    + (filter.loadAll() ? " · грузить все" : "")
-                    + " · сверка суммы")
-                    : ("Фильтр #" + filter.partId() + " · без сверки суммы");
+            case PART -> formatPartFilterLabel(filter);
             case CUSTOM -> {
                 Set<Integer> keys = filter.effectivePartWhitelist();
                 if (keys.isEmpty()) {
@@ -108,6 +109,17 @@ public final class MonfAggBlocksLog {
                 yield sb.toString();
             }
         };
+    }
+
+    /**
+     * Подпись PART как в комбобоксе «Параметры»: имя профиля · сверка / без ролей.
+     */
+    static String formatPartFilterLabel(MonfStcFilterProfile filter) {
+        String name = filter.partName();
+        if (name == null || name.isBlank()) {
+            name = filter.partId() == null ? "Фильтр" : ("Фильтр #" + filter.partId());
+        }
+        return name + (filter.checkEnabled() ? " · сверка" : " · без ролей");
     }
 
     /**
@@ -324,8 +336,9 @@ public final class MonfAggBlocksLog {
         if (schemeLabel != null) {
             head += " · схема «" + ImpIpgLoadLogContext.esc(schemeLabel) + "»";
         }
-        if (win.iilmaNote() != null && !win.iilmaNote().isBlank()) {
-            head += " · " + ImpIpgLoadLogContext.esc(win.iilmaNote().trim());
+        String note = aggNoteForHod(win);
+        if (note != null) {
+            head += " · заметка: " + ImpIpgLoadLogContext.esc(note);
         }
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS, head);
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
@@ -389,7 +402,24 @@ public final class MonfAggBlocksLog {
     }
 
     /**
-     * Top-N «Имя» (stc=…) · и ещё N.
+     * Заметка окна для «Хода». Техническую подпись диапазона не повторяем.
+     *
+     * @param win окно агрегации
+     * @return заметка оператора или {@code null}, если пусто либо техническая
+     */
+    static String aggNoteForHod(ImpIpgLoadMonfAgg win) {
+        if (win == null || win.iilmaNote() == null || win.iilmaNote().isBlank()) {
+            return null;
+        }
+        String note = win.iilmaNote().trim();
+        if (TECHNICAL_AGG_NOTE.matcher(note).matches()) {
+            return null;
+        }
+        return note;
+    }
+
+    /**
+     * Top-N «Имя» (номер статьи) · и ещё N.
      */
     public static String formatTopNames(
             Set<Integer> keys, Map<Integer, String> nameByKey, int topN) {
@@ -410,9 +440,9 @@ public final class MonfAggBlocksLog {
             }
             String nm = nameByKey == null ? null : nameByKey.get(key);
             if (nm == null || nm.isBlank()) {
-                sb.append("ключ ").append(key);
+                sb.append("статья ").append(key);
             } else {
-                sb.append('«').append(ImpIpgLoadLogContext.esc(nm.trim())).append("» (ключ ")
+                sb.append('«').append(ImpIpgLoadLogContext.esc(nm.trim())).append("» (")
                         .append(key).append(')');
             }
             shown++;
@@ -424,19 +454,33 @@ public final class MonfAggBlocksLog {
         return sb.toString();
     }
 
+    /**
+     * Операторская формулировка строки сверки пути структуры.
+     */
     static String humanizeStructureLine(String line, Map<Integer, String> names) {
         if (line == null || line.isBlank()) {
             return line;
         }
         String t = line.trim();
-        if (t.startsWith("B1s дыры:")) {
-            return "дыры (ожидались в фильтре): "
-                    + formatKeyListTail(t.substring("B1s дыры:".length()).trim(), names);
+        if (t.startsWith("дыры:") || t.startsWith("B1s дыры:")) {
+            String tail = t.startsWith("дыры:")
+                    ? t.substring("дыры:".length()).trim()
+                    : t.substring("B1s дыры:".length()).trim();
+            return "дыры (ожидались в фильтре): " + formatKeyListTail(tail, names);
         }
-        if (t.startsWith("B1s лишнее (родитель ∉ AGG):")) {
+        if (t.startsWith("лишнее (родитель ∉ AGG):")
+                || t.startsWith("B1s лишнее (родитель ∉ AGG):")) {
+            String prefix = t.startsWith("лишнее (родитель ∉ AGG):")
+                    ? "лишнее (родитель ∉ AGG):"
+                    : "B1s лишнее (родитель ∉ AGG):";
             return "мягкие: родитель вне блока: "
-                    + formatKeyListTail(
-                    t.substring("B1s лишнее (родитель ∉ AGG):".length()).trim(), names);
+                    + formatKeyListTail(t.substring(prefix.length()).trim(), names);
+        }
+        if (t.startsWith("дубли stcKey:") || t.startsWith("B1s дубли stcKey:")) {
+            String tail = t.startsWith("дубли stcKey:")
+                    ? t.substring("дубли stcKey:".length()).trim()
+                    : t.substring("B1s дубли stcKey:".length()).trim();
+            return "дубли статьи: " + formatKeyListTail(tail, names);
         }
         if (t.startsWith("B1s:")) {
             String rest = t.substring(4).trim();

@@ -40,10 +40,12 @@ class MonfGateHodLogTest {
         assertTrue(html.contains("Инвестиционная · строки Excel 39–128"));
         assertTrue(html.contains("Окна агрегации по структуре затрат: 1"));
         assertTrue(html.contains("в целом по агенту · строки Excel 9–37"));
-        assertTrue(html.contains("Фильтр статей структуры затрат (PART): Тройка (195+172+187)"));
+        assertTrue(html.contains("Фильтр статей структуры затрат: Тройка (195+172+187)"));
         assertTrue(html.contains("Справочник имён структуры затрат: 151 · все однозначны"));
         assertTrue(html.contains("Таблица разбора: 4590 строк после «Разобрать»"));
-        assertTrue(html.contains("роли ROOT/COST ещё не проставлены"));
+        assertTrue(html.contains("роли строк ещё не проставлены: стройка и статья"));
+        assertFalse(html.contains("(PART)"));
+        assertFalse(html.contains("ROOT/COST"));
         assertTrue(html.contains("Готово · 4590 строк · схем 1 · окна агрегации: 1"));
         assertFalse(html.contains("Gate"));
         assertFalse(html.contains("filter="));

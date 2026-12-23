@@ -74,6 +74,44 @@ class MonfAggBlocksLogTest {
         String s = MonfAggBlocksLog.formatTopNames(keys, Map.of(1, "один", 2, "два"), 2);
         assertTrue(s.contains("один"));
         assertTrue(s.contains("и ещё 3"));
+        assertFalse(s.contains("ключ"));
+        assertEquals("«один» (1) · «два» (2) · и ещё 3", s);
+        assertEquals("статья 9", MonfAggBlocksLog.formatTopNames(Set.of(9), Map.of(), 2));
+    }
+
+    @Test
+    void partFilterLabelMatchesParametersTab() {
+        MonfStcFilterProfile closed = MonfStcFilterProfile.fromPart(
+                new com.femsq.database.model.IpgLdMStcPart(
+                        6, "051 закрытый 195=182+169", null, null, false,
+                        java.util.List.of(195, 172, 187),
+                        java.util.List.of(
+                                new com.femsq.database.model.IpgLdMStcPartMember(195, "SUM", 212),
+                                new com.femsq.database.model.IpgLdMStcPartMember(172, "SUM", 212),
+                                new com.femsq.database.model.IpgLdMStcPartMember(187, "SUM", 212))));
+        assertEquals("051 закрытый 195=182+169 · сверка", MonfAggBlocksLog.formatFilterLabel(closed));
+        assertEquals(
+                "051 закрытый 195=182+169 · сверка",
+                MonfGateHodLog.filterLabelRu(closed));
+
+        MonfStcFilterProfile flat = MonfStcFilterProfile.fromPart(
+                new com.femsq.database.model.IpgLdMStcPart(
+                        2, "111", null, null, false,
+                        java.util.List.of(195),
+                        java.util.List.of(
+                                new com.femsq.database.model.IpgLdMStcPartMember(195, null, null))));
+        assertEquals("111 · без ролей", MonfAggBlocksLog.formatFilterLabel(flat));
+        assertEquals("Фильтр #6 · без ролей", MonfAggBlocksLog.formatFilterLabel(MonfStcFilterProfile.partRef(6)));
+    }
+
+    @Test
+    void technicalAggNoteIsHidden() {
+        ImpIpgLoadMonfAgg smoke = new ImpIpgLoadMonfAgg(
+                1, 3, null, 1, 9, 37, "051 общий cost r9–37", LocalDateTime.now());
+        ImpIpgLoadMonfAgg operator = new ImpIpgLoadMonfAgg(
+                1, 3, null, 1, 9, 37, "пилот общего блока", LocalDateTime.now());
+        assertEquals(null, MonfAggBlocksLog.aggNoteForHod(smoke));
+        assertEquals("пилот общего блока", MonfAggBlocksLog.aggNoteForHod(operator));
     }
 
     private static ImpIpgLoadMonfAgg win(

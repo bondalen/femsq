@@ -34,7 +34,7 @@ public final class MonfGateHodLog {
      *
      * @param schemes         окна схем Monf
      * @param aggWindows      окна агрегации структуры затрат
-     * @param filter          профиль PART
+     * @param filter          профиль фильтра статей
      * @param costNameCount   имён в справочнике структуры затрат
      * @param costUniqueKeys  однозначных ключей в справочнике
      * @param stagingRows     строк staging после «Разобрать»
@@ -83,7 +83,7 @@ public final class MonfGateHodLog {
         }
 
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "Фильтр статей структуры затрат (PART): "
+                "Фильтр статей структуры затрат: "
                         + ImpIpgLoadLogContext.esc(filterLabelRu(in.filter())));
 
         String dictLine;
@@ -101,7 +101,7 @@ public final class MonfGateHodLog {
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
                 "· подписи филиалов прочитаны: " + in.branchLabels());
         logCtx.append(INFO, PROGPREP, PROGPREP_STATS,
-                "· роли ROOT/COST ещё не проставлены (следующие шаги)");
+                "· роли строк ещё не проставлены: стройка и статья (следующие шаги)");
 
         logCtx.endSpan(spanId, SUCCESS, PROGPREP, PROGPREP_END, closing(
                 in.stagingRows(), schemes.size(), aggs.size()));

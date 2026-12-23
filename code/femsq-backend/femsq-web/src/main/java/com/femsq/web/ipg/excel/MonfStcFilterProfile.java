@@ -60,6 +60,7 @@ public final class MonfStcFilterProfile {
     private final Mode mode;
     private final Set<Integer> customKeys;
     private final Integer partId;
+    private final String partName;
     private final boolean loadAll;
     private final boolean checkEnabled;
     private final List<Member> members;
@@ -68,12 +69,14 @@ public final class MonfStcFilterProfile {
             Mode mode,
             Set<Integer> customKeys,
             Integer partId,
+            String partName,
             boolean loadAll,
             boolean checkEnabled,
             List<Member> members) {
         this.mode = Objects.requireNonNull(mode, "mode");
         this.customKeys = customKeys == null ? Set.of() : Set.copyOf(customKeys);
         this.partId = partId;
+        this.partName = partName == null || partName.isBlank() ? null : partName.trim();
         this.loadAll = loadAll;
         this.checkEnabled = checkEnabled;
         this.members = members == null ? List.of() : List.copyOf(members);
@@ -91,6 +94,11 @@ public final class MonfStcFilterProfile {
         return partId;
     }
 
+    /** Наименование профиля PART, как на вкладке «Параметры»; иначе {@code null}. */
+    public String partName() {
+        return partName;
+    }
+
     public boolean loadAll() {
         return loadAll || mode == Mode.ALL;
     }
@@ -106,7 +114,7 @@ public final class MonfStcFilterProfile {
 
     /** null / blank / ALL → полная загрузка без сверки. */
     public static MonfStcFilterProfile all() {
-        return new MonfStcFilterProfile(Mode.ALL, Set.of(), null, true, false, List.of());
+        return new MonfStcFilterProfile(Mode.ALL, Set.of(), null, null, true, false, List.of());
     }
 
     public static MonfStcFilterProfile triplet() {
@@ -115,17 +123,17 @@ public final class MonfStcFilterProfile {
                 new Member(172, ROLE_SUM, ROOT_STC),
                 new Member(187, ROLE_SUM, ROOT_STC));
         return new MonfStcFilterProfile(
-                Mode.TRIPLET, TRIPLET_KEYS, null, false, true, nodes);
+                Mode.TRIPLET, TRIPLET_KEYS, null, null, false, true, nodes);
     }
 
     public static MonfStcFilterProfile custom(Set<Integer> keys) {
         return new MonfStcFilterProfile(
-                Mode.CUSTOM, keys == null ? Set.of() : keys, null, false, false, List.of());
+                Mode.CUSTOM, keys == null ? Set.of() : keys, null, null, false, false, List.of());
     }
 
     /** Ссылка на профиль до чтения ролей из БД. */
     public static MonfStcFilterProfile partRef(int partId) {
-        return new MonfStcFilterProfile(Mode.PART, Set.of(), partId, false, false, List.of());
+        return new MonfStcFilterProfile(Mode.PART, Set.of(), partId, null, false, false, List.of());
     }
 
     /**
@@ -155,6 +163,7 @@ public final class MonfStcFilterProfile {
                 Mode.PART,
                 keys,
                 part.ildspKey(),
+                part.ildspNm(),
                 part.ildspLoadAll(),
                 closed,
                 nodes);

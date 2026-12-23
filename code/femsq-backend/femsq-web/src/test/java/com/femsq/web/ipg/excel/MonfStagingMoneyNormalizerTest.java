@@ -42,7 +42,7 @@ class MonfStagingMoneyNormalizerTest {
         assertEquals(0, bd("10").compareTo(out.iilmrLimYear()));
         assertEquals(0, bd("0.83416667").compareTo(out.iilmrM01()));
         assertTrue(out.iilmrBlockHard());
-        assertTrue(result.logLines().get(0).contains("год не менялся"));
+        assertTrue(result.logLines().get(0).contains("сумма года оставлена как в файле"));
     }
 
     @Test

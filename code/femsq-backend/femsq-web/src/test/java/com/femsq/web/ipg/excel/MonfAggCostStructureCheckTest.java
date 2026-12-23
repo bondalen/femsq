@@ -55,6 +55,8 @@ class MonfAggCostStructureCheckTest {
         assertTrue(result.compatible());
         assertTrue(result.holeKeys().isEmpty());
         assertEquals(MonfAggCostStamp.GRID_MATCH, result.rows().get(0).gridStatus());
+        assertTrue(result.logLines().stream().anyMatch(l -> l.contains("структура совместима")));
+        assertTrue(result.logLines().stream().noneMatch(l -> l.contains("B1s")));
     }
 
     @Test
@@ -82,6 +84,27 @@ class MonfAggCostStructureCheckTest {
 
         assertEquals(MonfAggCostStamp.GRID_SHALLOWER, result.rows().get(0).gridStatus());
         assertEquals(MonfAggCostStamp.GRID_DEEPER, result.rows().get(1).gridStatus());
+        assertFalse(result.compatible());
+        assertTrue(result.extraKeys().contains(195));
+        assertTrue(result.logLines().stream().anyMatch(l -> l.contains("лишнее")));
+        assertTrue(result.logLines().stream().noneMatch(l -> l.contains("совместима")));
+    }
+
+    @Test
+    void deeperWithoutHoleIsCompatibleSoftRemark() {
+        MonfAggCostStructureCheck.DagIndex dag = MonfAggCostStructureCheck.indexDag(PARENTS);
+        MonfAggCostStructureCheck.Result result = MonfAggCostStructureCheck.check(
+                List.of(ok(10, 195), ok(12, 99)),
+                dag.parentByChild(),
+                dag.childrenByParent(),
+                MonfStcFilterProfile.custom(Set.of(195, 99)));
+
+        assertEquals(MonfAggCostStamp.GRID_MATCH, result.rows().get(0).gridStatus());
+        assertEquals(MonfAggCostStamp.GRID_DEEPER, result.rows().get(1).gridStatus());
+        assertTrue(result.compatible());
+        assertTrue(result.extraKeys().isEmpty());
+        assertTrue(result.logLines().stream().anyMatch(l -> l.contains("мягкие замечания")));
+        assertTrue(result.logLines().stream().noneMatch(l -> l.contains("совместима") || l.contains("B1s")));
     }
 
     @Test
