@@ -352,6 +352,8 @@ export interface ImpIpgMonfCompareResultDto {
   monthAxisChecked: number;
   rows: ImpIpgMonfCompareRowDto[];
   logHtml?: string | null;
+  /** §6.11.9.4 тот же блок, что на «Покрытии → Итоги агента». */
+  agentTotals?: ImpIpgMonfCoverageAgentTotalsDto | null;
 }
 
 /** Строка §6.11 / §6.11.5 покрытия Rslt. */
@@ -413,6 +415,50 @@ export interface ImpIpgMonfCoverageResultDto {
   excelPassportCount: number;
   rows: ImpIpgMonfCoverageRowDto[];
   agShRows: ImpIpgMonfCoverageAgShRowDto[];
+  /** §6.11.9.3 итоги агента. */
+  agentTotals: ImpIpgMonfCoverageAgentTotalsDto;
+}
+
+/** Строка §6.11.9.3 «Итоги агента». */
+export interface ImpIpgMonfCoverageAgentTotalsRowDto {
+  role: string;
+  excelRow?: number | null;
+  stcKey?: number | null;
+  name: string;
+  inFilter: boolean;
+  fileYear?: number | null;
+  fileMonthSum?: number | null;
+  utPlYear?: number | null;
+  utPlMonthSum?: number | null;
+  ipgPnYear?: number | null;
+  diffFileUtPl?: number | null;
+  diffFileIpgp?: number | null;
+  yearMonthsDelta?: number | null;
+  klass: string;
+}
+
+/** Месяц «Всего» §6.11.9.3. */
+export interface ImpIpgMonfCoverageAgentTotalsMonthDto {
+  month: number;
+  file?: number | null;
+  utPl?: number | null;
+  diff?: number | null;
+  klass: string;
+}
+
+/** Блок §6.11.9.3 «Покрытие → Итоги агента». */
+export interface ImpIpgMonfCoverageAgentTotalsDto {
+  verdict: string;
+  verdictLabel: string;
+  fileRefused: boolean;
+  qCount: number;
+  aCount: number;
+  sCount: number;
+  filterLabel?: string | null;
+  totalExcelRow?: number | null;
+  rows: ImpIpgMonfCoverageAgentTotalsRowDto[];
+  months: ImpIpgMonfCoverageAgentTotalsMonthDto[];
+  problemLines: string[];
 }
 
 const COMPARE_IMP_IPG_LOAD_MONF = gql`
@@ -444,6 +490,40 @@ const COMPARE_IMP_IPG_LOAD_MONF = gql`
         gipOk
       }
       logHtml
+      agentTotals {
+        verdict
+        verdictLabel
+        fileRefused
+        qCount
+        aCount
+        sCount
+        filterLabel
+        totalExcelRow
+        problemLines
+        rows {
+          role
+          excelRow
+          stcKey
+          name
+          inFilter
+          fileYear
+          fileMonthSum
+          utPlYear
+          utPlMonthSum
+          ipgPnYear
+          diffFileUtPl
+          diffFileIpgp
+          yearMonthsDelta
+          klass
+        }
+        months {
+          month
+          file
+          utPl
+          diff
+          klass
+        }
+      }
     }
   }
 `;
@@ -698,6 +778,40 @@ const IMP_IPG_LOAD_MONF_COVERAGE = gql`
         diffSm
         stubScheme
         stubAfterPlan
+      }
+      agentTotals {
+        verdict
+        verdictLabel
+        fileRefused
+        qCount
+        aCount
+        sCount
+        filterLabel
+        totalExcelRow
+        problemLines
+        rows {
+          role
+          excelRow
+          stcKey
+          name
+          inFilter
+          fileYear
+          fileMonthSum
+          utPlYear
+          utPlMonthSum
+          ipgPnYear
+          diffFileUtPl
+          diffFileIpgp
+          yearMonthsDelta
+          klass
+        }
+        months {
+          month
+          file
+          utPl
+          diff
+          klass
+        }
       }
     }
   }
@@ -1016,6 +1130,9 @@ export interface ImpIpgLoadMonfAggRowDto {
   missingParentKey?: number | null;
   missingParentName?: string | null;
   actionHint?: string | null;
+  /** COST | TOTAL */
+  role?: string | null;
+  months?: Array<number | null> | null;
 }
 
 const AGG_ROW_FIELDS = `
@@ -1037,6 +1154,8 @@ const AGG_ROW_FIELDS = `
   missingParentKey
   missingParentName
   actionHint
+  role
+  months
 `;
 
 const IMP_IPG_LOAD_MONF_AGG_ROWS = gql`

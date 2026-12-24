@@ -50,6 +50,9 @@ public record MonfAggCostLogStats(
                     hole++;
                     continue;
                 }
+                if (row.isAgentTotal()) {
+                    continue;
+                }
                 inAgg++;
                 if (MonfAggCostStamp.NAME_FILTERED.equalsIgnoreCase(row.nameStatus())) {
                     filtered++;

@@ -234,6 +234,7 @@ class ImpIpgLoadMonfCoverageServiceTest {
         ImpIpgLoadMonfStagingService staging = mock(ImpIpgLoadMonfStagingService.class);
         when(staging.listShByMonf(3)).thenReturn(List.of());
         when(staging.listRowsByMonf(3)).thenReturn(List.of());
+        when(staging.listAggRowsByMonf(3)).thenReturn(List.of());
         return staging;
     }
 

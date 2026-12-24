@@ -42,7 +42,7 @@ class MonfMonthPartAxisGateTest {
         assertEquals(1, result.mismatchMonths());
         assertEquals(3, result.mismatches().get(0).month());
         assertTrue(MonfMonthPartAxisGate.formatMismatch(result.mismatches().get(0))
-                .contains("plPn=9"));
+                .contains("пункт плана 9"));
     }
 
     @Test

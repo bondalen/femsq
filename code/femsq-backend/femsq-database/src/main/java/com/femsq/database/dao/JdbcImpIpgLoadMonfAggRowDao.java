@@ -20,13 +20,17 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * JDBC {@link ImpIpgLoadMonfAggRowDao} (C2 §6.6.9.5 / .7).
+ * JDBC {@link ImpIpgLoadMonfAggRowDao} (C2 §6.6.9.5 / .7 / §6.11.9.1).
  */
 public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
 
     private static final Logger log = Logger.getLogger(JdbcImpIpgLoadMonfAggRowDao.class.getName());
 
     private static final int BATCH_CHUNK = 500;
+
+    private static final String MONTH_COLS =
+            " iilmarM01, iilmarM02, iilmarM03, iilmarM04, iilmarM05, iilmarM06,"
+                    + " iilmarM07, iilmarM08, iilmarM09, iilmarM10, iilmarM11, iilmarM12";
 
     private final ConnectionFactory connectionFactory;
     private final DatabaseConfigurationService configurationService;
@@ -58,7 +62,9 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
     private String selectCols() {
         return "SELECT iilmarKey, iilmarMonf, iilmarAgg, iilmarExcelRow, iilmarName, iilmarCode,"
                 + " iilmarLimYear, iilmarStcKey, iilmarStcSource, iilmarStcAutoKey,"
-                + " iilmarNameStatus, iilmarGridStatus, iilmarCreated"
+                + " iilmarNameStatus, iilmarGridStatus, iilmarCreated,"
+                + MONTH_COLS
+                + ", iilmarRole"
                 + " FROM " + q("impIpgLoadMonfAggRow");
     }
 
@@ -66,8 +72,10 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
         return "INSERT INTO " + q("impIpgLoadMonfAggRow")
                 + " (iilmarMonf, iilmarAgg, iilmarExcelRow, iilmarName, iilmarCode,"
                 + " iilmarLimYear, iilmarStcKey, iilmarStcSource, iilmarStcAutoKey,"
-                + " iilmarNameStatus, iilmarGridStatus)"
-                + " VALUES (?,?,?,?,?,?,?,?,?,?,?)";
+                + " iilmarNameStatus, iilmarGridStatus,"
+                + MONTH_COLS
+                + ", iilmarRole)"
+                + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
     }
 
     @Override
@@ -209,7 +217,12 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
         statement.setString(i++, row.stcSource());
         setIntOrNull(statement, i++, row.stcAutoKey());
         statement.setString(i++, row.nameStatus());
-        statement.setString(i, row.gridStatus());
+        statement.setString(i++, row.gridStatus());
+        List<BigDecimal> months = row.months();
+        for (int m = 0; m < 12; m++) {
+            setDecimal(statement, i++, months.get(m));
+        }
+        statement.setString(i, row.role());
     }
 
     /**
@@ -235,6 +248,20 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
         if (source == null || source.isBlank()) {
             source = ImpIpgLoadMonfAggRowInsert.STC_AUTO;
         }
+        List<BigDecimal> months = new ArrayList<>(12);
+        months.add(rs.getBigDecimal("iilmarM01"));
+        months.add(rs.getBigDecimal("iilmarM02"));
+        months.add(rs.getBigDecimal("iilmarM03"));
+        months.add(rs.getBigDecimal("iilmarM04"));
+        months.add(rs.getBigDecimal("iilmarM05"));
+        months.add(rs.getBigDecimal("iilmarM06"));
+        months.add(rs.getBigDecimal("iilmarM07"));
+        months.add(rs.getBigDecimal("iilmarM08"));
+        months.add(rs.getBigDecimal("iilmarM09"));
+        months.add(rs.getBigDecimal("iilmarM10"));
+        months.add(rs.getBigDecimal("iilmarM11"));
+        months.add(rs.getBigDecimal("iilmarM12"));
+        String role = rs.getString("iilmarRole");
         return new ImpIpgLoadMonfAggRow(
                 rs.getInt("iilmarKey"),
                 rs.getInt("iilmarMonf"),
@@ -248,7 +275,9 @@ public class JdbcImpIpgLoadMonfAggRowDao implements ImpIpgLoadMonfAggRowDao {
                 stcAutoKey,
                 rs.getString("iilmarNameStatus"),
                 rs.getString("iilmarGridStatus"),
-                created == null ? null : created.toLocalDateTime());
+                created == null ? null : created.toLocalDateTime(),
+                months,
+                role);
     }
 
     private static void setNvarchar(PreparedStatement statement, int index, String value)

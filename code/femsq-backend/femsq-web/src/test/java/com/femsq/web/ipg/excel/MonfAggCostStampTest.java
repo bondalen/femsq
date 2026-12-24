@@ -68,6 +68,28 @@ class MonfAggCostStampTest {
     }
 
     @Test
+    void agentTotalIsNotStampedAsCost() {
+        MonfAggCostStamp.AggResult result = MonfAggCostStamp.stampAggRows(
+                List.of(new MonfAggCostStamp.AggDraft(
+                        1, 2, 8, "ВСЕГО по ООО\"Газпром инвест\"", null, BigDecimal.TEN,
+                        List.of(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE,
+                                BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE,
+                                BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO),
+                        ImpIpgLoadMonfAggRowInsert.ROLE_TOTAL)),
+                POOL,
+                Set.of(),
+                MonfStcFilterProfile.all());
+
+        ImpIpgLoadMonfAggRowInsert row = result.rows().get(0);
+        assertEquals(0, result.stampedCount());
+        assertEquals(ImpIpgLoadMonfAggRowInsert.ROLE_TOTAL, row.role());
+        assertNull(row.stcKey());
+        assertEquals(MonfAggCostStamp.NAME_OK, row.nameStatus());
+        assertEquals(MonfAggCostStamp.GRID_MATCH, row.gridStatus());
+        assertEquals(0, row.months().get(0).compareTo(BigDecimal.ONE));
+    }
+
+    @Test
     void ambiguousNameIsProblemNotStamp() {
         MonfAggCostStamp.AggResult result = MonfAggCostStamp.stampAggRows(
                 List.of(draft(12, "СМР")),

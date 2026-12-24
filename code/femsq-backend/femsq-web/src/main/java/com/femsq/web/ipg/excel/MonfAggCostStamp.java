@@ -59,7 +59,40 @@ public final class MonfAggCostStamp {
             int excelRow,
             String name,
             String code,
-            BigDecimal limYear) {
+            BigDecimal limYear,
+            java.util.List<BigDecimal> months,
+            String role) {
+
+        /**
+         * Компактный конструктор черновика AggRow.
+         */
+        public AggDraft {
+            months = com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.copyMonths(months);
+            if (role == null || role.isBlank()) {
+                role = com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.ROLE_COST;
+            }
+        }
+
+        /**
+         * Совместимый черновик без месяцев.
+         */
+        public AggDraft(
+                int monfKey,
+                int aggKey,
+                int excelRow,
+                String name,
+                String code,
+                BigDecimal limYear) {
+            this(monfKey, aggKey, excelRow, name, code, limYear, null,
+                    com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.ROLE_COST);
+        }
+
+        /**
+         * Строка «Всего» агента.
+         */
+        public boolean isAgentTotal() {
+            return com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.ROLE_TOTAL.equals(role);
+        }
     }
 
     /**
@@ -110,6 +143,10 @@ public final class MonfAggCostStamp {
         List<ImpIpgLoadMonfAggRowInsert> out = new ArrayList<>(input.size());
 
         for (AggDraft draft : input) {
+            if (draft.isAgentTotal()) {
+                out.add(insertOf(draft, null, NAME_OK, GRID_MATCH));
+                continue;
+            }
             String name = draft.name();
             if (name == null || name.isBlank()) {
                 out.add(insertOf(draft, null, NAME_NONE, GRID_PENDING));
@@ -275,7 +312,9 @@ public final class MonfAggCostStamp {
                 draft.limYear(),
                 stcKey,
                 nameStatus,
-                gridStatus);
+                gridStatus,
+                draft.months(),
+                draft.role());
     }
 
     private static ImpIpgLoadMonfRow withStc(ImpIpgLoadMonfRow row, int stcKey, String role) {

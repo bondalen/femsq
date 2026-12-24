@@ -361,6 +361,14 @@ public class ImpIpgLoadMonfStagingGraphqlController {
         if (source == null || source.isBlank()) {
             source = ImpIpgLoadMonfAggRowInsert.STC_AUTO;
         }
+        String role = row.iilmarRole();
+        if (role == null || role.isBlank()) {
+            role = ImpIpgLoadMonfAggRowInsert.ROLE_COST;
+        }
+        java.util.ArrayList<Double> months = new java.util.ArrayList<>(12);
+        for (BigDecimal month : row.months()) {
+            months.add(toDouble(month));
+        }
         return new ImpIpgLoadMonfAggRowDto(
                 row.iilmarKey(),
                 row.iilmarMonf(),
@@ -380,7 +388,9 @@ public class ImpIpgLoadMonfStagingGraphqlController {
                 missing,
                 missingName,
                 MonfAggCostStructureCheck.actionHintRu(
-                        row.iilmarGridStatus(), missing, missingName));
+                        row.iilmarGridStatus(), missing, missingName),
+                role,
+                months);
     }
 
     private CostInsightCtx loadCostInsightCtx(List<ImpIpgLoadMonfAggRow> rows) {

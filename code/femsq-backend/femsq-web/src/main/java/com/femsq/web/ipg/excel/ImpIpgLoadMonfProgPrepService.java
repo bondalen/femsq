@@ -71,8 +71,8 @@ import org.springframework.stereotype.Service;
  * ProgPrep A–H Monf: Gate (fSh+AGG) + stamps + двоящуры + ось T
  * (C2 §6.6.4–6.6.6 · §6.6.9 · §6.6.9.13.0.1 · §6.8 лог).
  *
- * <p>Порядок (§6.6.9.13.0.3 / .13.4): B→C → E → <strong>blocks → PART → I-block(C+T)</strong>
- * → G′(2a identified ROOT) → D → propagate → H → <strong>F</strong>…;
+ * <p>Порядок (§6.6.9.13.0.3 / .13.4 / §6.11.9.2): B→C → E → <strong>blocks → PART → I-block(C+T)</strong>
+ * → G′(2a identified ROOT) → <strong>итоги агента</strong> → D → propagate → H → <strong>F</strong>…;
  * D/F в «Ход» — сводки корзин 2/4 (не простыня {@code D row}).
  *
  * <p>AGG ≥1 обязателен (§6.6.9.4); ≤1 блок на схему / «в целом» (§6.6.9.11). Excel ∈ AGG →
@@ -283,8 +283,13 @@ public class ImpIpgLoadMonfProgPrepService {
             logCtx.endSpan(gSpan, SUCCESS, PROGPREP, PROGPREP_END,
                     MonfGhpHodLog.gClosing(gResult.groupCount(), gResult.mergedRowCount()));
 
+            MonfAgentTotalsCheck.Result totals = appendAgentTotalsHod(
+                    monf, gateFilter, problems, logCtx);
+
             int mismatchedBlocks = MonfGhpHodLog.mismatchedBlocks(iBlock);
-            logCtx.endSpan(beforeIpgp, mismatchedBlocks > 0 ? WARNING : SUCCESS, PROGPREP, PROGPREP_END,
+            boolean totalsRefused = totals.refused();
+            logCtx.endSpan(beforeIpgp, mismatchedBlocks > 0 || totalsRefused ? WARNING : SUCCESS,
+                    PROGPREP, PROGPREP_END,
                     MonfGhpHodLog.beforeIpgpClosing(
                             blocks.rootCount(),
                             uniqueSiteCodes(gResult.rows()),
@@ -292,7 +297,8 @@ public class ImpIpgLoadMonfProgPrepService {
                             iBlock.identified(),
                             iBlock.rootsChecked(),
                             gResult.groupCount(),
-                            mismatchedBlocks));
+                            mismatchedBlocks,
+                            totalsRefused));
             String afterIpgp = logCtx.beginSpan(
                     INFO, PROGPREP, PROGPREP_START,
                     "Сопоставление с пунктами инвестиционной программы и последующее");
@@ -369,7 +375,7 @@ public class ImpIpgLoadMonfProgPrepService {
             int mismatchedAtEnd = MonfGhpHodLog.mismatchedBlocks(iBlock);
             logCtx.endSpan(
                     afterIpgp,
-                    mismatchedAtEnd > 0 || ipgStamp.queue() > 0 || !problems.isEmpty()
+                    mismatchedAtEnd > 0 || totalsRefused || ipgStamp.queue() > 0 || !problems.isEmpty()
                             ? WARNING
                             : SUCCESS,
                     PROGPREP,
@@ -386,8 +392,9 @@ public class ImpIpgLoadMonfProgPrepService {
                     stamps.ipg(),
                     hResult.fixed(),
                     hResult.blocked(),
-                    mismatchedAtEnd);
-            ImpIpgLoadLogLevel prepLevel = mismatchedAtEnd > 0 ? WARNING : SUCCESS;
+                    mismatchedAtEnd,
+                    totalsRefused);
+            ImpIpgLoadLogLevel prepLevel = mismatchedAtEnd > 0 || totalsRefused ? WARNING : SUCCESS;
             ImpIpgMonfStageLog.endActive(
                     logCtx,
                     root,
@@ -643,7 +650,14 @@ public class ImpIpgLoadMonfProgPrepService {
                 }
                 reused.add(toInsert(row));
             }
-            if (stamped > 0 && !reused.isEmpty()) {
+            boolean monthsMissing = false;
+            for (ImpIpgLoadMonfAggRowInsert reusedRow : reused) {
+                if (reusedRow.monthsMissing()) {
+                    monthsMissing = true;
+                    break;
+                }
+            }
+            if (stamped > 0 && !reused.isEmpty() && !monthsMissing) {
                 b1 = new MonfAggCostStamp.AggResult(
                         List.copyOf(reused),
                         stamped,
@@ -676,12 +690,15 @@ public class ImpIpgLoadMonfProgPrepService {
             for (ImpIpgLoadMonfAgg agg : aggWindows) {
                 windows.add(new int[] {agg.iilmaStart(), agg.iilmaEnd(), agg.iilmaKey()});
             }
+            int sumFirst = monf.iilmSumFirst() != null ? monf.iilmSumFirst() : 1;
             List<AggExtractLine> extracted = parser.extractAggCostWindows(
                     path,
                     monf.iilmSheet(),
                     limColumn,
                     monf.iilmCodeColumn(),
                     monf.iilmNameColumn(),
+                    monf.iilmQuarter(),
+                    sumFirst,
                     windows);
             extractedCount = extracted.size();
             List<MonfAggCostStamp.AggDraft> drafts = new ArrayList<>(extracted.size());
@@ -692,7 +709,9 @@ public class ImpIpgLoadMonfProgPrepService {
                         line.excelRow(),
                         line.name(),
                         line.code(),
-                        line.limYear()));
+                        line.limYear(),
+                        line.months(),
+                        line.role()));
             }
             b1 = MonfAggCostStamp.stampAggRows(
                     drafts,
@@ -743,6 +762,9 @@ public class ImpIpgLoadMonfProgPrepService {
         if (target.iilmarExcelRow() < 0) {
             throw new IllegalArgumentException("Нельзя менять синтетическую строку HOLE");
         }
+        if (target.isAgentTotal()) {
+            throw new IllegalArgumentException("Строка «Всего» агента не статья структуры затрат");
+        }
         ImpIpgLoadMonf monf = monfService.get(target.iilmarMonf())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Monf не найден: " + target.iilmarMonf()));
@@ -767,7 +789,9 @@ public class ImpIpgLoadMonfProgPrepService {
                             target.iilmarExcelRow(),
                             target.iilmarName(),
                             target.iilmarCode(),
-                            target.iilmarLimYear())),
+                            target.iilmarLimYear(),
+                            target.months(),
+                            target.iilmarRole())),
                     costPool.nameToKey(),
                     costPool.ambiguousNames(),
                     filter);
@@ -800,13 +824,7 @@ public class ImpIpgLoadMonfProgPrepService {
                 continue;
             }
             if (row.iilmarKey() == aggRowKey) {
-                rebuilt.add(new ImpIpgLoadMonfAggRowInsert(
-                        row.iilmarMonf(),
-                        row.iilmarAgg(),
-                        row.iilmarExcelRow(),
-                        row.iilmarName(),
-                        row.iilmarCode(),
-                        row.iilmarLimYear(),
+                rebuilt.add(toInsert(row).withStamp(
                         newStc,
                         nameStatus,
                         MonfAggCostStamp.GRID_PENDING,
@@ -894,13 +912,7 @@ public class ImpIpgLoadMonfProgPrepService {
                 continue;
             }
             Integer autoKey = row.stcKey() != null ? row.stcKey() : prev.iilmarStcAutoKey();
-            out.add(new ImpIpgLoadMonfAggRowInsert(
-                    row.monfKey(),
-                    row.aggKey(),
-                    row.excelRow(),
-                    row.name(),
-                    row.code(),
-                    row.limYear(),
+            out.add(row.withStamp(
                     manKey,
                     MonfAggCostStamp.NAME_OK,
                     MonfAggCostStamp.GRID_PENDING,
@@ -962,13 +974,7 @@ public class ImpIpgLoadMonfProgPrepService {
             Integer key = row.stcKey();
             if (key != null && !filter.allowsPart(key)) {
                 skipped++;
-                out.add(new ImpIpgLoadMonfAggRowInsert(
-                        row.monfKey(),
-                        row.aggKey(),
-                        row.excelRow(),
-                        row.name(),
-                        row.code(),
-                        row.limYear(),
+                out.add(row.withStamp(
                         null,
                         MonfAggCostStamp.NAME_FILTERED,
                         MonfAggCostStamp.GRID_PENDING,
@@ -1011,13 +1017,67 @@ public class ImpIpgLoadMonfProgPrepService {
                 row.iilmarNameStatus(),
                 row.iilmarGridStatus(),
                 nullToAuto(row.iilmarStcSource()),
-                row.iilmarStcAutoKey());
+                row.iilmarStcAutoKey(),
+                row.months(),
+                row.iilmarRole());
     }
 
     private static String nullToAuto(String source) {
         return source == null || source.isBlank()
                 ? ImpIpgLoadMonfAggRowInsert.STC_AUTO
                 : source;
+    }
+
+    /**
+     * L2 «Итоги агента»: внутренняя сверка блока по staging AggRow (§6.11.9.2).
+     *
+     * <p>Excel не читается. Автоfix сумм итогов запрещён: Q пишется в «Ход», A/S — отказ.
+     *
+     * @return результат сверки; при отказе в {@code problems} добавляется строка
+     */
+    private MonfAgentTotalsCheck.Result appendAgentTotalsHod(
+            ImpIpgLoadMonf monf,
+            MonfStcFilterProfile filter,
+            List<String> problems,
+            ImpIpgLoadLogContext logCtx) {
+        List<ImpIpgLoadMonfAggRowInsert> rows = new ArrayList<>();
+        for (ImpIpgLoadMonfAggRow row : stagingService.listAggRowsByMonf(monf.iilmKey())) {
+            rows.add(toInsert(row));
+        }
+        CostDagBundle dag = loadCostDagBundle();
+        Map<Integer, String> names = new LinkedHashMap<>(dag.nameByKey());
+        for (ImpIpgLoadMonfAggRowInsert row : rows) {
+            if (row.stcKey() != null && row.name() != null && !row.name().isBlank()) {
+                names.put(row.stcKey(), row.name().trim());
+            }
+        }
+        MonfAgentTotalsCheck.Result result = MonfAgentTotalsCheck.check(rows, filter, names);
+        String span = logCtx.beginSpan(INFO, PROGPREP, PROGPREP_START, MonfAgentTotalsHodLog.TITLE);
+        String filterLabel = MonfAggBlocksLog.formatFilterLabel(filter);
+        for (String line : MonfAgentTotalsHodLog.summaryLines(result, filterLabel)) {
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+        }
+        var detailLevel = result.refused() ? WARNING : INFO;
+        for (String line : MonfGhpHodLog.takeDetails(
+                MonfAgentTotalsHodLog.quantumLines(result), MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
+            logCtx.append(INFO, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+        }
+        for (String line : MonfGhpHodLog.takeDetails(
+                MonfAgentTotalsHodLog.refuseLines(result), MonfGhpHodLog.DEFAULT_DETAIL_TOP)) {
+            logCtx.append(detailLevel, PROGPREP, PROGPREP_STATS, ImpIpgLoadLogContext.esc(line));
+        }
+        String problem = MonfAgentTotalsHodLog.problemLine(result, logCtx.spanNumber(span));
+        if (problem != null) {
+            addProblem(problems, problem);
+        }
+        logCtx.endSpan(span, result.refused() ? WARNING : SUCCESS, PROGPREP, PROGPREP_END,
+                MonfAgentTotalsHodLog.closing(result));
+        log.info(() -> "agentTotals monf=" + monf.iilmKey()
+                + " refused=" + result.refused()
+                + " q=" + result.qCount()
+                + " a=" + result.aCount()
+                + " s=" + result.sCount());
+        return result;
     }
 
 
@@ -1081,12 +1141,15 @@ public class ImpIpgLoadMonfProgPrepService {
         for (ImpIpgLoadMonfAgg agg : aggWindows) {
             windows.add(new int[] {agg.iilmaStart(), agg.iilmaEnd(), agg.iilmaKey()});
         }
+        int sumFirstCompose = monf.iilmSumFirst() != null ? monf.iilmSumFirst() : 1;
         List<AggExtractLine> extracted = parser.extractAggCostWindows(
                 path,
                 monf.iilmSheet(),
                 limColumn,
                 monf.iilmCodeColumn(),
                 monf.iilmNameColumn(),
+                monf.iilmQuarter(),
+                sumFirstCompose,
                 windows);
         List<MonfAggCostStamp.AggDraft> drafts = new ArrayList<>(extracted.size());
         for (AggExtractLine line : extracted) {
@@ -1096,7 +1159,9 @@ public class ImpIpgLoadMonfProgPrepService {
                     line.excelRow(),
                     line.name(),
                     line.code(),
-                    line.limYear()));
+                    line.limYear(),
+                    line.months(),
+                    line.role()));
         }
         MonfAggCostStamp.AggResult stamped = MonfAggCostStamp.stampAggRows(
                 drafts,
@@ -2161,12 +2226,15 @@ public class ImpIpgLoadMonfProgPrepService {
             if (limColumn == null || limColumn.isBlank()) {
                 limColumn = "лимит";
             }
+            int sumFirstSkip = monf.iilmSumFirst() != null ? monf.iilmSumFirst() : 1;
             List<AggExtractLine> lines = parser.extractAggCostWindows(
                     path,
                     monf.iilmSheet(),
                     limColumn,
                     monf.iilmCodeColumn(),
                     monf.iilmNameColumn(),
+                    monf.iilmQuarter(),
+                    sumFirstSkip,
                     windows);
             for (AggExtractLine line : lines) {
                 // На бланке 051 код стройки повторён на строках cost; опознание — по имени.

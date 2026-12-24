@@ -3,7 +3,7 @@
     "metadata": {
       "version": "1.0.0",
       "status": "in-progress",
-      "lastUpdated": "2026-12-23"
+      "lastUpdated": "2026-12-24"
     },
     "sessions": [
       {
@@ -1461,7 +1461,7 @@
           "chat-attributes": {
             "id": "chat-2026-11-20-001",
             "created": "2026-11-20",
-            "lastUpdated": "2026-12-23",
+            "lastUpdated": "2026-12-24",
             "owner": "Александр",
             "status": "in-progress",
             "priority": "high",
@@ -1515,6 +1515,8 @@
                 "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-61093-hod-catalog-audit.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-etalon-051-parse.md",
                 "docs/development/notes/chats/chat-plan/notes/26-1223-c2-ldm-etalon-051-prep.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-61011-copy-run-051.md",
+                "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
                 "docs/development/notes/sql/26-1222-stcost-nm-podryad-195/README.md",
                 "docs/deployment/db-upgrade-stcost-nm-podryad-195.md",
                 "docs/project/global-problems.md",
@@ -1530,6 +1532,393 @@
             }
           },
           "entries": [
+            {
+              "log": {
+                "displayName": "C2 6.10.11.4 цикл копии 051 без Apply (success). № log-2026-12-24-015",
+                "log-attributes": {
+                  "id": "log-2026-12-24-015",
+                  "timestamp": "2026-12-24T14:34:00Z",
+                  "level": "success",
+                  "effort": "0.4h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-61011-copy-run-051.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "На копии 051 прогнаны Разобрать, Распознать, Подготовить, Проверить и Сравнить без записи в план.",
+                  "details": "Staging 4629, блоки строек 418/418, лимит файла 415/415. Отказ итогов — строка 24 год не равен сумме месяцев. PART 737/4171 и зерно 178/415 — склад прошлого Apply. UtPl 211 без записи. Apply не запускался. Коммит не делался. Next 6.10.11.5."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.11.3 путь monf 9 на копию 051 (success). № log-2026-12-24-014",
+                "log-attributes": {
+                  "id": "log-2026-12-24-014",
+                  "timestamp": "2026-12-24T14:05:00Z",
+                  "level": "success",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-61011-copy-run-051.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "monf 9 переключён на копию 051 work_26-1224; окно итогов 8–37 без изменения.",
+                  "details": "UI Параметры: путь сохранён. GraphQL filePath копия. AGG 8–37. Эталон SHA256 прежний. Разобрать и Apply не запускались. Коммит не делался. Next 6.10.11.4."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.11.2 правка 7235 август (success). № log-2026-12-24-013",
+                "log-attributes": {
+                  "id": "log-2026-12-24-013",
+                  "timestamp": "2026-12-24T13:34:00Z",
+                  "level": "success",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-61011-copy-run-051.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "На копии 051 август 7235 согласован в строках 9640, 9656 и 9657; год равен сумме месяцев.",
+                  "details": "Эталон SHA256 прежний. Копия SHA256 f0563a6d…. Строка 8 итогов сошлась. Строка 24 Прочие: год минус сумма месяцев +2e-8. monf 9 пока на эталоне. Apply не запускался. Коммит не делался. Next доводка августа 9656 и 9640 на 1 квант."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.11.2 правка 2669 строка 106 (success). № log-2026-12-24-012",
+                "log-attributes": {
+                  "id": "log-2026-12-24-012",
+                  "timestamp": "2026-12-24T13:17:00Z",
+                  "level": "success",
+                  "effort": "0.2h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-61011-copy-run-051.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "На копии 051 строка 106 стройки 051-2002669 заполнена: год 3 и месяцы как у оборудования.",
+                  "details": "Эталон SHA256 прежний. Копия SHA256 5d99b534…. Строка 15 итогов 109930.9593. monf 9 пока на эталоне. Apply не запускался. Коммит не делался. Next правка 7235 строка 9640."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.10.11.1 копия эталона 051 (success). № log-2026-12-24-011",
+                "log-attributes": {
+                  "id": "log-2026-12-24-011",
+                  "timestamp": "2026-12-24T13:07:00Z",
+                  "level": "success",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-61011-copy-run-051.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Рабочая копия эталона 051 создана, SHA256 совпадает с оригиналом, эталон не изменён.",
+                  "details": "Копия 051_2026-1 пол_Распределени_work_26-1224.xlsx, 687883 байт. monf 9 пока на эталоне. Apply не запускался. Коммит не делался. Next 6.10.11.2: оператор правит копию, сначала строка 106 стройки 051-2002669."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.6 подписи Compare (success). № log-2026-12-24-010",
+                "log-attributes": {
+                  "id": "log-2026-12-24-010",
+                  "timestamp": "2026-12-24T10:36:00Z",
+                  "level": "success",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Сверка monf 9 показывает операторские названия осей, имя фильтра и читаемый подвал без кодов T/Ex/G-ip/PART.",
+                  "details": "JAR 434. UI подвал: лимит файла 414/415, статьи фильтра 737/4170, месяцы статей 415/415, противоречие блока итогов. Ход 4.2–4.7 и closing на русском. UtPl 211 415 строк без записи. Apply не запускался. Эталон SHA256 прежний. Коммит не делался. Next 6.10.11."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.5 smoke эталон as-is (success). № log-2026-12-24-009",
+                "log-attributes": {
+                  "id": "log-2026-12-24-009",
+                  "timestamp": "2026-12-24T10:32:00Z",
+                  "level": "success",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Прогон A на эталоне 051 as-is: Покрытие и Сравнить показывают противоречие блока итогов и отказы строк 8, 2669 и 7235.",
+                  "details": "Покрытие: пунктов 575, покрыто 415, дыр 160, зачёт 178. Итоги агента отказ 19. Apply не запускался. UtPl 211 415 строк. Эталон SHA256 прежний. Коммит не делался. Next тогда 6.11.9.6, затем 6.10.11."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.4 Compare итогов агента (success). № log-2026-12-24-008",
+                "log-attributes": {
+                  "id": "log-2026-12-24-008",
+                  "timestamp": "2026-12-24T09:42:10Z",
+                  "level": "success",
+                  "effort": "1.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Кнопка «Сравнить» на monf 9 as-is сверяет Σ UtPl с итогами агента и в «Ходе» 4.7 показывает противоречие блока итогов.",
+                  "details": "Compare вызывает тот же блок, что Покрытие. Вердикт CONTRADICTION отказ 19. Строка 8 δ −2e−8. Closing: итоги противоречие блока итогов. UtPl 211 415 строк без записи. Apply не запускался. Эталон SHA256 прежний. JAR 433. Unit 7/7. Коммит не делался. Next 6.11.9.5."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.3.3 UI итогов агента раскладка и отказ (success). № log-2026-12-24-007",
+                "log-attributes": {
+                  "id": "log-2026-12-24-007",
+                  "timestamp": "2026-12-24T09:33:20Z",
+                  "level": "success",
+                  "effort": "1.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "На вкладке «Итоги агента» monf 9 список отказов прокручивается, таблицы статей и месяцев видны, строки отказа совпадают с «Ходом» 2.1.9, строки 14 и 15 показывают «не сошлось».",
+                  "details": "Проблемы: max-height 8.5rem со скроллом. Внутренние подвкладки Статьи / Месяцы «Всего». problemLines = refuseLines как в Ходе, 20 строк с разницей. applyStructureKlass: 14/15 класс A при год=месяцы. Unit 6/6. JAR 432. UI: строка 8 не сошлось; M12 округление; зерно и агент×схема видны. Эталон SHA256 прежний. Apply/Compare не запускались. Коммит не делался. Next 6.11.9.4."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.3.1–.3.2 подписи и фильтр 051 (success). № log-2026-12-24-006",
+                "log-attributes": {
+                  "id": "log-2026-12-24-006",
+                  "timestamp": "2026-12-24T09:16:00Z",
+                  "level": "success",
+                  "effort": "2.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "На эталоне 051 as-is monf 9 переведён на PART:7 с закрытым сложением вложенных статей; Покрытие показывает отказ строки 8 и дыру оборудования δ 3 читаемыми подписями.",
+                  "details": "Фильтр #7: 29 ключей SUM включая 155; #6 не изменён. Разобрать 4628, Распознать 29/29, Подготовить 12:13. «Ход» 2.1.9: структура совпало 57 · округление 3 · не сошлось 18; 233 vs дети δ −3; 172 vs 233+227 δ +3. Coverage CONTRADICTION отказ 19. Подписи: совпало / округление / не сошлось. JAR 431, Vite без пересборки. Эталон SHA256 прежний. Apply/Compare не запускались. Коммит не делался. Next 6.11.9.4."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.3 Coverage UI итогов агента (success). № log-2026-12-24-005",
+                "log-attributes": {
+                  "id": "log-2026-12-24-005",
+                  "timestamp": "2026-12-24T08:20:00Z",
+                  "level": "success",
+                  "effort": "2.0h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Покрытие monf 9 на эталоне as-is показало подвкладку «Итоги агента» с вердиктом «противоречие блока итогов» и отказом строки 8.",
+                  "details": "JAR 0.1.0.431. GraphQL+UI: CONTRADICTION, q=3 a=1 s=0. Строка 8: год 1119067.04469625, сумма месяцев 1119067.04469627, δ −2e−8 класс A. «Всего» vs UtPl/ipgPn год Q −1e−8. 187 vs склад UtPl 211 A −2e−8. Склад LmMn только 172/187/212: SUM-дети и INCLUSIVE с пустым UtPl, без ложного mismatch на всю сумму. Автоfix итогов нет. Эталон SHA256 прежний. Apply/Compare не запускались. Коммит не делался. Next 6.11.9.4."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.2 Prep сверка итогов агента (success). № log-2026-12-24-004",
+                "log-attributes": {
+                  "id": "log-2026-12-24-004",
+                  "timestamp": "2026-12-24T07:50:00Z",
+                  "level": "success",
+                  "effort": "1.8h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1209-c2-ldm-hod-log-catalog.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Prep monf 9 на эталоне as-is записал в «Ход» L2 2.1.9 «Итоги агента» и отказал строке 8: год не равен сумме месяцев.",
+                  "details": "JAR 0.1.0.429. Parse 4628, reuse AggRow 30. agentTotals refused=true q=3 a=1 s=0. Строка 8: год 1119067.04469625, сумма месяцев 1119067.04469627, δ −2e−8 класс A. Q: статья 25 и «Всего» vs 172+187+195. Автоfix итогов нет. Суммы AggRow не менялись. Эталон SHA256 прежний. Apply/Compare не запускались. Коммит не делался. Next 6.11.9.3."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.1 staging Всего и месяцы AggRow (success). № log-2026-12-24-003",
+                "log-attributes": {
+                  "id": "log-2026-12-24-003",
+                  "timestamp": "2026-12-24T06:57:00Z",
+                  "level": "success",
+                  "effort": "0.3h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/sql/26-1224-imp-ipg-load-monf-agg-row-months/README.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "Оператор расширил окно агрегации monf 9 до 8–37. Повторное «Распознать cost» записало строку 8 TOTAL и месяцы всех 30 строк.",
+                  "details": "Строка 8: год 1119067.04469625, сумма месяцев 1119067.04469627, δ −2e−8 класс A. Штамп не ставился. Чип обзора «в AGG 29». Эталон не правился. Prep/Apply/Compare не запускались. Коммит не делался. Next 6.11.9.2."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.1 staging месяцев AggRow (info). № log-2026-12-24-002",
+                "log-attributes": {
+                  "id": "log-2026-12-24-002",
+                  "timestamp": "2026-12-24T06:50:00Z",
+                  "level": "info",
+                  "effort": "1.5h",
+                  "status": "in-progress",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/sql/26-1224-imp-ipg-load-monf-agg-row-months/README.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "На noM6 в AggRow добавлены месяцы и роль. «Распознать cost» monf 9 записал 12 месяцев у 29 статей окна 9–37.",
+                  "details": "Строка 8 «ВСЕГО» в staging не попала: окно агрегации задаёт оператор и сейчас 9–37. Эталон не правился, SHA256 прежний. Prep/Apply/Compare не запускались. Коммит не делался. Для закрытия 6.11.9.1 нужно расширить окно до 8–37 и повторить распознавание."
+                }
+              }
+            },
+            {
+              "log": {
+                "displayName": "C2 6.11.9.0 контракт покрытия итогов агента (success). № log-2026-12-24-001",
+                "log-attributes": {
+                  "id": "log-2026-12-24-001",
+                  "timestamp": "2026-12-24T06:36:00Z",
+                  "level": "success",
+                  "effort": "0.5h",
+                  "status": "completed",
+                  "links": {
+                    "projectDocsRefs": [
+                      "docs/development/notes/chats/chat-plan/notes/26-1224-c2-ldm-6119-agent-totals-coverage.md",
+                      "docs/development/notes/chats/chat-plan/notes/26-1203-c2-ldm-611-coverage-rslt.md"
+                    ],
+                    "developmentTasks": [
+                      "0081"
+                    ],
+                    "aiRuleRefs": []
+                  }
+                },
+                "content": {
+                  "summary": "В план внесены 6.11.9 и 6.10.11. Контракт: помесячный план достоверен, если блок итогов агента согласован внутри и UtPl совпадает с итогами и с ipgPn.",
+                  "details": "Прочитан эталон 051 без правки. Строка 8 вне окна 9–37, AggRow 29 строк только с годом. После roundMln год ВСЕГО и сумма месяцев расходятся на 2 кванта (класс A). Код не менялся. Next 6.11.9.1. Коммит не делался."
+                }
+              }
+            },
             {
               "log": {
                 "displayName": "C2 6.10.9.3 оператор согласовал чтение Хода Prep (success). № log-2026-12-23-015",

@@ -5,6 +5,9 @@ import com.femsq.database.model.ImpIpgMonfApplyResult;
 import com.femsq.database.model.ImpIpgMonfCompareResult;
 import com.femsq.database.model.ImpIpgMonfCompareRow;
 import com.femsq.database.model.ImpIpgMonfCoverageAgShRow;
+import com.femsq.database.model.ImpIpgMonfCoverageAgentTotals;
+import com.femsq.database.model.ImpIpgMonfCoverageAgentTotalsMonth;
+import com.femsq.database.model.ImpIpgMonfCoverageAgentTotalsRow;
 import com.femsq.database.model.ImpIpgMonfCoverageResult;
 import com.femsq.database.model.ImpIpgMonfCoverageRow;
 import com.femsq.database.model.ImpIpgMonfParseResult;
@@ -27,6 +30,9 @@ import com.femsq.web.api.dto.ImpIpgMonfApplyResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCompareResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCompareRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfCoverageAgShRowDto;
+import com.femsq.web.api.dto.ImpIpgMonfCoverageAgentTotalsDto;
+import com.femsq.web.api.dto.ImpIpgMonfCoverageAgentTotalsMonthDto;
+import com.femsq.web.api.dto.ImpIpgMonfCoverageAgentTotalsRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfCoverageResultDto;
 import com.femsq.web.api.dto.ImpIpgMonfCoverageRowDto;
 import com.femsq.web.api.dto.ImpIpgMonfParseResultDto;
@@ -330,7 +336,8 @@ public class ImpIpgLoadMonfGraphqlController {
                 result.monthAxisOkCount(),
                 result.monthAxisChecked(),
                 rows,
-                result.logHtml());
+                result.logHtml(),
+                toCoverageAgentTotalsDto(result.agentTotals()));
     }
 
     private ImpIpgMonfCoverageResultDto toCoverageDto(ImpIpgMonfCoverageResult result) {
@@ -356,7 +363,68 @@ public class ImpIpgLoadMonfGraphqlController {
                 result.excelSitePassCount(),
                 result.excelPassportCount(),
                 rows,
-                agShRows);
+                agShRows,
+                toCoverageAgentTotalsDto(result.agentTotals()));
+    }
+
+    /**
+     * DTO блока итогов агента; пустой staging → вердикт {@code NO_FILE}.
+     */
+    private ImpIpgMonfCoverageAgentTotalsDto toCoverageAgentTotalsDto(
+            ImpIpgMonfCoverageAgentTotals totals) {
+        if (totals == null) {
+            return new ImpIpgMonfCoverageAgentTotalsDto(
+                    "NO_FILE",
+                    "нет блока итогов агента",
+                    true,
+                    0, 0, 0,
+                    null,
+                    null,
+                    List.of(),
+                    List.of(),
+                    List.of("нет блока итогов агента"));
+        }
+        return new ImpIpgMonfCoverageAgentTotalsDto(
+                totals.verdict(),
+                totals.verdictLabel(),
+                totals.fileRefused(),
+                totals.qCount(),
+                totals.aCount(),
+                totals.sCount(),
+                totals.filterLabel(),
+                totals.totalExcelRow(),
+                totals.rows().stream().map(this::toCoverageAgentTotalsRowDto).collect(Collectors.toList()),
+                totals.months().stream().map(this::toCoverageAgentTotalsMonthDto).collect(Collectors.toList()),
+                totals.problemLines());
+    }
+
+    private ImpIpgMonfCoverageAgentTotalsRowDto toCoverageAgentTotalsRowDto(
+            ImpIpgMonfCoverageAgentTotalsRow row) {
+        return new ImpIpgMonfCoverageAgentTotalsRowDto(
+                row.role(),
+                row.excelRow(),
+                row.stcKey(),
+                row.name(),
+                row.inFilter(),
+                row.fileYear(),
+                row.fileMonthSum(),
+                row.utPlYear(),
+                row.utPlMonthSum(),
+                row.ipgPnYear(),
+                row.diffFileUtPl(),
+                row.diffFileIpgp(),
+                row.yearMonthsDelta(),
+                row.klass());
+    }
+
+    private ImpIpgMonfCoverageAgentTotalsMonthDto toCoverageAgentTotalsMonthDto(
+            ImpIpgMonfCoverageAgentTotalsMonth month) {
+        return new ImpIpgMonfCoverageAgentTotalsMonthDto(
+                month.month(),
+                month.file(),
+                month.utPl(),
+                month.diff(),
+                month.klass());
     }
 
     private ImpIpgMonfCoverageRowDto toCoverageRowDto(ImpIpgMonfCoverageRow row) {

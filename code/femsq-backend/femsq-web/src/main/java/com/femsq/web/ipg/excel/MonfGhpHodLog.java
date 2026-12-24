@@ -503,15 +503,37 @@ public final class MonfGhpHodLog {
             int moneyFixed,
             int yearBlocked,
             int mismatched) {
+        return prepClosing(filterLabel, sites, ipgPoints, moneyFixed, yearBlocked, mismatched, false);
+    }
+
+    /**
+     * Closing L0 «Подготовка» с учётом отказа блока итогов агента (§6.11.9.2).
+     *
+     * @param totalsRefused противоречие блока итогов агента
+     */
+    public static String prepClosing(
+            String filterLabel,
+            int sites,
+            int ipgPoints,
+            int moneyFixed,
+            int yearBlocked,
+            int mismatched,
+            boolean totalsRefused) {
         Objects.requireNonNull(filterLabel, "filterLabel");
         String counts = "строек " + sites
                 + " · пунктов ИП " + ipgPoints
                 + " · сумм±" + moneyFixed
                 + (yearBlocked > 0 ? " · блок " + yearBlocked : "");
-        if (mismatched > 0) {
-            return "Подготовка не завершена · " + filterLabel
-                    + " · рассогласованных блоков строек " + mismatched
-                    + " · " + counts;
+        if (mismatched > 0 || totalsRefused) {
+            StringBuilder sb = new StringBuilder("Подготовка не завершена · ").append(filterLabel);
+            if (totalsRefused) {
+                sb.append(" · ").append(MonfAgentTotalsHodLog.BLOCK_CONTRADICTION);
+            }
+            if (mismatched > 0) {
+                sb.append(" · рассогласованных блоков строек ").append(mismatched);
+            }
+            sb.append(" · ").append(counts);
+            return sb.toString();
         }
         return "Подготовка завершена · " + counts;
     }
@@ -587,14 +609,37 @@ public final class MonfGhpHodLog {
             int rootsChecked,
             int merges,
             int mismatched) {
+        return beforeIpgpClosing(
+                sites, uniqueCodes, branches, identified, rootsChecked, merges, mismatched, false);
+    }
+
+    /**
+     * Closing L1 до сопоставления с учётом отказа блока итогов агента (§6.11.9.2).
+     */
+    public static String beforeIpgpClosing(
+            int sites,
+            int uniqueCodes,
+            int branches,
+            int identified,
+            int rootsChecked,
+            int merges,
+            int mismatched,
+            boolean totalsRefused) {
         String counts = "строек " + sites
                 + " · кодов " + uniqueCodes
                 + " · филиалов " + branches
                 + " · проверка блоков " + identified + "/" + rootsChecked
                 + " · слияний " + merges;
-        if (mismatched > 0) {
-            return "Подготовка не завершена · рассогласованных блоков строек "
-                    + mismatched + " · " + counts;
+        if (mismatched > 0 || totalsRefused) {
+            StringBuilder sb = new StringBuilder("Подготовка не завершена");
+            if (totalsRefused) {
+                sb.append(" · ").append(MonfAgentTotalsHodLog.BLOCK_CONTRADICTION);
+            }
+            if (mismatched > 0) {
+                sb.append(" · рассогласованных блоков строек ").append(mismatched);
+            }
+            sb.append(" · ").append(counts);
+            return sb.toString();
         }
         return counts;
     }

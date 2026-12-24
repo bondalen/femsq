@@ -3,13 +3,16 @@ package com.femsq.web.ipg.excel;
 import com.femsq.database.exception.DaoException;
 import com.femsq.database.model.ImpIpgLoad;
 import com.femsq.database.model.ImpIpgLoadMonf;
+import com.femsq.database.model.ImpIpgLoadMonfAggRow;
 import com.femsq.database.model.ImpIpgLoadMonfRow;
 import com.femsq.database.model.ImpIpgLoadMonfSh;
 import com.femsq.database.model.ImpIpgMonfCoverageAgShRow;
+import com.femsq.database.model.ImpIpgMonfCoverageAgentTotals;
 import com.femsq.database.model.ImpIpgMonfCoverageResult;
 import com.femsq.database.model.ImpIpgMonfCoverageRow;
 import com.femsq.database.model.IpgPn;
 import com.femsq.database.model.IpgUtPlP;
+import com.femsq.database.model.IpgUtPlPnLmMnCell;
 import com.femsq.database.service.ImpIpgLoadMonfService;
 import com.femsq.database.service.ImpIpgLoadMonfStagingService;
 import com.femsq.database.service.ImpIpgLoadService;
@@ -30,8 +33,8 @@ import java.util.logging.Logger;
 import org.springframework.stereotype.Service;
 
 /**
- * Покрытие LdM Rslt (§6.11 / §6.11.5–.6): все {@code ipgPn} ИП vs UtPlP сессии Monf (вариант A)
- * + сводка агент×схема (Access {@code ipgLdMnRsltGrAgSh}).
+ * Покрытие LdM Rslt (§6.11 / §6.11.5–.6 / §6.11.9.3): все {@code ipgPn} ИП vs UtPlP сессии Monf
+ * (вариант A) + сводка агент×схема (Access {@code ipgLdMnRsltGrAgSh}) + блок итогов агента.
  *
  * <p>Read-only; lazy. Зерно: listPns + UtPlP + {@code sumLmMnByPlan} (без N+1).
  * Pass на чтении — равенство после {@code roundMln} с допуском {@code |δ|≤ε_q}.
@@ -100,8 +103,11 @@ public class ImpIpgLoadMonfCoverageService {
         int ipgKey = load.iilIpg();
 
         List<IpgPn> points = leavesService.listPns(ipgKey);
-        Map<Integer, IpgUtPlP> utByPn = indexMainUtPlP(utPlService.listUtPlPByPlan(utPlKey));
+        List<IpgUtPlP> utHeaders = utPlService.listUtPlPByPlan(utPlKey);
+        Map<Integer, IpgUtPlP> utByPn = indexMainUtPlP(utHeaders);
         Map<Integer, Map<Integer, BigDecimal>> lmByPlPn = utPlService.sumLmMnByPlan(utPlKey);
+        List<IpgUtPlPnLmMnCell> lmCells = utPlService.listLmMnByPlan(utPlKey);
+        List<ImpIpgLoadMonfAggRow> aggRows = stagingService.listAggRowsByMonf(monfKey);
         MonfStcFilterProfile filter = filterResolver.resolve(monf.iilmStcFilter());
         Set<Integer> partKeys = new HashSet<>(filter.effectivePartWhitelist());
         boolean axisCBlocksPass = filter.checkEnabled();
@@ -193,6 +199,8 @@ public class ImpIpgLoadMonfCoverageService {
         }
 
         List<ImpIpgMonfCoverageAgShRow> agShRows = buildAgShRows(rows);
+        ImpIpgMonfCoverageAgentTotals agentTotals = MonfAgentTotalsCoverage.build(
+                aggRows, filter, utHeaders, lmCells, points, rows);
 
         final int missingF = missing;
         final int okF = ok;
@@ -221,13 +229,14 @@ public class ImpIpgLoadMonfCoverageService {
                 + " excelPassport=" + excelPassportF
                 + " stubSh4=" + stubPointsF
                 + " stubAfterPlan=" + stubAfterPlanF
-                + " agSh=" + agShCount);
+                + " agSh=" + agShCount
+                + " totals=" + agentTotals.verdict());
         return new ImpIpgMonfCoverageResult(
                 monfKey, utPlKey, ipgKey,
                 rowCount, covered, missing, ok, delta, sitePass,
                 stubPoints, stubAfterPlan,
                 excelRowCount, excelSitePassCount, excelPassportCount,
-                List.copyOf(rows), List.copyOf(agShRows));
+                List.copyOf(rows), List.copyOf(agShRows), agentTotals);
     }
 
     /**

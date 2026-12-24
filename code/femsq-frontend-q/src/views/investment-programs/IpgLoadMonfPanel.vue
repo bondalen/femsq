@@ -248,7 +248,7 @@
           >
             <div class="column items-center justify-center no-wrap">
               <div class="text-weight-medium">Сравнить</div>
-              <div class="investment-programs-monf-toolbar__hint">Excel ↔ UtPl</div>
+              <div class="investment-programs-monf-toolbar__hint">файл ↔ план</div>
             </div>
           </QBtn>
         </div>
@@ -1426,16 +1426,30 @@
             пунктов {{ monfStore.coverageResult.rowCount }}
             · покрыто {{ monfStore.coverageResult.coveredCount }}
             · дыр {{ monfStore.coverageResult.missingCount }}
-            · OK {{ monfStore.coverageResult.okCount }}
-            · δ {{ monfStore.coverageResult.deltaCount }}
+            · совпало {{ monfStore.coverageResult.okCount }}
+            · расхождение {{ monfStore.coverageResult.deltaCount }}
             · зачёт {{ monfStore.coverageResult.sitePassCount }}
-            · N_excel {{ monfStore.coverageResult.excelRowCount }}
+            · в Excel {{ monfStore.coverageResult.excelRowCount }}
             · зачёт Excel {{ monfStore.coverageResult.excelSitePassCount }}
             · очередь сверки {{ monfStore.coverageResult.excelPassportCount }}
-            · stub sh=4 {{ monfStore.coverageResult.stubSchemePointCount }}
-            · stub+план {{ monfStore.coverageResult.stubAfterPlanCount }}
-            · UtPl #{{ monfStore.coverageResult.utPlKey }}
+            · схема не определена {{ monfStore.coverageResult.stubSchemePointCount }}
+            · схема 4 после плана {{ monfStore.coverageResult.stubAfterPlanCount }}
+            · план #{{ monfStore.coverageResult.utPlKey }}
+            <template v-if="monfStore.coverageResult.agentTotals">
+              · итоги: {{ monfStore.coverageResult.agentTotals.verdictLabel }}
+            </template>
           </div>
+        </div>
+        <div
+          v-if="monfStore.coverageResult?.agentTotals?.fileRefused"
+          class="text-negative text-caption q-px-sm q-pt-xs shrink-0"
+          data-test="investment-programs-monf-coverage-totals-warn"
+        >
+          {{ monfStore.coverageResult.agentTotals.verdictLabel }}
+          <template v-if="monfStore.coverageResult.agentTotals.totalExcelRow != null">
+            · строка Excel {{ monfStore.coverageResult.agentTotals.totalExcelRow }}
+          </template>
+          . План не достоверен, пока блок итогов файла противоречив.
         </div>
         <div
           v-if="monfStore.coverageResult && monfStore.coverageResult.stubAfterPlanCount > 0"
@@ -1458,8 +1472,8 @@
           class="investment-programs-muted q-px-sm q-pt-xs shrink-0"
           data-test="investment-programs-monf-coverage-hint"
         >
-          §6.11 Покрытие (Rslt): зерно ipgPn и сводка агент×схема (Access GrAgSh). Загрузка — по
-          кнопке (lazy).
+          Покрытие: зерно пунктов ИП, сводка агент×схема и итоги агента.
+          Загрузка — по кнопке (lazy).
         </div>
         <QTabs
           v-model="coverageSubTab"
@@ -1477,6 +1491,11 @@
             label="Агент×схема"
             data-test="investment-programs-monf-coverage-tab-agsh"
           />
+          <QTab
+            name="totals"
+            label="Итоги агента"
+            data-test="investment-programs-monf-coverage-tab-totals"
+          />
         </QTabs>
         <QTabPanels v-model="coverageSubTab" animated class="bg-transparent col column">
           <QTabPanel name="grain" class="q-pa-sm column fill-pane no-wrap">
@@ -1484,13 +1503,13 @@
               <QToggle
                 v-model="coverageExcelOnly"
                 dense
-                label="Контур Excel (N_excel)"
+                label="Контур Excel"
                 data-test="investment-programs-monf-coverage-excel-only"
               />
               <QToggle
                 v-model="coverageGrainProblemsOnly"
                 dense
-                label="Только без зачёта / дыры / δ"
+                label="Только без зачёта / дыры / расхождение"
                 data-test="investment-programs-monf-coverage-grain-problems-only"
               />
             </div>
@@ -1512,7 +1531,7 @@
               <QToggle
                 v-model="coverageAgShProblemsOnly"
                 dense
-                label="Только stub / дыры / δ"
+                label="Только схема 4 / дыры / расхождение"
                 data-test="investment-programs-monf-coverage-agsh-problems-only"
               />
             </div>
@@ -1532,6 +1551,77 @@
             >
               <template #empty>Нет строк агент×схема</template>
             </FemsqTreeList>
+          </QTabPanel>
+          <QTabPanel name="totals" class="q-pa-sm column fill-pane no-wrap">
+            <div
+              v-if="monfStore.coverageResult?.agentTotals"
+              class="text-caption q-mb-sm shrink-0"
+              data-test="investment-programs-monf-coverage-totals-summary"
+            >
+              {{ monfStore.coverageResult.agentTotals.verdictLabel }}
+              · фильтр {{ monfStore.coverageResult.agentTotals.filterLabel || '—' }}
+              · округление {{ monfStore.coverageResult.agentTotals.qCount }}
+              · отказ {{ monfStore.coverageResult.agentTotals.aCount }}
+              · нет разбивки {{ monfStore.coverageResult.agentTotals.sCount }}
+            </div>
+            <div
+              v-if="coverageTotalsProblems.length"
+              class="investment-programs-monf-coverage-totals-problems text-negative text-caption q-mb-sm"
+              data-test="investment-programs-monf-coverage-totals-problems"
+            >
+              <div v-for="(line, idx) in coverageTotalsProblems" :key="idx">{{ line }}</div>
+            </div>
+            <QTabs
+              v-model="coverageTotalsPane"
+              dense
+              class="text-primary shrink-0"
+              data-test="investment-programs-monf-coverage-totals-panes"
+            >
+              <QTab
+                name="articles"
+                label="Статьи"
+                data-test="investment-programs-monf-coverage-totals-tab-articles"
+              />
+              <QTab
+                name="months"
+                label="Месяцы «Всего»"
+                data-test="investment-programs-monf-coverage-totals-tab-months"
+              />
+            </QTabs>
+            <QTabPanels
+              v-model="coverageTotalsPane"
+              animated
+              class="bg-transparent col column"
+            >
+              <QTabPanel name="articles" class="q-pa-none column fill-pane no-wrap">
+                <FemsqTable
+                  v-if="monfStore.coverageResult?.agentTotals"
+                  fill
+                  class="col"
+                  dense
+                  flat
+                  bordered
+                  row-key="rowKey"
+                  :rows="coverageTotalsRows"
+                  :columns="coverageTotalsColumns"
+                  data-test="investment-programs-monf-coverage-totals-table"
+                />
+              </QTabPanel>
+              <QTabPanel name="months" class="q-pa-none column fill-pane no-wrap">
+                <FemsqTable
+                  v-if="monfStore.coverageResult?.agentTotals"
+                  fill
+                  class="col"
+                  dense
+                  flat
+                  bordered
+                  row-key="month"
+                  :rows="monfStore.coverageResult.agentTotals.months"
+                  :columns="coverageTotalsMonthColumns"
+                  data-test="investment-programs-monf-coverage-totals-months"
+                />
+              </QTabPanel>
+            </QTabPanels>
           </QTabPanel>
         </QTabPanels>
       </QTabPanel>
@@ -1907,6 +1997,8 @@ import {
   type ImpIpgLoadMonfRowRevDto,
   type ImpIpgLoadMonfShDto,
   type ImpIpgMonfAggCostReviewRowDto,
+  type ImpIpgMonfCoverageAgentTotalsMonthDto,
+  type ImpIpgMonfCoverageAgentTotalsRowDto,
   type ImpIpgMonfCoverageRowDto,
   type ImpIpgMonfPassportBasket2RowDto,
   type ImpIpgMonfPassportBasket4RowDto,
@@ -1925,8 +2017,10 @@ const ldmOuterTab = ref<'file' | 'coverage' | 'settings'>('file');
 const fileInnerTab = ref<'params' | 'parse' | 'cost' | 'passports' | 'run'>('params');
 const paramsSubTab = ref<'aliases' | 'fsh' | 'note'>('aliases');
 const parseSubTab = ref<'staging' | 'review'>('staging');
-/** §6.11.6: подвкладки Покрытие — зерно | агент×схема (свои фильтры). */
-const coverageSubTab = ref<'grain' | 'agSh'>('grain');
+/** §6.11.6 / §6.11.9.3: подвкладки Покрытие — зерно | агент×схема | итоги агента. */
+const coverageSubTab = ref<'grain' | 'agSh' | 'totals'>('grain');
+/** Подвкладки «Итоги агента»: статьи года | месяцы «Всего». */
+const coverageTotalsPane = ref<'articles' | 'months'>('articles');
 /** Фильтр зерна: только без зачёта / дыры / δ. */
 /** Приёмка по N_excel (ROOT staging); выкл. — весь N_A. */
 const coverageExcelOnly = ref(true);
@@ -2131,7 +2225,7 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
   },
   {
     name: 'smTtl',
-    label: 'SmTtl',
+    label: 'Сумма ИП',
     field: 'smTtl',
     align: 'right',
     style: 'width: 6.5rem',
@@ -2142,7 +2236,7 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
   },
   {
     name: 'utPlLim',
-    label: 'UtPlLim',
+    label: 'План',
     field: 'utPlLim',
     align: 'right',
     style: 'width: 6.5rem',
@@ -2153,7 +2247,7 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
   },
   {
     name: 'sumLm212',
-    label: 'ΣM@212',
+    label: 'Сумма месяцев',
     field: 'sumLm212',
     align: 'right',
     style: 'width: 6.5rem',
@@ -2164,7 +2258,7 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
   },
   {
     name: 'sumParts',
-    label: 'ΣPART',
+    label: 'Сумма статей',
     field: 'sumParts',
     align: 'right',
     style: 'width: 6.5rem',
@@ -2175,7 +2269,7 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
   },
   {
     name: 'diffSm',
-    label: 'δ Sm−UtPl',
+    label: 'Разница ИП−план',
     field: 'diffSm',
     align: 'right',
     style: 'width: 6.5rem',
@@ -2186,19 +2280,19 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
   },
   {
     name: 'axisTOk',
-    label: 'T',
+    label: 'Год = месяцы',
     field: 'axisTOk',
     align: 'left',
-    style: 'width: 3rem',
+    style: 'width: 7rem',
     cellOverflow: 'ellipsis',
     format: (v: boolean | null | undefined) => formatAxisFlag(v)
   },
   {
     name: 'axisCOk',
-    label: 'C',
+    label: 'Всего = статьи',
     field: 'axisCOk',
     align: 'left',
-    style: 'width: 3rem',
+    style: 'width: 7rem',
     cellOverflow: 'ellipsis',
     format: (v: boolean | null | undefined) => formatAxisFlag(v)
   },
@@ -2213,7 +2307,7 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
   },
   {
     name: 'failClass',
-    label: 'Класс',
+    label: 'Причина',
     field: 'failClass',
     align: 'left',
     style: 'width: 9rem',
@@ -2231,15 +2325,16 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
   },
   {
     name: 'status',
-    label: 'Sm',
+    label: 'Сумма',
     field: 'status',
     align: 'left',
-    style: 'width: 5.5rem',
-    cellOverflow: 'ellipsis'
+    style: 'width: 7rem',
+    cellOverflow: 'ellipsis',
+    format: (v: string | null | undefined) => formatCoverageMoneyStatus(v)
   },
   {
     name: 'ipgpKey',
-    label: 'ipgPn',
+    label: 'Пункт ИП',
     field: 'ipgpKey',
     align: 'right',
     style: 'width: 5rem',
@@ -2248,11 +2343,167 @@ const coverageColumns: FemsqTableColumn<ImpIpgMonfCoverageRowDto>[] = [
   }
 ];
 
+const coverageTotalsProblems = computed(
+  () => monfStore.coverageResult?.agentTotals?.problemLines ?? []
+);
+
+const coverageTotalsRows = computed(() => {
+  const rows = monfStore.coverageResult?.agentTotals?.rows ?? [];
+  return rows.map((row, idx) => ({
+    ...row,
+    rowKey: `${row.role}-${row.excelRow ?? 'x'}-${row.stcKey ?? 't'}-${idx}`
+  }));
+});
+
+const coverageTotalsColumns: FemsqTableColumn<
+  ImpIpgMonfCoverageAgentTotalsRowDto & { rowKey: string }
+>[] = [
+  { name: 'excelRow', label: 'Excel', field: 'excelRow', align: 'right', style: 'width: 4.5rem' },
+  {
+    name: 'name',
+    label: 'Статья',
+    field: 'name',
+    align: 'left',
+    style: 'width: 16rem',
+    cellOverflow: 'wrap'
+  },
+  {
+    name: 'fileYear',
+    label: 'Файл год',
+    field: 'fileYear',
+    align: 'right',
+    style: 'width: 8.5rem',
+    valueKind: 'mln',
+    filterKind: 'mln',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'fileMonthSum',
+    label: 'Файл сумма месяцев',
+    field: 'fileMonthSum',
+    align: 'right',
+    style: 'width: 8.5rem',
+    valueKind: 'mln',
+    filterKind: 'mln',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'utPlYear',
+    label: 'План год',
+    field: 'utPlYear',
+    align: 'right',
+    style: 'width: 8.5rem',
+    valueKind: 'mln',
+    filterKind: 'mln',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'ipgPnYear',
+    label: 'Сумма ИП год',
+    field: 'ipgPnYear',
+    align: 'right',
+    style: 'width: 8.5rem',
+    valueKind: 'mln',
+    filterKind: 'mln',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'diffFileUtPl',
+    label: 'Разница файл−план',
+    field: 'diffFileUtPl',
+    align: 'right',
+    style: 'width: 8rem',
+    valueKind: 'mln',
+    filterKind: 'mln',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'yearMonthsDelta',
+    label: 'Разница год−месяцы',
+    field: 'yearMonthsDelta',
+    align: 'right',
+    style: 'width: 8rem',
+    valueKind: 'mln',
+    filterKind: 'mln',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'klass',
+    label: 'Сверка',
+    field: 'klass',
+    align: 'left',
+    style: 'width: 8rem',
+    format: (v: string | null | undefined) => formatMoneyKlass(v)
+  }
+];
+
+const coverageTotalsMonthColumns: FemsqTableColumn<ImpIpgMonfCoverageAgentTotalsMonthDto>[] = [
+  { name: 'month', label: 'Месяц', field: 'month', align: 'right', style: 'width: 5rem' },
+  {
+    name: 'file',
+    label: 'Файл',
+    field: 'file',
+    align: 'right',
+    style: 'width: 8.5rem',
+    valueKind: 'mln',
+    filterKind: 'mln',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'utPl',
+    label: 'План',
+    field: 'utPl',
+    align: 'right',
+    style: 'width: 8.5rem',
+    valueKind: 'mln',
+    filterKind: 'mln',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'diff',
+    label: 'Разница файл−план',
+    field: 'diff',
+    align: 'right',
+    style: 'width: 8rem',
+    valueKind: 'mln',
+    filterKind: 'mln',
+    format: (v: number | null | undefined) => formatLimCell(v)
+  },
+  {
+    name: 'klass',
+    label: 'Сверка',
+    field: 'klass',
+    align: 'left',
+    style: 'width: 8rem',
+    format: (v: string | null | undefined) => formatMoneyKlass(v)
+  }
+];
+
 function formatAxisFlag(v: boolean | null | undefined): string {
   if (v == null) {
     return '—';
   }
-  return v ? '+' : '−';
+  return v ? 'да' : 'нет';
+}
+
+/** Класс δ итогов агента: внутренний код остаётся в GraphQL. */
+function formatMoneyKlass(v: string | null | undefined): string {
+  if (!v) {
+    return '—';
+  }
+  if (v === 'OK') {
+    return 'совпало';
+  }
+  if (v === 'Q') {
+    return 'округление';
+  }
+  if (v === 'A') {
+    return 'не сошлось';
+  }
+  if (v === 'S') {
+    return 'нет разбивки';
+  }
+  return v;
 }
 
 /** PASSPORT = очередь сверки с ИП (Sm null); прочие классы — как в taxonomy. */
@@ -2262,6 +2513,34 @@ function formatCoverageFailClass(v: string | null | undefined): string {
   }
   if (v === 'PASSPORT' || v === 'SM_NULL') {
     return 'очередь сверки';
+  }
+  if (v === 'DELTA_OTHER') {
+    return 'сумма не сошлась';
+  }
+  if (v === 'MISS_ALONE') {
+    return 'нет плана';
+  }
+  if (v === 'MISS_SIBLING_PASS') {
+    return 'другая схема уже в зачёте';
+  }
+  if (v === 'GIP') {
+    return 'план больше суммы ИП';
+  }
+  return v;
+}
+
+function formatCoverageMoneyStatus(v: string | null | undefined): string {
+  if (!v) {
+    return '—';
+  }
+  if (v === 'OK') {
+    return 'совпало';
+  }
+  if (v === 'DELTA') {
+    return 'расхождение';
+  }
+  if (v === 'MISSING') {
+    return 'нет плана';
   }
   return v;
 }
@@ -2324,28 +2603,28 @@ const coverageAgShTreeColumns: FemsqTreeListColumn<CoverageAgShTreeNode>[] = [
   },
   mlnTreeListColumn<CoverageAgShTreeNode>({
     name: 'sumSmTtl',
-    label: 'Σ Sm',
+    label: 'Сумма ИП',
     field: 'sumSmTtl',
     width: '140px',
     format: (v: unknown) => formatLimCell(typeof v === 'number' ? v : null)
   }),
   mlnTreeListColumn<CoverageAgShTreeNode>({
     name: 'sumUtPlLim',
-    label: 'Σ Lim',
+    label: 'Сумма плана',
     field: 'sumUtPlLim',
     width: '140px',
     format: (v: unknown) => formatLimCell(typeof v === 'number' ? v : null)
   }),
   mlnTreeListColumn<CoverageAgShTreeNode>({
     name: 'diffSm',
-    label: 'δ',
+    label: 'Разница',
     field: 'diffSm',
     width: '140px',
     format: (v: unknown) => formatLimCell(typeof v === 'number' ? v : null)
   }),
   {
     name: 'stubScheme',
-    label: 'sh=4',
+    label: 'Схема не определена',
     field: 'stubScheme',
     align: 'left',
     width: '96px',
@@ -2353,7 +2632,7 @@ const coverageAgShTreeColumns: FemsqTreeListColumn<CoverageAgShTreeNode>[] = [
   },
   {
     name: 'stubAfterPlan',
-    label: 'stub+план',
+    label: 'Схема 4 после плана',
     field: 'stubAfterPlan',
     align: 'left',
     width: '96px',
@@ -2400,10 +2679,10 @@ const passportBasket2Columns: FemsqTableColumn<ImpIpgMonfPassportBasket2RowDto>[
     style: 'width: 7rem',
     format: (v: string | null) => v || '—'
   },
-  { name: 'ipgPnLabel', label: 'ipgPn', field: 'ipgPnLabel', align: 'left' },
+  { name: 'ipgPnLabel', label: 'Пункт ИП', field: 'ipgPnLabel', align: 'left' },
   {
     name: 'smTtl',
-    label: 'SmTtl',
+    label: 'Сумма ИП',
     field: 'smTtl',
     align: 'right',
     format: (v: number | null) => formatLimCell(v)
@@ -2411,14 +2690,14 @@ const passportBasket2Columns: FemsqTableColumn<ImpIpgMonfPassportBasket2RowDto>[
   { name: 'stagingLabel', label: 'Привязка staging', field: 'stagingLabel', align: 'left' },
   {
     name: 'limExcel',
-    label: 'Lim Excel',
+    label: 'План Excel',
     field: 'limExcel',
     align: 'right',
     format: (v: number | null) => formatLimCell(v)
   },
   {
     name: 'delta',
-    label: 'δ Excel−ИП',
+    label: 'Разница Excel−ИП',
     field: 'delta',
     align: 'right',
     format: (v: number | null) => formatLimCell(v)
@@ -2774,7 +3053,7 @@ const aggCostReviewRows = computed<AggCostReviewViewRow[]>(() => {
       excelRow: row.excelRow,
       name: row.name,
       stcKey: row.stcKey,
-      role: row.stcKey != null ? 'COST' : null,
+      role: row.role ?? (row.stcKey != null ? 'COST' : null),
       nameStatus: row.nameStatus,
       gridStatus: row.gridStatus,
       aggNum: window?.num ?? null,
@@ -2883,12 +3162,13 @@ function aggReviewRowClass(row: AggCostReviewViewRow): string {
 const aggCostSummary = computed(() => {
   const rows = aggCostRows.value;
   if (rows.length > 0) {
+    const costRows = rows.filter((r) => r.excelRow >= 0 && r.role !== 'TOTAL');
     return {
-      inAggCount: rows.length,
-      stampedCount: rows.filter((r) => r.stcKey != null && r.excelRow >= 0).length,
-      manualCount: rows.filter((r) => r.stcSource === 'MANUAL' && r.excelRow >= 0).length,
-      skippedFilter: rows.filter((r) => r.nameStatus === 'FILTERED').length,
-      ambiguousCount: rows.filter((r) => r.nameStatus === 'AMBIGUOUS').length
+      inAggCount: costRows.length,
+      stampedCount: costRows.filter((r) => r.stcKey != null).length,
+      manualCount: costRows.filter((r) => r.stcSource === 'MANUAL').length,
+      skippedFilter: costRows.filter((r) => r.nameStatus === 'FILTERED').length,
+      ambiguousCount: costRows.filter((r) => r.nameStatus === 'AMBIGUOUS').length
     };
   }
   const result = monfStore.aggCostRecognizeResult;
@@ -3289,6 +3569,12 @@ const monfSummaryToneClass = computed(() => {
   if (monfStore.applyResult && monfStore.applyResult.errorCount > 0) {
     return 'text-negative';
   }
+  if (
+    monfStore.compareResult?.agentTotals &&
+    monfStore.compareResult.agentTotals.verdict !== 'MATCHED'
+  ) {
+    return 'text-negative';
+  }
   if (monfStore.compareResult || monfStore.progPrepResult || monfStore.parseResult) {
     return 'text-positive';
   }
@@ -3334,10 +3620,13 @@ const monfRunFooter = computed(() => {
   const cmp = monfStore.compareResult;
   if (cmp) {
     return (
-      `Итог: сверка лимит ${cmp.excelOkCount}/${cmp.rowCount}` +
-      (cmp.partCount > 0 ? `, PART ${cmp.partOkCount}/${cmp.partCount}` : '') +
+      `Итог: сверка лимит файла ${cmp.excelOkCount}/${cmp.rowCount}` +
+      (cmp.partCount > 0 ? `, статьи фильтра ${cmp.partOkCount}/${cmp.partCount}` : '') +
       (cmp.monthAxisChecked > 0
-        ? `, C-m ${cmp.monthAxisOkCount}/${cmp.monthAxisChecked}`
+        ? `, месяцы статей ${cmp.monthAxisOkCount}/${cmp.monthAxisChecked}`
+        : '') +
+      (cmp.agentTotals?.verdictLabel
+        ? `, ${cmp.agentTotals.verdictLabel}`
         : '')
     );
   }
@@ -3621,6 +3910,8 @@ function stagingRoleLabel(role: string | null | undefined): string {
       return 'стройка';
     case 'COST':
       return 'cost';
+    case 'TOTAL':
+      return 'всего';
     case 'DETAIL':
       return 'детализация';
     case 'SKIP':
@@ -5108,6 +5399,13 @@ onMounted(async () => {
   border-bottom: 1px solid rgba(127, 127, 127, 0.25);
   padding-bottom: 6px;
   margin-bottom: 2px;
+}
+
+/* §6.11.9.3.3: список отказов не сжимает таблицы итогов. */
+.investment-programs-monf-coverage-totals-problems {
+  flex: 0 0 auto;
+  max-height: 8.5rem;
+  overflow: auto;
 }
 
 /* Сверка с ИП §6.6.9.14.3: ~60% очередь / ~40% аудит. */

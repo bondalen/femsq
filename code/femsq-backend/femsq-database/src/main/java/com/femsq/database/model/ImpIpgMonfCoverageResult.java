@@ -21,6 +21,7 @@ import java.util.List;
  * @param excelPassportCount      {@code failClass=PASSPORT ∧ inExcel} (Sm null, очередь паспортов)
  * @param rows                    полное зерно (фильтр — на клиенте)
  * @param agShRows                сводка агент×схема (Access GrAgSh)
+ * @param agentTotals             блок итогов агента (§6.11.9.3)
  */
 public record ImpIpgMonfCoverageResult(
         int monfKey,
@@ -38,5 +39,6 @@ public record ImpIpgMonfCoverageResult(
         int excelSitePassCount,
         int excelPassportCount,
         List<ImpIpgMonfCoverageRow> rows,
-        List<ImpIpgMonfCoverageAgShRow> agShRows) {
+        List<ImpIpgMonfCoverageAgShRow> agShRows,
+        ImpIpgMonfCoverageAgentTotals agentTotals) {
 }

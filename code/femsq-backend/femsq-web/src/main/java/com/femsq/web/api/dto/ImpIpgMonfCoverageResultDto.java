@@ -21,5 +21,6 @@ public record ImpIpgMonfCoverageResultDto(
         int excelSitePassCount,
         int excelPassportCount,
         List<ImpIpgMonfCoverageRowDto> rows,
-        List<ImpIpgMonfCoverageAgShRowDto> agShRows) {
+        List<ImpIpgMonfCoverageAgShRowDto> agShRows,
+        ImpIpgMonfCoverageAgentTotalsDto agentTotals) {
 }

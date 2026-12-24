@@ -20,6 +20,7 @@ import java.util.List;
  * @param monthAxisChecked  UtPlP с ненулевым 212 или PART хотя бы в одном месяце
  * @param rows          детализация ROOT
  * @param logHtml       HTML-отчёт
+ * @param agentTotals   §6.11.9.4 Σ UtPl vs итоги агента; {@code null} только в старых вызовах
  */
 public record ImpIpgMonfCompareResult(
         int monfKey,
@@ -36,5 +37,6 @@ public record ImpIpgMonfCompareResult(
         int monthAxisOkCount,
         int monthAxisChecked,
         List<ImpIpgMonfCompareRow> rows,
-        String logHtml) {
+        String logHtml,
+        ImpIpgMonfCoverageAgentTotals agentTotals) {
 }

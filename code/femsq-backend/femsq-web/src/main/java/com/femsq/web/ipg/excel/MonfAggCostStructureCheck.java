@@ -119,6 +119,10 @@ public final class MonfAggCostStructureCheck {
 
         List<ImpIpgLoadMonfAggRowInsert> out = new ArrayList<>(input.size() + holes.size());
         for (ImpIpgLoadMonfAggRowInsert row : input) {
+            if (row.isAgentTotal()) {
+                out.add(row.withGridStatus(MonfAggCostStamp.GRID_MATCH));
+                continue;
+            }
             Integer stc = row.stcKey();
             String grid;
             if (stc == null) {
@@ -346,18 +350,7 @@ public final class MonfAggCostStructureCheck {
     }
 
     private static ImpIpgLoadMonfAggRowInsert copyWithGrid(ImpIpgLoadMonfAggRowInsert row, String grid) {
-        return new ImpIpgLoadMonfAggRowInsert(
-                row.monfKey(),
-                row.aggKey(),
-                row.excelRow(),
-                row.name(),
-                row.code(),
-                row.limYear(),
-                row.stcKey(),
-                row.nameStatus(),
-                grid,
-                row.stcSource(),
-                row.stcAutoKey());
+        return row.withGridStatus(grid);
     }
 
     private static int resolveMonfKey(List<ImpIpgLoadMonfAggRowInsert> input, int holeAggKey) {

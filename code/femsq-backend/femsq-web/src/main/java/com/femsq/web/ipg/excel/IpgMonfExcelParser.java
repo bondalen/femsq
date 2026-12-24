@@ -51,7 +51,8 @@ public class IpgMonfExcelParser {
             "^\\d{3}-\\d{7}\\..+");
 
     private static final Pattern HDR_TOTAL = Pattern.compile(
-            "(?i).*(итого|всего).*");
+            ".*(итого|всего).*",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private static final String[] CODE_ANCHORS = {
             "Код стройки",
@@ -248,10 +249,32 @@ public class IpgMonfExcelParser {
             String codeColumn,
             String nameColumn,
             List<int[]> windows) {
+        return extractAggCostWindows(
+                filePath, sheetHint, limColumn, codeColumn, nameColumn, false, 1, windows);
+    }
+
+    /**
+     * Строки окон агрегации: год, 12 месяцев и роль {@code COST|TOTAL} (§6.11.9.1).
+     *
+     * @param quarter  true = 16 клеток Q+M, как у строек
+     * @param sumFirst смещение первой суммы от колонки лимита
+     */
+    public List<AggExtractLine> extractAggCostWindows(
+            Path filePath,
+            String sheetHint,
+            String limColumn,
+            String codeColumn,
+            String nameColumn,
+            boolean quarter,
+            int sumFirst,
+            List<int[]> windows) {
         Objects.requireNonNull(filePath, "filePath");
         Objects.requireNonNull(windows, "windows");
         if (limColumn == null || limColumn.isBlank()) {
             throw new IpgMonfExcelException("Не задан якорь колонки лимита (limColumn)");
+        }
+        if (sumFirst < 0) {
+            throw new IpgMonfExcelException("sumFirst не может быть отрицательным: " + sumFirst);
         }
         if (windows.isEmpty()) {
             return List.of();
@@ -273,6 +296,7 @@ public class IpgMonfExcelParser {
                         "На листе «" + sheet.getSheetName()
                                 + "» не найден якорь лимита «" + limColumn + "»");
             }
+            int firstSumOffsetFromCode = (limCol - codeCol) + sumFirst;
             int lastRowIdx = sheet.getLastRowNum();
             List<AggExtractLine> out = new ArrayList<>();
             Set<Integer> seenExcel = new java.util.HashSet<>();
@@ -318,12 +342,20 @@ public class IpgMonfExcelParser {
                         continue;
                     }
                     BigDecimal limYear = cellMoney(row.getCell(limCol));
+                    List<BigDecimal> months = new ArrayList<>(12);
+                    List<BigDecimal> quarters = new ArrayList<>(4);
+                    readSums(row, codeCol, firstSumOffsetFromCode, quarter, quarters, months);
+                    String role = isHdrTotal(blankCode ? null : code, blankName ? null : name)
+                            ? com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.ROLE_TOTAL
+                            : com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.ROLE_COST;
                     out.add(new AggExtractLine(
                             aggKey,
                             excelRow,
                             blankName ? null : name,
                             blankCode ? null : code,
-                            limYear == null ? null : FemsqMoney.roundMln(limYear)));
+                            limYear == null ? null : FemsqMoney.roundMln(limYear),
+                            months,
+                            role));
                 }
             }
             out.sort((a, b) -> Integer.compare(a.excelRow(), b.excelRow()));
@@ -959,7 +991,45 @@ public class IpgMonfExcelParser {
             int excelRow,
             String name,
             String code,
-            BigDecimal limYear) {
+            BigDecimal limYear,
+            List<BigDecimal> months,
+            String role) {
+
+        /**
+         * Компактный конструктор: 12 месяцев и роль COST по умолчанию.
+         */
+        public AggExtractLine {
+            months = com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.copyMonths(months);
+            if (role == null || role.isBlank()) {
+                role = com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.ROLE_COST;
+            }
+        }
+
+        /**
+         * Совместимый конструктор без месяцев.
+         */
+        public AggExtractLine(
+                int aggKey,
+                int excelRow,
+                String name,
+                String code,
+                BigDecimal limYear) {
+            this(
+                    aggKey,
+                    excelRow,
+                    name,
+                    code,
+                    limYear,
+                    null,
+                    com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.ROLE_COST);
+        }
+
+        /**
+         * Строка «Всего» агента.
+         */
+        public boolean isAgentTotal() {
+            return com.femsq.database.model.ImpIpgLoadMonfAggRowInsert.ROLE_TOTAL.equals(role);
+        }
     }
 
     /**

@@ -153,11 +153,11 @@ public final class MonfMonthPartAxisGate {
      * Строка лога для mismatch.
      */
     public static String formatMismatch(MonthMismatch m) {
-        return "monthC plPn=" + m.plPnKey()
-                + " m=" + m.month()
-                + " @212=" + plain(m.sum212())
-                + " ΣPART=" + plain(m.sumParts())
-                + " δ=" + plain(m.delta());
+        return "месяц " + m.month()
+                + " · пункт плана " + m.plPnKey()
+                + " · «Всего» " + plain(m.sum212())
+                + " · сумма статей фильтра " + plain(m.sumParts())
+                + " · разница " + plain(m.delta());
     }
 
     private static Set<Integer> normalizePartKeys(Set<Integer> partKeys) {

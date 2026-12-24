@@ -790,6 +790,10 @@ type ImpIpgLoadMonfAggRow {
   """MATCH|SHALLOWER|DEEPER|SIDE|HOLE|DUP|PENDING (+OK/MISSING legacy)."""
   gridStatus: String!
   created: String
+  """COST статья · TOTAL строка «Всего» агента. C2 §6.11.9.1."""
+  role: String!
+  """12 месяцев млн ₽ (scale 8); элементы могут быть null."""
+  months: [Float]!
   """Путь в DAG stCost (имена через ›)."""
   domainPath: String
   """Глубина в DAG (корень = 0)."""
@@ -1133,9 +1137,53 @@ type ImpIpgMonfCoverageResult {
   rows: [ImpIpgMonfCoverageRow!]!
   """Сводка агент×схема."""
   agShRows: [ImpIpgMonfCoverageAgShRow!]!
+  """§6.11.9.3 блок итогов агента: файл · UtPl · ipgPn."""
+  agentTotals: ImpIpgMonfCoverageAgentTotals!
 }
 
-"""Итог §6.7 / §6.9.1.8 / §6.7.x Sum compare / G-ip / PART / ось C / месяц×PART."""
+"""Строка подвкладки «Итоги агента»."""
+type ImpIpgMonfCoverageAgentTotalsRow {
+  role: String!
+  excelRow: Int
+  stcKey: Int
+  name: String!
+  inFilter: Boolean!
+  fileYear: Float
+  fileMonthSum: Float
+  utPlYear: Float
+  utPlMonthSum: Float
+  ipgPnYear: Float
+  diffFileUtPl: Float
+  diffFileIpgp: Float
+  yearMonthsDelta: Float
+  klass: String!
+}
+
+"""Месяц «Всего»: файл vs UtPl."""
+type ImpIpgMonfCoverageAgentTotalsMonth {
+  month: Int!
+  file: Float
+  utPl: Float
+  diff: Float
+  klass: String!
+}
+
+"""§6.11.9.3 итоги агента на «Покрытии»."""
+type ImpIpgMonfCoverageAgentTotals {
+  verdict: String!
+  verdictLabel: String!
+  fileRefused: Boolean!
+  qCount: Int!
+  aCount: Int!
+  sCount: Int!
+  filterLabel: String
+  totalExcelRow: Int
+  rows: [ImpIpgMonfCoverageAgentTotalsRow!]!
+  months: [ImpIpgMonfCoverageAgentTotalsMonth!]!
+  problemLines: [String!]!
+}
+
+"""Итог §6.7 / §6.9.1.8 / §6.7.x / §6.11.9.4 Sum compare / G-ip / PART / ось C / месяц×PART / итоги агента."""
 type ImpIpgMonfCompareResult {
   monfKey: Int!
   utPlKey: Int!
@@ -1161,6 +1209,8 @@ type ImpIpgMonfCompareResult {
   monthAxisChecked: Int!
   rows: [ImpIpgMonfCompareRow!]!
   logHtml: String
+  """§6.11.9.4 Σ UtPl vs итоги агента: тот же вердикт, что на «Покрытии»."""
+  agentTotals: ImpIpgMonfCoverageAgentTotals
 }
 
 """Итог ProgPrep A–H (C2 §6.6.4–6.6.6): persist + stamps + двоящуры + ось T."""
